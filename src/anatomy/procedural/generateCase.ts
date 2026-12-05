@@ -1,0 +1,425 @@
+/**
+ * Procedural fallback case (Spec §4.3): signed-distance functions -> voxel labels + density,
+ * written in exactly the same format as the real-data pipeline. All parameters come from
+ * content/case-procedural.json.
+ */
+import { Label } from '../labels';
+import type { CaseInfo, Vec3, VolumeData } from '../caseFormat';
+import {
+  add,
+  catmullRom,
+  clamp,
+  dot,
+  normalize,
+  scale,
+  sdEllipsoid,
+  sdTaperedPolyline,
+  smoothMin,
+  sub,
+} from './sdf';
+
+type Sourced<T> = { value: T; source: string };
+type Section = Record<string, Sourced<unknown>>;
+export interface ProceduralParams {
+  id: string;
+  label: string;
+  volume: Section;
+  mandible: Section;
+  tooth37: Section;
+  tooth38: Section;
+  canal: Section;
+  lingualNerve: Section;
+}
+
+function num(s: Section, key: string): number {
+  const e = s[key];
+  if (!e || typeof e.value !== 'number') throw new Error(`Paramètre manquant : ${key}`);
+  return e.value;
+}
+function arr<T>(s: Section, key: string): T {
+  const e = s[key];
+  if (!e || !Array.isArray(e.value)) throw new Error(`Paramètre manquant : ${key}`);
+  return e.value as T;
+}
+
+interface Box {
+  min: Vec3;
+  max: Vec3;
+}
+const inBox = (b: Box, x: number, y: number, z: number): boolean =>
+  x >= b.min[0] &&
+  y >= b.min[1] &&
+  z >= b.min[2] &&
+  x <= b.max[0] &&
+  y <= b.max[1] &&
+  z <= b.max[2];
+function boxOf(points: Vec3[], margin: number): Box {
+  const min: Vec3 = [Infinity, Infinity, Infinity];
+  const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (const p of points) {
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k] as number, (p[k] as number) - margin);
+      max[k] = Math.max(max[k] as number, (p[k] as number) + margin);
+    }
+  }
+  return { min, max };
+}
+
+/** A tooth expressed in its own frame: m (mesio-distal, +distal), u (long axis, +occlusal), w (+buccal). */
+interface ToothModel {
+  cej: Vec3;
+  m: Vec3;
+  u: Vec3;
+  w: Vec3;
+  crownRadii: Vec3;
+  crownCenterU: number;
+  roots: Vec3[][]; // root centre paths in local coords (m,u,w)
+  rootR0: number;
+  rootR1: number;
+  rootFusion: number;
+  /** Roots are wider bucco-lingually than mesio-distally. */
+  rootBlScale: number;
+  /** Depth of the occlusal fossa and grooves (procedural morphology). */
+  occlusalRelief: number;
+}
+
+function toLocal(t: ToothModel, x: number, y: number, z: number): Vec3 {
+  const d: Vec3 = [x - t.cej[0], y - t.cej[1], z - t.cej[2]];
+  return [dot(d, t.m), dot(d, t.u), dot(d, t.w)];
+}
+function toWorld(t: ToothModel, l: Vec3): Vec3 {
+  return add(t.cej, add(scale(t.m, l[0]), add(scale(t.u, l[1]), scale(t.w, l[2]))));
+}
+function sdCrown(t: ToothModel, l: Vec3): number {
+  const [rx, ry, rz] = t.crownRadii;
+  const d = sdEllipsoid(l[0], l[1] - t.crownCenterU, l[2], rx, ry, rz);
+  // Occlusal relief: central fossa + mesio-distal and bucco-lingual grooves -> four cusps.
+  const top = clamp((l[1] - t.crownCenterU) / ry, 0, 1);
+  if (top <= 0 || t.occlusalRelief <= 0) return d;
+  const fossa = Math.exp(-((l[0] / (0.45 * rx)) ** 2 + (l[2] / (0.45 * rz)) ** 2));
+  const grooves = Math.max(Math.exp(-((l[2] / 0.9) ** 2)), Math.exp(-((l[0] / 0.9) ** 2)));
+  return d + t.occlusalRelief * top * top * Math.max(fossa, 0.6 * grooves);
+}
+function sdRoots(t: ToothModel, l: Vec3): number {
+  let d = Infinity;
+  const q: Vec3 = [l[0], l[1], l[2] / t.rootBlScale];
+  for (const path of t.roots) {
+    const r = sdTaperedPolyline(q, path, t.rootR0, t.rootR1);
+    d = d === Infinity ? r : smoothMin(d, r, t.rootFusion);
+  }
+  return d;
+}
+function sdTooth(t: ToothModel, l: Vec3): number {
+  return smoothMin(sdCrown(t, l), sdRoots(t, l), 1.0);
+}
+function rootPath(x0: number, length_: number, curvature: number): Vec3[] {
+  const pts: Vec3[] = [];
+  const n = 6;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    pts.push([x0 + curvature * t * t, 0.5 - (length_ + 0.5) * t, 0]);
+  }
+  return pts;
+}
+/** Apex tip in world coordinates (end of path + apical radius along the path). */
+function apexOf(t: ToothModel, path: Vec3[]): Vec3 {
+  const a = path[path.length - 2] as Vec3;
+  const b = path[path.length - 1] as Vec3;
+  const dir = normalize(sub(b, a));
+  return toWorld(t, add(b, scale(dir, t.rootR1)));
+}
+function toothBox(t: ToothModel, margin: number): Box {
+  const pts: Vec3[] = [];
+  const [rx, ry, rz] = t.crownRadii;
+  for (const sm of [-1, 1])
+    for (const sw of [-1, 1]) {
+      pts.push(toWorld(t, [sm * rx, t.crownCenterU + ry, sw * rz]));
+      pts.push(toWorld(t, [sm * rx, t.crownCenterU - ry, sw * rz]));
+    }
+  for (const p of t.roots) for (const q of p) pts.push(toWorld(t, q));
+  return boxOf(pts, margin + t.rootR0);
+}
+
+export interface GeneratedCase {
+  info: CaseInfo;
+  volume: VolumeData;
+}
+
+export function generateProceduralCase(
+  params: ProceduralParams,
+  opts: { spacingMm?: number } = {},
+): GeneratedCase {
+  const P = params;
+  const size = arr<Vec3>(P.volume, 'sizeMm');
+  const h = opts.spacingMm ?? num(P.volume, 'spacingMm');
+  const dims: Vec3 = [Math.round(size[0] / h), Math.round(size[1] / h), Math.round(size[2] / h)];
+  const origin: Vec3 = [0, 0, 0];
+
+  // ---- Mandible ---------------------------------------------------------------------------
+  const M = P.mandible;
+  const inf = num(M, 'inferiorBorderY');
+  const crest = num(M, 'crestY');
+  const cz = num(M, 'centerZ');
+  const hwBase = num(M, 'bodyHalfWidthBaseMm');
+  const hwLingualBase = num(M, 'bodyLingualHalfWidthBaseMm');
+  const hwCrest = num(M, 'bodyHalfWidthCrestMm');
+  const ramusX = num(M, 'ramusAnteriorBorderXAtCrest');
+  const ramusSlope = num(M, 'ramusAnteriorBorderSlope');
+  const ramusHw = num(M, 'ramusHalfWidthMm');
+  const ramusCz = num(M, 'ramusCenterZ');
+  const tBuccal = num(M, 'buccalCorticalThicknessMm');
+  const tLingual = num(M, 'lingualCorticalThicknessMm');
+  const tBasal = num(M, 'basalCorticalThicknessMm');
+
+  const sdBody = (y: number, z: number): number => {
+    const t = clamp((y - inf) / (crest - inf), 0, 1);
+    // Lingual side narrower at the base (submandibular fossa).
+    const hw = (z < cz ? hwLingualBase : hwBase) * (1 - t) + hwCrest * t;
+    const r = 3;
+    const qz = Math.abs(z - cz) - hw + r;
+    const qy = Math.max(inf - y, y - crest) + r;
+    return Math.hypot(Math.max(qz, 0), Math.max(qy, 0)) + Math.min(Math.max(qz, qy), 0) - r;
+  };
+  const sdRamus = (x: number, y: number, z: number): number => {
+    const qx = ramusX + ramusSlope * (y - crest) - x;
+    const qy = inf - y;
+    const qz = Math.abs(z - ramusCz) - ramusHw;
+    return (
+      Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) +
+      Math.min(Math.max(qx, qy, qz), 0)
+    );
+  };
+  const sdBone = (x: number, y: number, z: number): number =>
+    smoothMin(sdBody(y, z), sdRamus(x, y, z), 3);
+
+  // ---- 37 -----------------------------------------------------------------------------------
+  const T7 = P.tooth37;
+  const t37: ToothModel = {
+    cej: [num(T7, 'centerX'), num(T7, 'cejY'), cz],
+    m: [1, 0, 0],
+    u: [0, 1, 0],
+    w: [0, 0, 1],
+    crownRadii: arr<Vec3>(T7, 'crownRadiiMm'),
+    crownCenterU: num(T7, 'crownCenterAboveCejMm'),
+    roots: [-1, 1].map((s) => rootPath(s * num(T7, 'rootSpacingMm'), num(T7, 'rootLengthMm'), 0.8)),
+    rootR0: num(T7, 'rootRadiusCervicalMm'),
+    rootR1: num(T7, 'rootRadiusApicalMm'),
+    rootFusion: 0.5,
+    rootBlScale: num(T7, 'rootBuccoLingualScale'),
+    occlusalRelief: num(T7, 'occlusalReliefMm'),
+  };
+
+  // ---- 38: orientation, then position from the contact with the 37 --------------------------
+  const T8 = P.tooth38;
+  const ang = (num(T8, 'angulationDeg') * Math.PI) / 180;
+  // Mesio-angulated: the occlusal axis tips towards mesial (-X).
+  const u38: Vec3 = [-Math.sin(ang), Math.cos(ang), 0];
+  const m38: Vec3 = [Math.cos(ang), Math.sin(ang), 0];
+  const t38: ToothModel = {
+    cej: [0, 0, 0],
+    m: m38,
+    u: u38,
+    w: [0, 0, 1],
+    crownRadii: arr<Vec3>(T8, 'crownRadiiMm'),
+    crownCenterU: num(T8, 'crownCenterAboveCejMm'),
+    roots: [-1, 1].map((s) =>
+      rootPath(
+        s * num(T8, 'rootSpacingMm'),
+        num(T8, 'rootLengthMm'),
+        num(T8, 'rootDistalCurvatureMm'),
+      ),
+    ),
+    rootR0: num(T8, 'rootRadiusCervicalMm'),
+    rootR1: num(T8, 'rootRadiusApicalMm'),
+    rootFusion: num(T8, 'rootFusionMm'),
+    rootBlScale: num(T8, 'rootBuccoLingualScale'),
+    occlusalRelief: num(T8, 'occlusalReliefMm'),
+  };
+  // Most mesial point of the crown (support in -X), relative to the CEJ centre.
+  const crownSupport = (dir: Vec3): Vec3 => {
+    const [rx, ry, rz] = t38.crownRadii;
+    const dl: Vec3 = [dot(dir, t38.m), dot(dir, t38.u), dot(dir, t38.w)];
+    const rd = Math.hypot(rx * dl[0], ry * dl[1], rz * dl[2]);
+    const l: Vec3 = [
+      (rx * rx * dl[0]) / rd,
+      t38.crownCenterU + (ry * ry * dl[1]) / rd,
+      (rz * rz * dl[2]) / rd,
+    ];
+    return toWorld(t38, l); // cej is still the origin here
+  };
+  const mesialSupport = crownSupport([-1, 0, 0]);
+  const contactY = t37.cej[1] + num(T8, 'contactHeightAboveCej37Mm');
+  // Distal surface of the 37 at the contact height (ray-march on its SDF along +X).
+  let x37 = t37.cej[0];
+  while (sdTooth(t37, toLocal(t37, x37, contactY, cz)) < 0) x37 += 0.01;
+  const contactX = x37 + num(T8, 'contactGapMm');
+  t38.cej = [
+    contactX - mesialSupport[0],
+    contactY - mesialSupport[1],
+    cz + num(T8, 'buccoLingualOffsetMm'),
+  ];
+
+  const enamelT = num(T8, 'enamelThicknessMm');
+  const pulpR = arr<Vec3>(T8, 'pulpChamberRadiiMm');
+  const pulpU = num(T8, 'pulpChamberAboveCejMm');
+  const canalR38 = num(T8, 'rootCanalRadiusMm');
+  const follicleT = num(T8, 'follicleSpaceMm');
+  const pdlT = num(T8, 'pdlThicknessMm');
+  const apices38 = t38.roots.map((p) => apexOf(t38, p));
+
+  // ---- Mandibular canal: shape from params, height adjusted to the apex distance -------------
+  const C = P.canal;
+  const canalR = num(C, 'radiusMm');
+  const targetGap = num(C, 'apexToCanalRoofMm');
+  const shape = arr<Vec3[]>(C, 'centerlineShape');
+  let dy = 0;
+  let canalLine: Vec3[] = [];
+  const apexGap = (line: Vec3[]): number =>
+    Math.min(...apices38.map((a) => sdTaperedPolyline(a, line, canalR, canalR)));
+  for (let it = 0; it < 30; it++) {
+    canalLine = catmullRom(
+      shape.map((p) => [p[0], p[1] + dy, p[2]] as Vec3),
+      12,
+    );
+    const g = apexGap(canalLine);
+    if (Math.abs(g - targetGap) < 1e-3) break;
+    dy += g - targetGap;
+  }
+
+  // ---- Bounding boxes for fast evaluation --------------------------------------------------
+  const box37 = toothBox(t37, 1);
+  const box38 = toothBox(t38, follicleT + 1);
+  const boxCanal = boxOf(canalLine, canalR + 1);
+
+  // ---- Voxelisation ------------------------------------------------------------------------
+  const [nx, ny, nz] = dims;
+  const n = nx * ny * nz;
+  const labels = new Uint8Array(n);
+  const density = new Uint8Array(n);
+  const half = 0.5 * h;
+
+  for (let k = 0; k < nz; k++) {
+    const z = origin[2] + k * h;
+    for (let j = 0; j < ny; j++) {
+      const y = origin[1] + j * h;
+      for (let i = 0; i < nx; i++) {
+        const x = origin[0] + i * h;
+        const dBone = sdBone(x, y, z);
+        let d37 = Infinity;
+        if (inBox(box37, x, y, z)) d37 = sdTooth(t37, toLocal(t37, x, y, z));
+        let d38 = Infinity;
+        let dCrown = Infinity;
+        let dRoots = Infinity;
+        let l38: Vec3 = [0, 0, 0];
+        if (inBox(box38, x, y, z)) {
+          l38 = toLocal(t38, x, y, z);
+          dCrown = sdCrown(t38, l38);
+          dRoots = sdRoots(t38, l38);
+          d38 = smoothMin(dCrown, dRoots, 1.0);
+        }
+        const dFollicle = l38[1] > 0 ? dCrown - follicleT : Infinity;
+        const dUnion = Math.min(dBone, d37, d38, dFollicle);
+        const dens = Math.round(clamp(0.5 - dUnion / h, 0, 1) * 255);
+        const idx = i + nx * (j + ny * k);
+        density[idx] = dens;
+        if (dens === 0) continue;
+
+        let label: number;
+        if (d37 <= 0 || (dUnion > 0 && d37 === dUnion)) {
+          label = Label.Tooth37;
+        } else if (d38 <= 0 || (dUnion > 0 && d38 === dUnion)) {
+          // Enamel shell on the crown, pulp chamber + root canals inside.
+          const dPulp = Math.min(
+            sdEllipsoid(l38[0], l38[1] - pulpU, l38[2], pulpR[0], pulpR[1], pulpR[2]),
+            ...t38.roots.map((p) =>
+              sdTaperedPolyline(l38, p.slice(0, -1), canalR38, canalR38 * 0.6),
+            ),
+          );
+          if (dPulp <= 0) label = Label.Pulp38;
+          else if (l38[1] > 0.3 && dCrown > -enamelT && dCrown <= half) label = Label.Enamel38;
+          else label = Label.Dentin38;
+        } else if (
+          inBox(boxCanal, x, y, z) &&
+          sdTaperedPolyline([x, y, z], canalLine, canalR, canalR) <= 0
+        ) {
+          label = Label.Canal;
+        } else if (dFollicle <= 0 || (dUnion > 0 && dFollicle === dUnion)) {
+          label = Label.Follicle;
+        } else if (dRoots > 0 && dRoots <= pdlT && l38[1] <= 0.5 && dBone <= 0) {
+          label = Label.Pdl38;
+        } else {
+          // Cortical layer: lingual / buccal / basal thickness.
+          const t = y < inf + 4 ? tBasal : z < cz ? tLingual : tBuccal;
+          label = -dBone < t ? Label.Cortical : Label.Cancellous;
+        }
+        labels[idx] = label;
+      }
+    }
+  }
+
+  // ---- Landmarks ---------------------------------------------------------------------------
+  const LN = P.lingualNerve;
+  const below = num(LN, 'belowLingualCrestMm');
+  const fromCortex = num(LN, 'fromLingualCortexMm');
+  const [x0, x1] = arr<[number, number]>(LN, 'xRangeMm');
+  /** z of the lingual bone surface at (x, y), marching from the lingual side. */
+  const lingualSurfaceZ = (x: number, y: number): number => {
+    let z = 0;
+    while (z < cz && sdBone(x, y, z) > 0) z += 0.02;
+    return z;
+  };
+  const nervePts: Vec3[] = [];
+  const crestPts: Vec3[] = [];
+  for (let x = x0; x <= x1 + 1e-6; x += 2) {
+    // Procedural choice: the nerve rises gently towards the ramus behind the 38 (à valider).
+    const yN = crest - below + Math.max(0, x - ramusX) * 0.4;
+    nervePts.push([x, yN, lingualSurfaceZ(x, yN) - fromCortex]);
+    crestPts.push([x, crest, lingualSurfaceZ(x, crest - 0.5)]);
+  }
+
+  const occlusalY = t37.cej[1] + t37.crownCenterU + t37.crownRadii[1];
+  const highest38 = crownSupport([0, 1, 0])[1];
+  const crownCentre38 = toWorld(t38, [0, t38.crownCenterU, 0]);
+  // Lingual plate thickness at mid-root of the 38 (bone between root surface and lingual surface).
+  let lingualPlate = Infinity;
+  for (const path of t38.roots) {
+    const mid = toWorld(t38, path[Math.floor(path.length / 2)] as Vec3);
+    let zr = mid[2];
+    while (sdRoots(t38, toLocal(t38, mid[0], mid[1], zr)) < 0) zr -= 0.01;
+    lingualPlate = Math.min(lingualPlate, zr - lingualSurfaceZ(mid[0], mid[1]));
+  }
+
+  const info: CaseInfo = {
+    formatVersion: 1,
+    id: P.id,
+    label: P.label,
+    dims,
+    spacingMm: h,
+    originMm: origin,
+    frame: '+X distal, +Y occlusal, +Z vestibulaire (mandibule gauche) ; unités mm',
+    landmarks: {
+      occlusalPlane: { point: [t37.cej[0], occlusalY, cz], normal: [0, 1, 0] },
+      axis37: { point: t37.cej, direction: t37.u },
+      axis38: { point: t38.cej, direction: t38.u },
+      apices38,
+      canalCenterline: canalLine,
+      canalRadiusMm: canalR,
+      lingualNerve: { points: nervePts, radiusMm: num(LN, 'radiusMm') },
+      lingualCrest: crestPts,
+      focus: crownCentre38,
+    },
+    measurements: {
+      angulation38to37Deg: (Math.acos(clamp(dot(t37.u, t38.u), -1, 1)) * 180) / Math.PI,
+      apexToCanalRoofMm: apexGap(canalLine),
+      occlusalPlaneY: occlusalY,
+      cervicalLine37Y: t37.cej[1],
+      highestPoint38Y: highest38,
+      lingualPlateMidRootMm: lingualPlate,
+      contactX: contactX,
+      contactY: contactY,
+    },
+    attribution: 'Cas procédural généré par le simulateur (pas de données de patient).',
+    licence: 'Généré par le code du projet ; aucune donnée tierce.',
+  };
+  return { info, volume: { dims, spacingMm: h, originMm: origin, labels, density } };
+}

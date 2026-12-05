@@ -1,0 +1,133 @@
+import ui from '../../content/ui.json';
+import { LABEL_COLORS, LINGUAL_NERVE_COLOR } from '../render/palette';
+import { Label } from '../anatomy/labels';
+
+export interface UiCallbacks {
+  onBoneTransparent(on: boolean): void;
+  onCanal(on: boolean): void;
+  onLandmarks(on: boolean): void;
+  onResetView(): void;
+}
+
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string> = {},
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+export class Ui {
+  readonly status: HTMLElement;
+  readonly fps: HTMLElement;
+  private readonly overlay: HTMLElement;
+
+  constructor(root: HTMLElement, cb: UiCallbacks) {
+    const header = el('header', { class: 'topbar' });
+    header.append(el('h1', {}, ui.title), el('span', { class: 'milestone' }, ui.milestone));
+    this.fps = el('span', { class: 'fps', 'aria-live': 'off' }, '');
+    header.append(this.fps);
+
+    const toggleBtn = el(
+      'button',
+      { class: 'btn panel-toggle', 'aria-expanded': 'false', 'aria-controls': 'panel' },
+      ui.options,
+    );
+    header.append(toggleBtn);
+
+    const panel = el('aside', { class: 'panel', id: 'panel' });
+    toggleBtn.addEventListener('click', () => {
+      const open = panel.classList.toggle('open');
+      toggleBtn.setAttribute('aria-expanded', String(open));
+    });
+
+    const mkToggle = (id: string, label: string, checked: boolean, fn: (on: boolean) => void) => {
+      const wrap = el('label', { class: 'toggle', for: id });
+      const input = el('input', { type: 'checkbox', id });
+      input.checked = checked;
+      input.addEventListener('change', () => fn(input.checked));
+      wrap.append(input, el('span', {}, label));
+      return wrap;
+    };
+    panel.append(
+      mkToggle('tg-bone', ui.toggles.boneTransparent, false, cb.onBoneTransparent),
+      mkToggle('tg-canal', ui.toggles.canal, true, cb.onCanal),
+      mkToggle('tg-landmarks', ui.toggles.landmarks, false, cb.onLandmarks),
+    );
+    const reset = el('button', { class: 'btn', id: 'btn-reset' }, ui.resetView);
+    reset.addEventListener('click', cb.onResetView);
+    const helpBtn = el('button', { class: 'btn', id: 'btn-help' }, ui.help);
+    panel.append(reset, helpBtn);
+
+    const legend = el('div', { class: 'legend' });
+    legend.append(el('h2', {}, ui.legend.title));
+    const items: [string, number][] = [
+      [ui.legend.bone, LABEL_COLORS[Label.Cortical] as number],
+      [ui.legend.tooth38, LABEL_COLORS[Label.Dentin38] as number],
+      [ui.legend.tooth37, LABEL_COLORS[Label.Tooth37] as number],
+      [ui.legend.canal, LABEL_COLORS[Label.Canal] as number],
+      [ui.legend.lingualNerve, LINGUAL_NERVE_COLOR],
+    ];
+    const ul = el('ul');
+    for (const [text, color] of items) {
+      const li = el('li');
+      const sw = el('span', { class: 'swatch', 'aria-hidden': 'true' });
+      sw.style.background = hex(color);
+      li.append(sw, el('span', {}, text));
+      ul.append(li);
+    }
+    legend.append(ul);
+    panel.append(legend, el('p', { class: 'warning' }, ui.caseWarning));
+
+    this.status = el('div', { class: 'status', role: 'status' }, ui.loading);
+
+    // Help dialog
+    this.overlay = el('div', {
+      class: 'overlay',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'help-title',
+      hidden: '',
+    });
+    const box = el('div', { class: 'dialog' });
+    box.append(el('h2', { id: 'help-title' }, ui.help));
+    const table = el('table');
+    const thead = el('tr');
+    for (const h of ui.helpHeaders) thead.append(el('th', { scope: 'col' }, h));
+    table.append(thead);
+    for (const row of ui.helpText) {
+      const tr = el('tr');
+      row.forEach((c, i) =>
+        tr.append(el(i === 0 ? 'th' : 'td', i === 0 ? { scope: 'row' } : {}, c)),
+      );
+      table.append(tr);
+    }
+    const close = el('button', { class: 'btn', id: 'btn-help-close' }, ui.close);
+    close.addEventListener('click', () => this.showHelp(false));
+    helpBtn.addEventListener('click', () => this.showHelp(true));
+    this.overlay.addEventListener(
+      'click',
+      (e) => e.target === this.overlay && this.showHelp(false),
+    );
+    box.append(table, close);
+    this.overlay.append(box);
+
+    root.append(header, panel, this.status, this.overlay);
+  }
+
+  showHelp(on: boolean): void {
+    if (on) this.overlay.removeAttribute('hidden');
+    else this.overlay.setAttribute('hidden', '');
+  }
+
+  setStatus(text: string | null, isError = false): void {
+    this.status.textContent = text ?? '';
+    this.status.hidden = text === null;
+    this.status.classList.toggle('error', isError);
+  }
+}

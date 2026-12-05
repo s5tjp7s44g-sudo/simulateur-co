@@ -1,0 +1,38 @@
+{
+  "title": "Simulateur — avulsion de 38 incluse",
+  "milestone": "Jalon M0 : affichage du cas et navigation",
+  "loading": "Préparation du cas…",
+  "loadingMeshing": "Construction des surfaces…",
+  "loadError": "Impossible de charger le cas :",
+  "caseWarning": "Cas procédural : anatomie simplifiée, paramètres en cours de validation clinique.",
+  "options": "Options",
+  "toggles": {
+    "boneTransparent": "Os transparent",
+    "canal": "Canal mandibulaire (transparence)",
+    "landmarks": "Repères (nerf lingual, axes)"
+  },
+  "resetView": "Recentrer la vue",
+  "help": "Commandes",
+  "close": "Fermer",
+  "fps": "i/s",
+  "legend": {
+    "title": "Légende",
+    "bone": "Os (cortical / spongieux)",
+    "tooth38": "38 (émail / dentine / pulpe)",
+    "tooth37": "37 (protégée)",
+    "canal": "Canal mandibulaire (protégé)",
+    "lingualNerve": "Nerf lingual (repère, invisible en mode normal)"
+  },
+  "helpText": [
+    [
+      "Tourner la vue",
+      "Clic gauche (sans instrument) ou clic droit + glisser",
+      "1 doigt (sans instrument) ou 3 doigts"
+    ],
+    ["Zoom", "Molette", "Pincer"],
+    ["Déplacer la vue", "Clic milieu, ou Maj + clic droit", "2 doigts (glisser)"],
+    ["Pivoter autour de l'axe d'accès", "—", "2 doigts (rotation)"],
+    ["Recentrer", "Touche R", "Bouton « Recentrer la vue »"]
+  ],
+  "helpHeaders": ["Action", "Souris / clavier", "Tactile / stylet"]
+}

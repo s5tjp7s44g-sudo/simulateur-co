@@ -1,0 +1,122 @@
+{
+  "_comment": "Paramètres du cas procédural (repli en attendant ToothFairy2). Unités : mm et degrés. Repère : +X distal, +Y occlusal, +Z vestibulaire (côté gauche, 38). Chaque valeur clinique porte un champ source.",
+  "id": "procedural",
+  "label": "Cas procédural — 38 mésio-angulée, Pell & Gregory II-B",
+  "volume": {
+    "sizeMm": { "value": [40, 40, 40], "source": "Spec §4.2 étape 5 (cube d'environ 40 mm)" },
+    "spacingMm": { "value": 0.25, "source": "Spec §4.2 étape 5" }
+  },
+  "mandible": {
+    "inferiorBorderY": { "value": 4, "source": "géométrie procédurale (non clinique)" },
+    "crestY": { "value": 26, "source": "géométrie procédurale (non clinique)" },
+    "centerZ": { "value": 20, "source": "géométrie procédurale (non clinique)" },
+    "bodyHalfWidthBaseMm": { "value": 7.5, "source": "à valider" },
+    "bodyLingualHalfWidthBaseMm": {
+      "value": 4.5,
+      "source": "à valider (concavité de la fosse sous-mandibulaire)"
+    },
+    "bodyHalfWidthCrestMm": { "value": 6.5, "source": "à valider" },
+    "ramusAnteriorBorderXAtCrest": {
+      "value": 27,
+      "source": "géométrie procédurale ; donne une classe II de Pell & Gregory"
+    },
+    "ramusAnteriorBorderSlope": { "value": 0.45, "source": "géométrie procédurale (non clinique)" },
+    "ramusHalfWidthMm": { "value": 5, "source": "à valider" },
+    "ramusCenterZ": { "value": 20.5, "source": "géométrie procédurale (non clinique)" },
+    "buccalCorticalThicknessMm": {
+      "value": 2.0,
+      "source": "à valider (Spec §3 : issue du CBCT, sinon 2 mm)"
+    },
+    "lingualCorticalThicknessMm": {
+      "value": 1.0,
+      "source": "à valider (corticale linguale fine : Gumber 2023, doi:10.1007/s12663-022-01835-x)"
+    },
+    "basalCorticalThicknessMm": { "value": 2.5, "source": "à valider" }
+  },
+  "tooth37": {
+    "centerX": { "value": 10.5, "source": "géométrie procédurale (non clinique)" },
+    "cejY": { "value": 27, "source": "géométrie procédurale (non clinique)" },
+    "crownRadiiMm": { "value": [5.5, 4.4, 5.2], "source": "à valider (couronne ~11 × 10,4 mm)" },
+    "crownCenterAboveCejMm": { "value": 2.8, "source": "géométrie procédurale (non clinique)" },
+    "rootLengthMm": { "value": 13, "source": "à valider" },
+    "rootSpacingMm": { "value": 2.6, "source": "à valider" },
+    "rootRadiusCervicalMm": { "value": 2.0, "source": "à valider" },
+    "rootRadiusApicalMm": { "value": 0.8, "source": "à valider" },
+    "occlusalReliefMm": {
+      "value": 1.2,
+      "source": "géométrie procédurale (non clinique) : fosse centrale et sillons"
+    },
+    "rootBuccoLingualScale": {
+      "value": 2.0,
+      "source": "à valider (racines plus larges en vestibulo-lingual)"
+    }
+  },
+  "tooth38": {
+    "angulationDeg": {
+      "value": 45,
+      "source": "à valider (Spec §3 : 45° mésio-angulée ; Patel 2024, doi:10.1007/s12663-024-02118-3)"
+    },
+    "buccoLingualOffsetMm": { "value": -1.0, "source": "à valider (légèrement lingual)" },
+    "contactGapMm": { "value": 0.15, "source": "à valider (contact 38–37)" },
+    "contactHeightAboveCej37Mm": {
+      "value": 0.2,
+      "source": "à valider (Spec §3 : contact sous la ligne de plus grand contour de la 37)"
+    },
+    "crownRadiiMm": { "value": [5.25, 3.9, 5.0], "source": "à valider" },
+    "crownCenterAboveCejMm": { "value": 3.6, "source": "géométrie procédurale (non clinique)" },
+    "enamelThicknessMm": { "value": 1.5, "source": "à valider" },
+    "pulpChamberRadiiMm": { "value": [2.6, 1.6, 2.4], "source": "à valider" },
+    "pulpChamberAboveCejMm": { "value": 2.0, "source": "géométrie procédurale (non clinique)" },
+    "rootCanalRadiusMm": { "value": 0.35, "source": "à valider" },
+    "rootLengthMm": { "value": 12.5, "source": "à valider" },
+    "rootSpacingMm": {
+      "value": 2.2,
+      "source": "à valider (Spec §3 : 2 racines partiellement fusionnées)"
+    },
+    "rootFusionMm": { "value": 1.6, "source": "à valider (rayon de fusion des racines)" },
+    "rootRadiusCervicalMm": { "value": 2.2, "source": "à valider" },
+    "rootRadiusApicalMm": { "value": 0.7, "source": "à valider" },
+    "occlusalReliefMm": {
+      "value": 1.2,
+      "source": "géométrie procédurale (non clinique) : fosse centrale et sillons"
+    },
+    "rootBuccoLingualScale": {
+      "value": 2.2,
+      "source": "à valider (racines plus larges en vestibulo-lingual)"
+    },
+    "rootDistalCurvatureMm": {
+      "value": 1.5,
+      "source": "à valider (Spec §3 : légère courbure distale)"
+    },
+    "follicleSpaceMm": {
+      "value": 1.0,
+      "source": "à valider (Spec §3 : espace péricoronaire d'environ 1 mm)"
+    },
+    "pdlThicknessMm": { "value": 0.25, "source": "Spec §4.2 étape 6 (couche d'un voxel)" }
+  },
+  "canal": {
+    "radiusMm": { "value": 1.25, "source": "à valider (Spec §3 : diamètre 2,5 mm si pas de CBCT)" },
+    "apexToCanalRoofMm": { "value": 2.0, "source": "à valider (Spec §3)" },
+    "centerlineShape": {
+      "value": [
+        [44, 18, 19.4],
+        [31, 14, 19.0],
+        [16, 11, 19.4],
+        [-4, 9.5, 20]
+      ],
+      "source": "géométrie procédurale ; la hauteur est recalée pour respecter apexToCanalRoofMm"
+    }
+  },
+  "lingualNerve": {
+    "radiusMm": { "value": 1.25, "source": "à valider (Spec §4.2 étape 7 : 1–1,5 mm)" },
+    "belowLingualCrestMm": {
+      "value": 3.01,
+      "source": "Behnia 2000, doi:10.1016/s0278-2391(00)90159-9 (moyenne 3,01 ± 0,42 mm)"
+    },
+    "fromLingualCortexMm": {
+      "value": 2.06,
+      "source": "Behnia 2000, doi:10.1016/s0278-2391(00)90159-9 (moyenne 2,06 ± 1,10 mm)"
+    },
+    "xRangeMm": { "value": [14, 40], "source": "géométrie procédurale (région de la 38)" }
+  }
+}
