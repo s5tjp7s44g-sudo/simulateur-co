@@ -69,5 +69,9 @@
       "mineure": "Mineure",
       "information": "Information"
     }
+  },
+  "reminders": {
+    "title": "Rappel",
+    "wrongBur": "Sûr de ta fraise ?"
   }
 }

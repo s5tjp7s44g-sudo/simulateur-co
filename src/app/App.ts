@@ -26,8 +26,9 @@ import {
 } from '../sim/drilling';
 import { raycastVolume, type RayHit } from '../sim/raycast';
 import type { BurPose } from '../sim/bur';
-import { EventBus, type ErrorRecord, type SimEvents } from '../sim/events';
+import { EventBus, type ErrorRecord, type ReminderEvent, type SimEvents } from '../sim/events';
 import { RuleEngine, type ErrorDef } from '../rules/RuleEngine';
+import { Reminders } from '../rules/Reminders';
 import { BURS, HANDPIECES, ToolState } from '../tools/ToolState';
 
 const SIM_DT = 1 / 60;
@@ -44,6 +45,7 @@ export interface AppDebug {
   camera?: ConstrainedCamera;
   removedMm3?: number;
   errors?: ErrorRecord[];
+  reminders?: ReminderEvent[];
   remeshMs?: number;
   tools?: ToolState;
   /** Label under a client-space point (soft tissue ignored), or null. */
@@ -67,6 +69,7 @@ export class App {
   private vol: VoxelVolume | null = null;
   private pool: MeshPool | null = null;
   private rules: RuleEngine;
+  private reminders: Reminders;
   private drillParams: DrillParams;
   private simTime = 0;
   private loop = new FixedStepLoop(SIM_DT, (dt) => this.simStep(dt));
@@ -114,12 +117,20 @@ export class App {
         ianMarginMm: tuning.rules.ianMarginMm.value,
         noIrrigationSeconds: tuning.rules.noIrrigationSeconds.value,
         cooldownSeconds: tuning.rules.errorCooldownSeconds.value,
-        wrongBurMinMm3: tuning.rules.wrongBurMinMm3.value,
         forbiddenHandpieces: new Set(HANDPIECES.filter((h) => !h.correct).map((h) => h.id)),
       },
       (r) => this.bus.emit('error', r),
     );
+    this.reminders = new Reminders(
+      {
+        wrongBurSeconds: tuning.reminders.wrongBurSeconds.value,
+        repeatSeconds: tuning.reminders.wrongBurRepeatSeconds.value,
+        resetAfterSeconds: tuning.rules.errorCooldownSeconds.value,
+      },
+      (r) => this.bus.emit('reminder', r),
+    );
     this.debug.errors = this.rules.records;
+    this.debug.reminders = this.reminders.records;
     this.debug.pickLabel = (x, y) => {
       if (!this.vol) return null;
       const hit = this.rayFromClient(x, y);
@@ -159,6 +170,7 @@ export class App {
     });
     this.tray.setRemoved(0);
     this.bus.on('error', (r) => this.tray.addError(r));
+    this.bus.on('reminder', (r) => this.tray.addReminder(r.id));
 
     const rot = tuning.input.rotateRadPerPx.value;
     this.input = new PointerInput(
@@ -342,6 +354,7 @@ export class App {
     };
     this.bus.emit('drillStep', ev);
     this.rules.onDrillStep(ev, dt);
+    this.reminders.onDrillStep(ev, dt);
   }
 
   /** Send edited voxels to the workers and remesh the affected chunks (one job at a time). */

@@ -58,7 +58,7 @@
         "canal": 1.5,
         "softTissue": 0
       },
-      "source": "à valider au ressenti avec Binya (Spec §4.4 : vitesses relatives, pas des valeurs physiques). La gencive est ignorée par la fraise en M1 (lambeau simulé)."
+      "source": "validé par Binya le 5/12/2026 (valeurs de ressenti, réglables)"
     },
     "penetrationMm": {
       "value": 0.35,
@@ -72,19 +72,26 @@
   "rules": {
     "ianMarginMm": {
       "value": 0.5,
-      "source": "à valider (Spec §9 : fraise à moins de 0,5 mm du canal)"
+      "source": "validé par Binya le 5/12/2026 (Spec §9 : fraise à moins de 0,5 mm du canal)"
     },
     "noIrrigationSeconds": {
       "value": 1.0,
-      "source": "à valider : durée de fraisage sans irrigation avant l'erreur"
-    },
-    "wrongBurMinMm3": {
-      "value": 0.3,
-      "source": "à valider : volume du mauvais tissu retiré avec une fraise avant l'erreur « fraise inadaptée » (tolère l'effleurement à la limite os / dent)"
+      "source": "validé par Binya le 5/12/2026 : durée de fraisage sans irrigation avant l'erreur"
     },
     "errorCooldownSeconds": {
       "value": 2.0,
       "source": "réglage : une même erreur n'est comptée qu'une fois par épisode (épisode terminé après ce délai sans la condition)"
+    }
+  },
+  "reminders": {
+    "_comment": "Rappels pédagogiques : ils s'affichent mais ne comptent pas comme des erreurs.",
+    "wrongBurSeconds": {
+      "value": 2.0,
+      "source": "à valider : temps de fraisage du mauvais tissu (fraise boule dans la dent, fissure dans l'os) avant le rappel « Sûr de ta fraise ? »"
+    },
+    "wrongBurRepeatSeconds": {
+      "value": 30,
+      "source": "réglage : délai minimal entre deux rappels identiques"
     }
   }
 }

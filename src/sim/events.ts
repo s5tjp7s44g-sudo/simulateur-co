@@ -29,9 +29,17 @@ export interface ErrorRecord {
   consequence: string;
 }
 
+/** Teaching reminder (not an error, not scored as one). */
+export interface ReminderEvent {
+  id: string;
+  t: number;
+  position: Vec3;
+}
+
 export interface SimEvents {
   drillStep: DrillStepEvent;
   error: ErrorRecord;
+  reminder: ReminderEvent;
 }
 
 type Handler<T> = (e: T) => void;

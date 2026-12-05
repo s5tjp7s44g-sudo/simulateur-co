@@ -12,7 +12,7 @@
       "shortcut": "1",
       "tissue": {
         "value": "os",
-        "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent"
+        "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent. Une fraise inadaptée donne un rappel, pas une erreur."
       }
     },
     {
@@ -26,26 +26,46 @@
       "shortcut": "2",
       "tissue": {
         "value": "os",
-        "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent"
+        "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent. Une fraise inadaptée donne un rappel, pas une erreur."
       }
     },
     {
       "id": "fissure",
       "name": "Fraise fissure (Lindemann) Ø 1,6 mm",
       "kind": "fissure",
-      "diameterMm": { "value": 1.6, "source": "à valider (Spec §8.2 : diamètre non précisé)" },
-      "lengthMm": { "value": 6, "source": "à valider (longueur de la partie travaillante)" },
+      "diameterMm": {
+        "value": 1.6,
+        "source": "validé par Binya le 5/12/2026 (Spec §8.2)"
+      },
+      "lengthMm": {
+        "value": 6,
+        "source": "validé par Binya le 5/12/2026 (longueur de la partie travaillante)"
+      },
       "shortcut": "3",
       "tissue": {
         "value": "dent",
-        "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent"
+        "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent. Une fraise inadaptée donne un rappel, pas une erreur."
       }
     }
   ],
   "handpieces": [
-    { "id": "contra-angle", "name": "Contre-angle électrique", "correct": true },
-    { "id": "straight", "name": "Pièce à main droite électrique", "correct": true },
-    { "id": "turbine", "name": "Turbine à air", "correct": false }
+    {
+      "id": "contra-angle",
+      "name": "Contre-angle électrique",
+      "correct": true,
+      "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2)."
+    },
+    {
+      "id": "straight",
+      "name": "Pièce à main droite électrique",
+      "correct": true,
+      "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2)."
+    },
+    {
+      "id": "turbine",
+      "name": "Turbine à air",
+      "correct": false
+    }
   ],
   "defaultHandpiece": "contra-angle"
 }

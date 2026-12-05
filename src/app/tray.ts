@@ -119,6 +119,16 @@ export class Tray {
     this.removed.textContent = `${ui.tray.removed} : ${mm3.toFixed(1)} mm³`;
   }
 
+  /** Teaching reminder: a toast only, not listed with the errors. */
+  addReminder(id: string): void {
+    const text = (ui.reminders as Record<string, string>)[id === 'WRONG_BUR' ? 'wrongBur' : id];
+    if (!text) return;
+    const toast = el('div', { class: 'toast reminder', 'data-reminder': id });
+    toast.append(el('strong', {}, `${ui.reminders.title} : ${text}`));
+    this.toasts.append(toast);
+    setTimeout(() => toast.remove(), 5000);
+  }
+
   addError(r: ErrorRecord): void {
     this.errorList.querySelector('.empty')?.remove();
     const sev = (ui.errorsPanel.severity as Record<string, string>)[r.severity] ?? r.severity;

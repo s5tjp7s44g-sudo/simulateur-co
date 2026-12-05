@@ -342,6 +342,11 @@ body {
   background: rgba(40, 40, 18, 0.95);
   border-color: #998f3a;
 }
+/* Teaching reminder: neutral, not an error. */
+.toast.reminder {
+  background: rgba(16, 36, 52, 0.95);
+  border-color: #3a7fb0;
+}
 @media (max-width: 720px) {
   .tray {
     top: auto;

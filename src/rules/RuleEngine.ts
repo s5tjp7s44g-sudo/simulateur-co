@@ -1,6 +1,5 @@
 /**
- * Error rules (Spec §9). M1 covers IAN_CONTACT, ADJACENT_TOOTH, AIR_TURBINE, NO_IRRIGATION,
- * plus WRONG_BUR (ball bur for bone, fissure bur for tooth: rule given by Binya).
+ * Error rules (Spec §9). M1 covers IAN_CONTACT, ADJACENT_TOOTH, AIR_TURBINE, NO_IRRIGATION.
  * Texts and severities come from content/errors.json; thresholds from content/tuning.json.
  * An error is recorded once per "episode": the condition must be absent for `cooldown`
  * seconds before the same error can be recorded again.
@@ -21,8 +20,6 @@ export interface RuleParams {
   ianMarginMm: number;
   noIrrigationSeconds: number;
   cooldownSeconds: number;
-  /** Wrong-tissue volume (mm³) removed with a bur before WRONG_BUR is recorded. */
-  wrongBurMinMm3: number;
   /** Handpiece ids that are an error for bone/tooth drilling. */
   forbiddenHandpieces: Set<string>;
 }
@@ -32,8 +29,6 @@ export class RuleEngine {
   private lastTrue = new Map<string, number>();
   private active = new Set<string>();
   private dryDrillingSeconds = 0;
-  private wrongTissueMm3 = 0;
-  private lastWrongT = -Infinity;
   private readonly defs: Map<string, ErrorDef>;
 
   constructor(
@@ -52,14 +47,6 @@ export class RuleEngine {
     if (cutting && !e.irrigation) this.dryDrillingSeconds += dt;
     if (e.irrigation) this.dryDrillingSeconds = 0;
     this.check('NO_IRRIGATION', this.dryDrillingSeconds >= this.p.noIrrigationSeconds, e);
-    const wrong = e.burTissue === 'os' ? e.toothRemovedMm3 : e.boneRemovedMm3;
-    if (wrong > 0) {
-      // Accumulate over an episode; a pause longer than the cooldown starts a new one.
-      if (e.t - this.lastWrongT > this.p.cooldownSeconds) this.wrongTissueMm3 = 0;
-      this.wrongTissueMm3 += wrong;
-      this.lastWrongT = e.t;
-    }
-    this.check('WRONG_BUR', wrong > 0 && this.wrongTissueMm3 >= this.p.wrongBurMinMm3, e);
   }
 
   /** Time passes without drilling: lets episodes end. */

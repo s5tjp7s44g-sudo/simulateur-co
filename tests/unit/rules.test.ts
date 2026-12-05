@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import errors from '../../content/errors.json';
 import { RuleEngine, type ErrorDef } from '../../src/rules/RuleEngine';
 import type { DrillStepEvent } from '../../src/sim/events';
+import { Reminders } from '../../src/rules/Reminders';
 
 const base: DrillStepEvent = {
   t: 0,
@@ -22,7 +23,6 @@ const make = () =>
     ianMarginMm: 0.5,
     noIrrigationSeconds: 1,
     cooldownSeconds: 2,
-    wrongBurMinMm3: 0.3,
     forbiddenHandpieces: new Set(['turbine']),
   });
 const run = (eng: RuleEngine, ev: Partial<DrillStepEvent>, seconds: number, t0 = 0) => {
@@ -64,27 +64,48 @@ describe('RuleEngine (M1 errors)', () => {
     run(eng, { irrigation: false }, 0.2, 0.9);
     expect(ids(eng)).toEqual(['NO_IRRIGATION']);
   });
-  it('WRONG_BUR: ball bur in the tooth, after the volume threshold', () => {
+  it('drilling the wrong tissue is never recorded as an error', () => {
     const eng = make();
-    // 0.005 mm³ per step: 0.25 mm³ in 50 steps, under the threshold.
-    run(eng, { boneRemovedMm3: 0, toothRemovedMm3: 0.005 }, 50 / 60);
-    expect(ids(eng)).toEqual([]);
-    run(eng, { boneRemovedMm3: 0, toothRemovedMm3: 0.005 }, 0.5, 1);
-    expect(ids(eng)).toEqual(['WRONG_BUR']);
+    run(eng, { boneRemovedMm3: 0, toothRemovedMm3: 0.02 }, 5);
+    expect(eng.records).toHaveLength(0);
   });
-  it('WRONG_BUR: fissure bur in bone; fissure in tooth is fine', () => {
-    const eng = make();
-    run(eng, { burId: 'fissure', burTissue: 'dent', boneRemovedMm3: 0, toothRemovedMm3: 0.02 }, 2);
-    expect(ids(eng)).toEqual([]);
-    run(eng, { burId: 'fissure', burTissue: 'dent', boneRemovedMm3: 0.02 }, 1, 2);
-    expect(ids(eng)).toEqual(['WRONG_BUR']);
+});
+
+describe('Reminders (wrong bur: reminder, not an error)', () => {
+  const mk = () => new Reminders({ wrongBurSeconds: 2, repeatSeconds: 30, resetAfterSeconds: 2 });
+  const go = (r: Reminders, ev: Partial<DrillStepEvent>, seconds: number, t0 = 0) => {
+    for (let t = t0; t < t0 + seconds; t += 1 / 60) r.onDrillStep({ ...base, ...ev, t }, 1 / 60);
+  };
+  const ballInTooth = { boneRemovedMm3: 0, toothRemovedMm3: 0.01 };
+  it('ball bur in the tooth: reminder after the drilling time', () => {
+    const r = mk();
+    go(r, ballInTooth, 1.9);
+    expect(r.records).toHaveLength(0);
+    go(r, ballInTooth, 0.3, 1.9);
+    expect(r.records.map((x) => x.id)).toEqual(['WRONG_BUR']);
   });
-  it('WRONG_BUR: brief grazes separated by pauses do not add up', () => {
-    const eng = make();
-    for (let k = 0; k < 5; k++) {
-      run(eng, { boneRemovedMm3: 0, toothRemovedMm3: 0.01 }, 0.1, k * 3);
-      run(eng, {}, 2.5, k * 3 + 0.1);
-    }
-    expect(ids(eng)).toEqual([]);
+  it('fissure bur in bone: reminder; fissure in tooth: none', () => {
+    const r = mk();
+    go(r, { burTissue: 'dent', boneRemovedMm3: 0, toothRemovedMm3: 0.01 }, 5);
+    expect(r.records).toHaveLength(0);
+    go(r, { burTissue: 'dent', boneRemovedMm3: 0.01 }, 2.5, 5);
+    expect(r.records).toHaveLength(1);
+  });
+  it('grazing the tooth during ostectomy does not count', () => {
+    const r = mk();
+    go(r, { boneRemovedMm3: 0.02, toothRemovedMm3: 0.005 }, 10);
+    expect(r.records).toHaveLength(0);
+  });
+  it('short bursts separated by pauses restart the count', () => {
+    const r = mk();
+    for (let k = 0; k < 5; k++) go(r, ballInTooth, 1, k * 4);
+    expect(r.records).toHaveLength(0);
+  });
+  it('not repeated before the minimal delay', () => {
+    const r = mk();
+    go(r, ballInTooth, 20);
+    expect(r.records).toHaveLength(1);
+    go(r, ballInTooth, 15, 20);
+    expect(r.records).toHaveLength(2);
   });
 });

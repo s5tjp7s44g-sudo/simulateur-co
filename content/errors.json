@@ -46,17 +46,6 @@
       "sources": ["doi:10.1016/0022-3913(83)90174-9"]
     },
     {
-      "id": "WRONG_BUR",
-      "active": true,
-      "name": "Fraise inadaptée au tissu",
-      "steps": ["ostéotomie", "odontosection"],
-      "severity": "mineure",
-      "detection": "La fraise boule retire de la dent, ou la fraise fissure retire de l'os, au-delà de tuning.rules.wrongBurMinMm3.",
-      "consequence": "Fraise inadaptée : coupe moins efficace et moins contrôlée.",
-      "explanation": "Fraise boule pour l'os (ostéotomie), fraise fissure pour la dent (odontosection). Règle donnée par Binya le 5/12/2026 ; gravité et textes à valider.",
-      "sources": ["validé par Binya le 5/12/2026 (règle) ; gravité à valider"]
-    },
-    {
       "id": "IAN_COMPRESSION",
       "active": false,
       "name": "Compression du NAI à la luxation",
