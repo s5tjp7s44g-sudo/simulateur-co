@@ -17,3 +17,4 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
 - **Canal en transparence** : dessiné par-dessus l'os (sans test de profondeur) quand l'option est cochée ; en mode normal (à partir de M1) il ne sera visible que s'il est exposé ou en mode guidé.
 - **Boucle** : simulation à pas fixe de 1/60 s, rendu à chaque image (déterminisme pour le rejeu).
 - **Textes d'interface** dans `content/ui.json`.
+- **Déploiement désactivé par défaut** : la CI (lint, tests, build, Playwright) tourne à chaque push ; le déploiement Pages ne se fait que sur déclenchement manuel. Raison : Binya ne veut pas encore déployer, et le dépôt privé demanderait GitHub Pro pour Pages (hébergement à choisir plus tard).

@@ -31,12 +31,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --trace off
       - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:
           path: dist
 
+  # Deployment is manual only (Actions tab -> Run workflow) until hosting is chosen.
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:
