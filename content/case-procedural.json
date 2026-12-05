@@ -27,7 +27,7 @@
     },
     "bodyHalfWidthBaseMm": {
       "value": 6.0,
-      "source": "à valider — réglé pour que l'os vestibulaire à mi-racine (≈ 4,5 mm) soit proche de Parhiz 2019, doi:10.18502/fid.v16i4.2087 (4,01 ± 1,45 mm)"
+      "source": "à valider — réglé pour que l'os vestibulaire à mi-racine (≈ 4,5 mm) soit proche de Parhiz 2019, doi:10.18502/fid.v16i4.2087 (4,01 ± 1,45 mm) ; conservé par Binya le 5/12/2026 malgré l'écart avec Meyyappan 2025 (corticale vestibulaire → canal)"
     },
     "bodyLingualHalfWidthBaseMm": {
       "value": 4.5,
@@ -122,8 +122,8 @@
       "source": "validé par Binya le 5/12/2026 (contact 38–37 sous le plus grand contour de la 37)"
     },
     "pellGregoryDepthFraction": {
-      "value": 0.5,
-      "source": "à valider — position B : point le plus haut de la 38 à mi-chemin (0 = plan d'occlusion, 1 = ligne cervicale de la 37). Abaissé après le retour de Binya (dent trop haute)."
+      "value": 0.405,
+      "source": "validé par Binya le 5/12/2026 (compromis b) : position B, contact 38–37 environ 1 mm sous la jonction amélo-cémentaire de la 37 (0 = plan d'occlusion, 1 = ligne cervicale de la 37)"
     },
     "crownRadiiMm": {
       "value": [5.25, 3.9, 5.0],

@@ -21,13 +21,22 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 
 ## Questions ouvertes
 
+4 bis. **Conflit entre les points 4 et 5** — réponse de Binya : **(b) compromis**. Point le plus haut de la 38 à 31,3 mm ; contact à 1,0 mm sous la jonction amélo-cémentaire de la 37. Note : à 45°, la couronne de la 38 touche la 37 en deux zones presque à égalité (sous le bombé de la couronne et au collet) ; le contact mesuré bascule de l'une à l'autre pour une petite variation de hauteur.
+
+9 bis. |
+| 10 | Rayon du nerf lingual | OK si conforme. | Corrigé à **1,1 mm** (diamètre 2,20 ± 0,37 mm, Kikuta 2019, doi:10.5115/acb.2019.52.2.140). |
+| 11 | Trajet du nerf lingual | Faire conforme à la littérature ; images anatomiques possibles. | Position au niveau de la 38 = Behnia 2000. En avant de la 38, il descend vers le plancher buccal ; en arrière, il remonte vers le ramus (description anatomique classique, pente choisie par moi). Il est maintenant dans les tissus mous linguaux. Images bienvenues pour vérifier. |
+| 12 | Cône d'accès | Voir avant de valider. | Planche `6-cone-acces-limites.png` : vue par défaut et les 4 angles extrêmes. |
+
+## Questions ouvertes
+
 4 bis. **Conflit entre les points 4 et 5.** À 45°, abaisser la 38 au milieu de la position B déplace le contact : il est maintenant **2,3 mm sous la jonction amélo-cémentaire de la 37** (sur la racine de la 37), et non plus juste au-dessus. Que préfères-tu ?
 
 - (a) garder la dent basse (milieu de B) avec un contact radiculaire sur la 37 (version actuelle) ;
 - (b) un compromis : dent un peu plus haute (≈ 31,5 mm), contact à environ 1 mm sous la jonction ;
 - (c) revenir au contact au niveau de la jonction (dent plus haute, proche de la position A).
 
-9 bis. **Largeur du corps mandibulaire.** Un seul article trouvé (Meyyappan 2025, n = 45) donne 4,99 ± 1,58 mm entre la corticale vestibulaire et le canal en regard de la 3e molaire. Le modèle en a 8,3 mm. Si on le réduit, l'os vestibulaire à mi-racine (4,49 mm, conforme à Parhiz 2019) diminue aussi. Je garde la valeur actuelle sauf avis contraire.
+9 bis. **Largeur du corps mandibulaire** — réponse de Binya : **garder la valeur actuelle**. Un seul article trouvé (Meyyappan 2025, n = 45) donne 4,99 ± 1,58 mm entre la corticale vestibulaire et le canal en regard de la 3e molaire. Le modèle en a 8,3 mm. Si on le réduit, l'os vestibulaire à mi-racine (4,49 mm, conforme à Parhiz 2019) diminue aussi. Valeur actuelle conservée (validé par Binya le 5/12/2026).
 
 13. Valeurs encore non sourcées : épaisseur de la couche corticale seule, diamètre du canal (2,5 mm), épaisseur de la gencive (2,5 mm), étendue de la muqueuse (10 mm sous la crête).
 
