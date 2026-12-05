@@ -11,5 +11,6 @@ export const LABEL_COLORS: Record<number, number> = {
   [Label.Follicle]: 0xd8a0a0,
   [Label.Tooth37]: 0xbcd0e6,
   [Label.Canal]: 0xf2c230,
+  [Label.SoftTissue]: 0xd98a8f,
 };
 export const LINGUAL_NERVE_COLOR = 0xff9a2e;

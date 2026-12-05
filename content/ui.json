@@ -7,6 +7,8 @@
   "caseWarning": "Cas procédural : anatomie simplifiée, paramètres en cours de validation clinique.",
   "options": "Options",
   "toggles": {
+    "softTissue": "Gencive / muqueuse",
+    "softTissueTransparent": "Gencive transparente",
     "boneTransparent": "Os transparent",
     "canal": "Canal mandibulaire (transparence)",
     "landmarks": "Repères (nerf lingual, axes)"
@@ -17,6 +19,7 @@
   "fps": "i/s",
   "legend": {
     "title": "Légende",
+    "softTissue": "Gencive / muqueuse",
     "bone": "Os (cortical / spongieux)",
     "tooth38": "38 (émail / dentine / pulpe)",
     "tooth37": "37 (protégée)",

@@ -1,35 +1,47 @@
 # Questions cliniques pour Binya
 
-Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les valeurs vivent dans `content/*.json` (champ `source`).
+Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les valeurs vivent dans `content/*.json` (champ `source`). Captures : `docs/validation/m0/`.
 
-## Cas par défaut (Spec §3) — `content/case-procedural.json`
+## Réponses reçues le 5/12/2026 et suites données
 
-1. Angulation de la 38 par rapport à l'axe de la 37 : **45°** mésio-angulée. OK ?
-2. Racines : 2 racines partiellement fusionnées, **12,5 mm**, courbure distale de **1,5 mm** à l'apex, plus larges en vestibulo-lingual (×2,2). OK ?
-3. Distance apex – toit du canal : **2 mm**. Mesurée sur le modèle : 2,00 mm.
-4. Contact 38–37 : **0,2 mm au-dessus de la jonction amélo-cémentaire de la 37** (sous le plus grand contour), jeu de 0,15 mm. OK ?
-5. Pell & Gregory : point le plus haut de la 38 à **33,2 mm**, entre la ligne cervicale de la 37 (27 mm) et le plan d'occlusion (34,2 mm) → position B ; le bord antérieur du ramus recouvre la partie distale de la couronne → classe II. Est-ce que ça te paraît juste à l'écran ?
-6. Sac folliculaire : espace péricoronaire de **1 mm**.
-7. Corticales : vestibulaire **2 mm**, linguale **1 mm**, basale **2,5 mm**. Table osseuse linguale à mi-racine (os entre racine et surface linguale) : **≈ 2 mm** sur le modèle. Faut-il plus fin ?
-8. Canal mandibulaire : diamètre **2,5 mm**, légèrement lingual sous les apex. OK ?
-9. Largeur vestibulo-linguale du corps mandibulaire : 15 mm à la base côté vestibulaire, plus étroit côté lingual (fosse sous-mandibulaire), 13 mm à la crête. OK ?
+| #   | Sujet                                    | Réponse                                                         | Suite                                                                                                                                                                                                                                                                                        |
+| --- | ---------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Angulation 45°                           | OK. Créer plus tard des variantes d'autres angulations.         | Validé. Variantes notées pour la suite (le paramètre `angulationDeg` les permet déjà).                                                                                                                                                                                                       |
+| 2   | Racines                                  | OK                                                              | Validé.                                                                                                                                                                                                                                                                                      |
+| 3   | Apex – canal 2 mm                        | OK                                                              | Validé.                                                                                                                                                                                                                                                                                      |
+| 4   | Contact 38–37 sous le plus grand contour | OK                                                              | Validé, mais voir la question 4 bis.                                                                                                                                                                                                                                                         |
+| 5   | Pell & Gregory II-B                      | La dent paraît haute ; l'os ne recouvre pas la partie distale.  | **Corrigé.** Point le plus haut abaissé de 33,2 à 30,6 mm (mi-chemin entre ligne cervicale et plan d'occlusion de la 37). Bord antérieur du ramus avancé : l'espace entre la 37 et le ramus est de 6,7 mm pour une couronne de 10,5 mm (classe II).                                          |
+| 6   | Gencive                                  | Pas de gencive visible.                                         | **Ajoutée** : couche de 2,5 mm (spec : 2–3 mm) sur l'os et le sac folliculaire, jusqu'au collet de la 37. Statique pour l'instant ; elle deviendra incisable en M3.                                                                                                                          |
+| 7   | Corticales                               | OK si conforme à la littérature.                                | Os entre racine et surface à mi-racine : lingual **1,79 mm**, vestibulaire **4,49 mm**. Parhiz 2019 (doi:10.18502/fid.v16i4.2087), mi-hauteur : lingual 1,78 ± 0,85 mm, vestibulaire 4,01 ± 1,45 mm → conforme. L'épaisseur de la seule couche corticale (2 / 1 / 2,5 mm) n'est pas sourcée. |
+| 8   | Canal                                    | OK si conforme.                                                 | Distance corticale linguale → canal ramenée à **1,37 mm** (Meyyappan 2025, doi:10.4103/njms.njms_7_24 : 1,37 ± 0,40 mm). Diamètre 2,5 mm : pas de moyenne trouvée dans les résumés, reste à valider.                                                                                         |
+| 9   | Largeur du corps                         | OK si conforme.                                                 | Voir question 9 bis.                                                                                                                                                                                                                                                                         |
+| 10  | Rayon du nerf lingual                    | OK si conforme.                                                 | Corrigé à **1,1 mm** (diamètre 2,20 ± 0,37 mm, Kikuta 2019, doi:10.5115/acb.2019.52.2.140).                                                                                                                                                                                                  |
+| 11  | Trajet du nerf lingual                   | Faire conforme à la littérature ; images anatomiques possibles. | Position au niveau de la 38 = Behnia 2000. En avant de la 38, il descend vers le plancher buccal ; en arrière, il remonte vers le ramus (description anatomique classique, pente choisie par moi). Il est maintenant dans les tissus mous linguaux. Images bienvenues pour vérifier.         |
+| 12  | Cône d'accès                             | Voir avant de valider.                                          | Planche `6-cone-acces-limites.png` : vue par défaut et les 4 angles extrêmes.                                                                                                                                                                                                                |
 
-## Nerf lingual (Spec §4.2 étape 7, §6.2)
+## Questions ouvertes
 
-10. Rayon : **1,25 mm** (spec : 1–1,5 mm).
-11. Position : 3,01 mm sous la crête linguale et 2,06 mm en dedans de la corticale linguale (Behnia 2000). En arrière de la 38, je le fais **remonter doucement vers le ramus** (choix procédural). OK ?
+4 bis. **Conflit entre les points 4 et 5.** À 45°, abaisser la 38 au milieu de la position B déplace le contact : il est maintenant **2,3 mm sous la jonction amélo-cémentaire de la 37** (sur la racine de la 37), et non plus juste au-dessus. Que préfères-tu ?
 
-## Accès et caméra (Spec §7) — `content/tuning.json`
+- (a) garder la dent basse (milieu de B) avec un contact radiculaire sur la 37 (version actuelle) ;
+- (b) un compromis : dent un peu plus haute (≈ 31,5 mm), contact à environ 1 mm sous la jonction ;
+- (c) revenir au contact au niveau de la jonction (dent plus haute, proche de la position A).
 
-12. Ouverture buccale : approximée par un **cône d'accès de 50°** autour d'une direction mésiale-occlusale-vestibulaire. Est-ce que les angles de vue permis te semblent réalistes (on ne doit pas pouvoir regarder « par en dessous » ou depuis le lingual) ?
+9 bis. **Largeur du corps mandibulaire.** Un seul article trouvé (Meyyappan 2025, n = 45) donne 4,99 ± 1,58 mm entre la corticale vestibulaire et le canal en regard de la 3e molaire. Le modèle en a 8,3 mm. Si on le réduit, l'os vestibulaire à mi-racine (4,49 mm, conforme à Parhiz 2019) diminue aussi. Je garde la valeur actuelle sauf avis contraire.
 
-## Reste de la liste §14 (pas encore utilisé en M0)
+13. Valeurs encore non sourcées : épaisseur de la couche corticale seule, diamètre du canal (2,5 mm), épaisseur de la gencive (2,5 mm), étendue de la muqueuse (10 mm sous la crête).
 
-13. Convention angulaire de Winter (§4.2).
-14. Déroulé opératoire du service (§5) : type de lambeau, direction de la décharge, fin de l'odontosection par fracture contrôlée.
-15. Diamètres des fraises et plateau d'instruments (§8.2).
-16. Seuils de force, de chaleur, de distance au canal, de volume osseux (§8, §9).
-17. Pondérations du score et seuils du guidage (§10).
-18. Textes pédagogiques des erreurs et des indices.
-19. Vérification sur texte intégral : Eriksson & Albrektsson 1983 ; signes de Rood & Shehab 1990.
-20. Choix du cas réel ToothFairy2 (M7).
+## Reste de la liste §14 (pas encore utilisé)
+
+14. Convention angulaire de Winter (§4.2).
+15. Déroulé opératoire du service (§5) : type de lambeau, direction de la décharge, fin de l'odontosection par fracture contrôlée.
+16. Diamètres des fraises et plateau d'instruments (§8.2).
+17. Seuils de force, de chaleur, de distance au canal, de volume osseux (§8, §9).
+18. Pondérations du score et seuils du guidage (§10).
+19. Textes pédagogiques des erreurs et des indices.
+20. Vérification sur texte intégral : Eriksson & Albrektsson 1983 ; signes de Rood & Shehab 1990.
+21. Choix du cas réel ToothFairy2 (M7).
+
+## Pour plus tard
+
+- Variantes d'angulation (demande de Binya) : vertical, horizontal, disto-angulé, autres degrés de mésio-angulation.

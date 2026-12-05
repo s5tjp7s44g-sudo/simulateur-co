@@ -37,6 +37,20 @@ describe('procedural case', () => {
     expect(m.highestPoint38Y).toBeLessThan(m.occlusalPlaneY as number);
   });
 
+  it('is Pell & Gregory class II (ramus space smaller than the 38 crown width)', () => {
+    const m = info.measurements;
+    expect(m.ramusSpaceAtOcclusalPlaneMm).toBeLessThan(m.crownWidth38Mm as number);
+    expect(m.ramusSpaceAtOcclusalPlaneMm).toBeGreaterThan(0);
+  });
+
+  it('matches literature-sourced distances', () => {
+    expect(info.measurements.lingualCortexToCanalMm).toBeCloseTo(
+      value('canal', 'lingualCortexToCanalMm'),
+      1,
+    );
+    expect(info.landmarks.lingualNerve.radiusMm).toBe(value('lingualNerve', 'radiusMm'));
+  });
+
   it('keeps a bone/soft-tissue gap between apices and canal in the voxels', () => {
     const r = info.landmarks.canalRadiusMm;
     // No 38 voxel closer than (gap - 1 voxel) to the canal centreline.
@@ -56,10 +70,11 @@ describe('procedural case', () => {
     expect(minD).toBeLessThan(gap + 2 * vol.spacing);
   });
 
-  it('places the lingual nerve outside the bone, on the lingual side', () => {
+  it('places the lingual nerve outside the bone (in soft tissue), on the lingual side', () => {
     for (const p of info.landmarks.lingualNerve.points) {
       const [i, j, k] = vol.worldToVoxel(p);
-      expect(vol.labelAt(i, j, k)).toBe(Label.Air);
+      // The lingual nerve runs in the lingual soft tissues, never inside bone.
+      expect([Label.Air, Label.SoftTissue]).toContain(vol.labelAt(i, j, k));
       expect(p[2]).toBeLessThan(info.landmarks.axis38.point[2]);
     }
   });

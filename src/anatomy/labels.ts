@@ -10,6 +10,8 @@ export const Label = {
   Follicle: 7,
   Tooth37: 8,
   Canal: 9,
+  /** Gingiva / mucosa (static in M0; becomes the PBD soft-tissue model in M3). */
+  SoftTissue: 10,
 } as const;
 export type LabelId = (typeof Label)[keyof typeof Label];
 
@@ -19,6 +21,7 @@ export const RenderGroup = {
   Tooth38: 1,
   Tooth37: 2,
   Canal: 3,
+  SoftTissue: 4,
 } as const;
 export type RenderGroupId = (typeof RenderGroup)[keyof typeof RenderGroup];
 
@@ -27,9 +30,10 @@ export const RENDER_GROUP_LABELS: Record<RenderGroupId, readonly number[]> = {
   [RenderGroup.Tooth38]: [Label.Enamel38, Label.Dentin38, Label.Pulp38],
   [RenderGroup.Tooth37]: [Label.Tooth37],
   [RenderGroup.Canal]: [Label.Canal],
+  [RenderGroup.SoftTissue]: [Label.SoftTissue],
 };
 
-export const RENDER_GROUP_COUNT = 4;
+export const RENDER_GROUP_COUNT = 5;
 
 /** Lookup table label -> render group (255 = not rendered). */
 export const LABEL_TO_GROUP: Uint8Array = (() => {

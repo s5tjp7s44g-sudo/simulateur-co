@@ -31,6 +31,8 @@ export class VolumeRenderer {
     for (const [label, hex] of Object.entries(LABEL_COLORS)) {
       this.colorLut.set(Number(label), new THREE.Color(hex));
     }
+    const soft = this.materials[RenderGroup.SoftTissue] as THREE.MeshStandardMaterial;
+    soft.roughness = 0.6;
     this.setBoneTransparent(false);
     this.setCanalXray(true);
   }
@@ -42,6 +44,18 @@ export class VolumeRenderer {
     m.depthWrite = !on;
     m.needsUpdate = true;
     (this.groups[RenderGroup.Bone] as THREE.Group).renderOrder = on ? 2 : 0;
+  }
+
+  /** Gingiva/mucosa: shown, transparent or hidden. */
+  setSoftTissue(mode: 'opaque' | 'transparent' | 'hidden'): void {
+    const m = this.materials[RenderGroup.SoftTissue] as THREE.MeshStandardMaterial;
+    const g = this.groups[RenderGroup.SoftTissue] as THREE.Group;
+    g.visible = mode !== 'hidden';
+    m.transparent = mode === 'transparent';
+    m.opacity = mode === 'transparent' ? 0.35 : 1;
+    m.depthWrite = mode !== 'transparent';
+    m.needsUpdate = true;
+    g.renderOrder = mode === 'transparent' ? 2 : 0;
   }
 
   /** Canal drawn "through" bone with transparency (guided/debug view, Spec §8.1). */

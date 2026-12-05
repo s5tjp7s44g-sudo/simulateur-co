@@ -3,6 +3,7 @@ import { LABEL_COLORS, LINGUAL_NERVE_COLOR } from '../render/palette';
 import { Label } from '../anatomy/labels';
 
 export interface UiCallbacks {
+  onSoftTissue(mode: 'opaque' | 'transparent' | 'hidden'): void;
   onBoneTransparent(on: boolean): void;
   onCanal(on: boolean): void;
   onLandmarks(on: boolean): void;
@@ -54,7 +55,18 @@ export class Ui {
       wrap.append(input, el('span', {}, label));
       return wrap;
     };
+    const soft = mkToggle('tg-soft', ui.toggles.softTissue, true, () => updateSoft());
+    const softT = mkToggle('tg-soft-transparent', ui.toggles.softTissueTransparent, false, () =>
+      updateSoft(),
+    );
+    const updateSoft = () => {
+      const on = (soft.querySelector('input') as HTMLInputElement).checked;
+      const tr = (softT.querySelector('input') as HTMLInputElement).checked;
+      cb.onSoftTissue(!on ? 'hidden' : tr ? 'transparent' : 'opaque');
+    };
     panel.append(
+      soft,
+      softT,
       mkToggle('tg-bone', ui.toggles.boneTransparent, false, cb.onBoneTransparent),
       mkToggle('tg-canal', ui.toggles.canal, true, cb.onCanal),
       mkToggle('tg-landmarks', ui.toggles.landmarks, false, cb.onLandmarks),
@@ -67,6 +79,7 @@ export class Ui {
     const legend = el('div', { class: 'legend' });
     legend.append(el('h2', {}, ui.legend.title));
     const items: [string, number][] = [
+      [ui.legend.softTissue, LABEL_COLORS[Label.SoftTissue] as number],
       [ui.legend.bone, LABEL_COLORS[Label.Cortical] as number],
       [ui.legend.tooth38, LABEL_COLORS[Label.Dentin38] as number],
       [ui.legend.tooth37, LABEL_COLORS[Label.Tooth37] as number],

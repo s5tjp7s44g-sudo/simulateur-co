@@ -64,6 +64,10 @@ export class App {
     this.scene.add(this.camera3, this.volumeRenderer.root);
 
     this.ui = new Ui(root, {
+      onSoftTissue: (mode) => {
+        this.volumeRenderer.setSoftTissue(mode);
+        this.volumeRenderer.syncRenderOrder();
+      },
       onBoneTransparent: (on) => {
         this.volumeRenderer.setBoneTransparent(on);
         this.volumeRenderer.syncRenderOrder();

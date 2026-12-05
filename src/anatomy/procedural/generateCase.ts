@@ -29,6 +29,7 @@ export interface ProceduralParams {
   tooth38: Section;
   canal: Section;
   lingualNerve: Section;
+  softTissue: Section;
 }
 
 function num(s: Section, key: string): number {
@@ -191,6 +192,17 @@ export function generateProceduralCase(
   };
   const sdBone = (x: number, y: number, z: number): number =>
     smoothMin(sdBody(y, z), sdRamus(x, y, z), 3);
+  /** z of the lingual bone surface at (x, y), marching from the lingual side. */
+  const lingualSurfaceZ = (x: number, y: number): number => {
+    let z = 0;
+    while (z < cz && sdBone(x, y, z) > 0) z += 0.02;
+    return z;
+  };
+  const buccalSurfaceZ = (x: number, y: number): number => {
+    let z = size[2];
+    while (z > cz && sdBone(x, y, z) > 0) z -= 0.02;
+    return z;
+  };
 
   // ---- 37 -----------------------------------------------------------------------------------
   const T7 = P.tooth37;
@@ -247,17 +259,49 @@ export function generateProceduralCase(
     ];
     return toWorld(t38, l); // cej is still the origin here
   };
-  const mesialSupport = crownSupport([-1, 0, 0]);
-  const contactY = t37.cej[1] + num(T8, 'contactHeightAboveCej37Mm');
-  // Distal surface of the 37 at the contact height (ray-march on its SDF along +X).
-  let x37 = t37.cej[0];
-  while (sdTooth(t37, toLocal(t37, x37, contactY, cz)) < 0) x37 += 0.01;
-  const contactX = x37 + num(T8, 'contactGapMm');
-  t38.cej = [
-    contactX - mesialSupport[0],
-    contactY - mesialSupport[1],
-    cz + num(T8, 'buccoLingualOffsetMm'),
-  ];
+  // Height: Pell & Gregory depth of the highest point between the occlusal plane (0) and the
+  // cervical line (1) of the 37. Mesio-distal position: slide towards the 37 until the crown is
+  // `contactGapMm` away from it.
+  const occlusalY = t37.cej[1] + t37.crownCenterU + t37.crownRadii[1];
+  const depth = num(T8, 'pellGregoryDepthFraction');
+  const targetTop = occlusalY - depth * (occlusalY - t37.cej[1]);
+  const cejY = targetTop - crownSupport([0, 1, 0])[1];
+  const cejZ = cz + num(T8, 'buccoLingualOffsetMm');
+  const crownSamples: Vec3[] = [];
+  {
+    const [rx, ry, rz] = t38.crownRadii;
+    for (let a = 0; a < 48; a++)
+      for (let b = 1; b < 24; b++) {
+        const th = (b / 24) * Math.PI;
+        const ph = (a / 48) * 2 * Math.PI;
+        crownSamples.push([
+          rx * Math.sin(th) * Math.cos(ph),
+          t38.crownCenterU + ry * Math.cos(th),
+          rz * Math.sin(th) * Math.sin(ph),
+        ]);
+      }
+  }
+  const gapAt = (x: number): { d: number; p: Vec3 } => {
+    t38.cej = [x, cejY, cejZ];
+    let best = { d: Infinity, p: [0, 0, 0] as Vec3 };
+    for (const sLocal of crownSamples) {
+      const w = toWorld(t38, sLocal);
+      const d = sdTooth(t37, toLocal(t37, w[0], w[1], w[2]));
+      if (d < best.d) best = { d, p: w };
+    }
+    return best;
+  };
+  const gapTarget = num(T8, 'contactGapMm');
+  let lo = t37.cej[0];
+  let hi = t37.cej[0] + 30;
+  for (let it = 0; it < 40; it++) {
+    const mid = 0.5 * (lo + hi);
+    if (gapAt(mid).d < gapTarget) lo = mid;
+    else hi = mid;
+  }
+  const contact = gapAt(hi);
+  const contactX = contact.p[0];
+  const contactY = contact.p[1];
 
   const enamelT = num(T8, 'enamelThicknessMm');
   const pulpR = arr<Vec3>(T8, 'pulpChamberRadiiMm');
@@ -265,6 +309,10 @@ export function generateProceduralCase(
   const canalR38 = num(T8, 'rootCanalRadiusMm');
   const follicleT = num(T8, 'follicleSpaceMm');
   const pdlT = num(T8, 'pdlThicknessMm');
+  const ST = P.softTissue;
+  const softT = num(ST, 'thicknessMm');
+  const softBottom = crest - num(ST, 'extentBelowCrestMm');
+  const softTopAt37 = t37.cej[1] + num(ST, 'marginAboveCej37Mm');
   const apices38 = t38.roots.map((p) => apexOf(t38, p));
 
   // ---- Mandibular canal: shape from params, height adjusted to the apex distance -------------
@@ -272,18 +320,36 @@ export function generateProceduralCase(
   const canalR = num(C, 'radiusMm');
   const targetGap = num(C, 'apexToCanalRoofMm');
   const shape = arr<Vec3[]>(C, 'centerlineShape');
+  const toLingualCortex = num(C, 'lingualCortexToCanalMm');
   let dy = 0;
+  let dz = 0;
   let canalLine: Vec3[] = [];
   const apexGap = (line: Vec3[]): number =>
     Math.min(...apices38.map((a) => sdTaperedPolyline(a, line, canalR, canalR)));
-  for (let it = 0; it < 30; it++) {
+  /** Canal point under the deepest apex, and the lingual cortex -> canal distance there. */
+  const deepestApex = apices38.reduce((a, b) => (b[1] < a[1] ? b : a));
+  const lingualGap = (line: Vec3[]): number => {
+    const q = line.reduce((a, b) =>
+      Math.abs(b[0] - deepestApex[0]) < Math.abs(a[0] - deepestApex[0]) ? b : a,
+    );
+    return q[2] - canalR - lingualSurfaceZ(q[0], q[1]);
+  };
+  const buccalGap = (line: Vec3[]): number => {
+    const q = line.reduce((a, b) =>
+      Math.abs(b[0] - deepestApex[0]) < Math.abs(a[0] - deepestApex[0]) ? b : a,
+    );
+    return buccalSurfaceZ(q[0], q[1]) - (q[2] + canalR);
+  };
+  for (let it = 0; it < 40; it++) {
     canalLine = catmullRom(
-      shape.map((p) => [p[0], p[1] + dy, p[2]] as Vec3),
+      shape.map((p) => [p[0], p[1] + dy, p[2] + dz] as Vec3),
       12,
     );
     const g = apexGap(canalLine);
-    if (Math.abs(g - targetGap) < 1e-3) break;
+    const l = lingualGap(canalLine);
+    if (Math.abs(g - targetGap) < 1e-3 && Math.abs(l - toLingualCortex) < 0.03) break;
     dy += g - targetGap;
+    dz -= l - toLingualCortex;
   }
 
   // ---- Bounding boxes for fast evaluation --------------------------------------------------
@@ -318,7 +384,12 @@ export function generateProceduralCase(
           d38 = smoothMin(dCrown, dRoots, 1.0);
         }
         const dFollicle = l38[1] > 0 ? dCrown - follicleT : Infinity;
-        const dUnion = Math.min(dBone, d37, d38, dFollicle);
+        // Gingiva / mucosa: a layer over the bone and the follicle, stopping at the 37 margin.
+        let dSoft = Infinity;
+        if (y > softBottom && !(d37 < softT + 1 && y > softTopAt37)) {
+          dSoft = Math.min(dBone, dFollicle) - softT;
+        }
+        const dUnion = Math.min(dBone, d37, d38, dFollicle, dSoft);
         const dens = Math.round(clamp(0.5 - dUnion / h, 0, 1) * 255);
         const idx = i + nx * (j + ny * k);
         density[idx] = dens;
@@ -347,10 +418,12 @@ export function generateProceduralCase(
           label = Label.Follicle;
         } else if (dRoots > 0 && dRoots <= pdlT && l38[1] <= 0.5 && dBone <= 0) {
           label = Label.Pdl38;
-        } else {
+        } else if (dBone <= 0 || (dUnion > 0 && dBone === dUnion)) {
           // Cortical layer: lingual / buccal / basal thickness.
           const t = y < inf + 4 ? tBasal : z < cz ? tLingual : tBuccal;
           label = -dBone < t ? Label.Cortical : Label.Cancellous;
+        } else {
+          label = Label.SoftTissue;
         }
         labels[idx] = label;
       }
@@ -362,32 +435,41 @@ export function generateProceduralCase(
   const below = num(LN, 'belowLingualCrestMm');
   const fromCortex = num(LN, 'fromLingualCortexMm');
   const [x0, x1] = arr<[number, number]>(LN, 'xRangeMm');
-  /** z of the lingual bone surface at (x, y), marching from the lingual side. */
-  const lingualSurfaceZ = (x: number, y: number): number => {
-    let z = 0;
-    while (z < cz && sdBone(x, y, z) > 0) z += 0.02;
-    return z;
-  };
   const nervePts: Vec3[] = [];
   const crestPts: Vec3[] = [];
   for (let x = x0; x <= x1 + 1e-6; x += 2) {
     // Procedural choice: the nerve rises gently towards the ramus behind the 38 (à valider).
-    const yN = crest - below + Math.max(0, x - ramusX) * 0.4;
+    // Procedural choices (à valider): the nerve rises towards the ramus behind the 38 and
+    // descends towards the floor of the mouth in front of it.
+    const yN = crest - below + Math.max(0, x - ramusX) * 0.4 - Math.max(0, contactX - x) * 0.5;
     nervePts.push([x, yN, lingualSurfaceZ(x, yN) - fromCortex]);
     crestPts.push([x, crest, lingualSurfaceZ(x, crest - 0.5)]);
   }
 
-  const occlusalY = t37.cej[1] + t37.crownCenterU + t37.crownRadii[1];
   const highest38 = crownSupport([0, 1, 0])[1];
   const crownCentre38 = toWorld(t38, [0, t38.crownCenterU, 0]);
-  // Lingual plate thickness at mid-root of the 38 (bone between root surface and lingual surface).
+  // Bone thickness between the root surface and the outer bone surface at mid-root, measured
+  // like Parhiz 2019 (tooth surface -> external bone border, horizontal line).
   let lingualPlate = Infinity;
+  let buccalPlate = Infinity;
   for (const path of t38.roots) {
     const mid = toWorld(t38, path[Math.floor(path.length / 2)] as Vec3);
-    let zr = mid[2];
-    while (sdRoots(t38, toLocal(t38, mid[0], mid[1], zr)) < 0) zr -= 0.01;
-    lingualPlate = Math.min(lingualPlate, zr - lingualSurfaceZ(mid[0], mid[1]));
+    let zl = mid[2];
+    while (sdRoots(t38, toLocal(t38, mid[0], mid[1], zl)) < 0) zl -= 0.01;
+    lingualPlate = Math.min(lingualPlate, zl - lingualSurfaceZ(mid[0], mid[1]));
+    let zb = mid[2];
+    while (sdRoots(t38, toLocal(t38, mid[0], mid[1], zb)) < 0) zb += 0.01;
+    buccalPlate = Math.min(buccalPlate, buccalSurfaceZ(mid[0], mid[1]) - zb);
   }
+  // Pell & Gregory class: space between the distal of the 37 and the ramus at the occlusal plane.
+  let distal37 = t37.cej[0];
+  for (let yy = t37.cej[1]; yy < occlusalY; yy += 0.1) {
+    let x = t37.cej[0];
+    while (sdTooth(t37, toLocal(t37, x, yy, cz)) < 0) x += 0.01;
+    distal37 = Math.max(distal37, x);
+  }
+  let ramusFront = distal37;
+  while (sdBone(ramusFront, occlusalY, ramusCz) > 0 && ramusFront < size[0]) ramusFront += 0.02;
 
   const info: CaseInfo = {
     formatVersion: 1,
@@ -415,6 +497,12 @@ export function generateProceduralCase(
       cervicalLine37Y: t37.cej[1],
       highestPoint38Y: highest38,
       lingualPlateMidRootMm: lingualPlate,
+      buccalPlateMidRootMm: buccalPlate,
+      lingualCortexToCanalMm: lingualGap(canalLine),
+      buccalCortexToCanalMm: buccalGap(canalLine),
+      ramusSpaceAtOcclusalPlaneMm: ramusFront - distal37,
+      crownWidth38Mm: 2 * (t38.crownRadii[0] as number),
+      contactHeightVsCej37Mm: contactY - t37.cej[1],
       contactX: contactX,
       contactY: contactY,
     },

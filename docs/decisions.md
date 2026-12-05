@@ -18,3 +18,11 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
 - **Boucle** : simulation à pas fixe de 1/60 s, rendu à chaque image (déterminisme pour le rejeu).
 - **Textes d'interface** dans `content/ui.json`.
 - **Déploiement désactivé par défaut** : la CI (lint, tests, build, Playwright) tourne à chaque push ; le déploiement Pages ne se fait que sur déclenchement manuel. Raison : Binya ne veut pas encore déployer, et le dépôt privé demanderait GitHub Pro pour Pages (hébergement à choisir plus tard).
+
+## M0, corrections après le retour de Binya — 5 décembre 2026
+
+- **Gencive / muqueuse en voxels (label 10)** pour la validation visuelle du modèle. En M3, le modèle PBD des tissus mous sera construit à partir de cette couche, ou la remplacera (à décider en M3).
+- **Placement de la 38** : la hauteur vient de `pellGregoryDepthFraction` (position B) ; la position mésio-distale est cherchée par dichotomie pour laisser `contactGapMm` entre la couronne et la 37. Le point de contact devient une mesure, plus un paramètre.
+- **Canal** : recalé en hauteur (apex) et en vestibulo-lingual (distance à la corticale linguale) dans la même boucle.
+- Mesures ajoutées à `case.json` pour comparer à la littérature : os vestibulaire et lingual à mi-racine (méthode de Parhiz 2019), distances des corticales au canal, espace ramus (classe de Pell & Gregory).
+- Défaut connu : de légères lignes d'ombrage sur l'os là où commence la gencive (interface entre labels). Sans conséquence pour la validation ; à traiter avec le rendu de M1.
