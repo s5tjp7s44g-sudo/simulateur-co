@@ -2,7 +2,7 @@
 
 Logiciel de formation (web, Three.js) : avulsion chirurgicale d'une 38 incluse, gestes libres, détection d'erreurs sourcées. Cahier des charges : [`docs/SPEC-simulateur-38.md`](docs/SPEC-simulateur-38.md).
 
-**État : jalon M0** — cas procédural affiché (mandibule, 37, 38 mésio-angulée, canal en transparence, nerf lingual en repère), caméra contrainte par un cône d'accès, souris et tactile.
+**État : jalon M0 validé par Binya le 5/12/2026** — cas procédural affiché (mandibule, 37, 38 mésio-angulée, canal en transparence, nerf lingual en repère), caméra contrainte par un cône d'accès, souris et tactile.
 
 ## Lancer
 
