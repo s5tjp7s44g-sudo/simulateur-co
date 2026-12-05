@@ -25,14 +25,15 @@
     },
     {
       "id": "AIR_TURBINE",
-      "active": true,
+      "active": false,
       "name": "Turbine à air utilisée pour l'ostéotomie ou la section",
       "steps": ["ostéotomie", "odontosection"],
       "severity": "majeure",
       "detection": "Fraisage de l'os ou de la dent avec la turbine à air.",
       "consequence": "Risque d'emphysème sous-cutané : l'air de la turbine peut être poussé dans les tissus sous le lambeau.",
       "explanation": "Utiliser un contre-angle ou une pièce à main électrique, qui n'éjectent pas d'air vers le site. À valider par Binya.",
-      "sources": ["doi:10.1590/s0103-64402011000100015"]
+      "sources": ["doi:10.1590/s0103-64402011000100015"],
+      "note": "Désactivée : la turbine à air n'est pas proposée dans le plateau (choix de Binya le 5/12/2026)."
     },
     {
       "id": "NO_IRRIGATION",

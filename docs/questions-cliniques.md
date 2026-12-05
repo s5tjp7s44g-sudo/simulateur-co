@@ -26,8 +26,10 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 | 23    | Vitesses relatives de fraisage              | OK                                                                                                                                              | Validé comme point de départ ; réglables dans `content/tuning.json`.                                                                                                                                                                                                                                                                 |
 | 24    | Marge de sécurité du canal 0,5 mm           | OK                                                                                                                                              | Validé.                                                                                                                                                                                                                                                                                                                              |
 | 25    | Fraisage sans irrigation : 1 s              | OK                                                                                                                                              | Validé.                                                                                                                                                                                                                                                                                                                              |
-| 27    | Fraise inadaptée au tissu                   | Pas une erreur éliminatoire : l'étudiant peut l'utiliser ; ajouter un rappel du type « Sûr de ta fraise ? » après un certain temps de fraisage. | Fait : l'erreur `WRONG_BUR` est supprimée. Un rappel « Sûr de ta fraise ? » s'affiche, sans compter comme erreur (délai : question 29). L'effleurement de la limite os / dent ne compte pas.                                                                                                                                         |
+| 27    | Fraise inadaptée au tissu                   | Pas une erreur éliminatoire : l'étudiant peut l'utiliser ; ajouter un rappel du type « Sûr de ta fraise ? » après un certain temps de fraisage. | Fait : l'erreur `WRONG_BUR` est supprimée. Un rappel « Sûr de ta fraise ? » s'affiche, sans compter comme erreur, après 10 s de fraisage du mauvais tissu (question 29). L'effleurement de la limite os / dent ne compte pas.                                                                                                        |
 | 28    | Contre-angle ou pièce à main droite         | Les deux sont autorisés, au choix de l'étudiant ; les angles d'attaque ne sont pas les mêmes.                                                   | Les deux restent « corrects ». La différence d'angle d'attaque sera modélisée avec l'orientation de l'instrument au jalon M2.                                                                                                                                                                                                        |
+| 29    | Délai du rappel « Sûr de ta fraise ? »      | Plutôt 10 secondes.                                                                                                                             | Fait (`content/tuning.json`).                                                                                                                                                                                                                                                                                                        |
+| 30    | Turbine à air                               | Ne pas proposer l'option du tout.                                                                                                               | Retirée du plateau ; l'erreur `AIR_TURBINE` est désactivée (elle reste dans le catalogue de la Spec §9).                                                                                                                                                                                                                             |
 
 ## Questions ouvertes
 
@@ -35,15 +37,13 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 
 ### Jalon M1 (fraisage)
 
-26\. **Textes des erreurs** (`content/errors.json`) : nom, conséquence, explication et gravité (critique / majeure) des 4 erreurs actives (nerf alvéolaire inférieur, lésion de la 37, turbine à air, absence d'irrigation). À relire et corriger.
-
-29\. **Délai du rappel « Sûr de ta fraise ? »** : il s'affiche après **2 secondes** de fraisage du mauvais tissu (boule dans la dent, fissure dans l'os), puis au plus une fois toutes les 30 secondes. Délai correct ?
+26\. **Textes des erreurs** (`content/errors.json`) : nom, conséquence, explication et gravité (critique / majeure) des 3 erreurs actives (nerf alvéolaire inférieur, lésion de la 37, absence d'irrigation). À relire et corriger.
 
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).
 15. Déroulé opératoire du service (§5) : type de lambeau, direction de la décharge, fin de l'odontosection par fracture contrôlée.
-16. Plateau d'instruments complet (§8.2) — les fraises du jalon M1 sont traitées aux questions 22 à 29.
+16. Plateau d'instruments complet (§8.2) — les fraises du jalon M1 sont traitées aux questions 22 à 30.
 17. Seuils de force, de chaleur, de volume osseux (§8, §9).
 18. Pondérations du score et seuils du guidage (§10).
 19. Textes pédagogiques des indices.

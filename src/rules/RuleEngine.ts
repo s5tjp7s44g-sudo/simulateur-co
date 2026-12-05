@@ -1,5 +1,6 @@
 /**
- * Error rules (Spec §9). M1 covers IAN_CONTACT, ADJACENT_TOOTH, AIR_TURBINE, NO_IRRIGATION.
+ * Error rules (Spec §9). M1 covers IAN_CONTACT, ADJACENT_TOOTH, NO_IRRIGATION.
+ * (AIR_TURBINE is not checked: the air turbine is not offered, Binya's choice.)
  * Texts and severities come from content/errors.json; thresholds from content/tuning.json.
  * An error is recorded once per "episode": the condition must be absent for `cooldown`
  * seconds before the same error can be recorded again.
@@ -20,8 +21,6 @@ export interface RuleParams {
   ianMarginMm: number;
   noIrrigationSeconds: number;
   cooldownSeconds: number;
-  /** Handpiece ids that are an error for bone/tooth drilling. */
-  forbiddenHandpieces: Set<string>;
 }
 
 export class RuleEngine {
@@ -43,7 +42,6 @@ export class RuleEngine {
     const cutting = e.hardRemovedMm3 > 0;
     this.check('IAN_CONTACT', e.minDistCanal <= this.p.ianMarginMm, e);
     this.check('ADJACENT_TOOTH', e.minDist37 <= 0, e);
-    this.check('AIR_TURBINE', cutting && this.p.forbiddenHandpieces.has(e.handpieceId), e);
     if (cutting && !e.irrigation) this.dryDrillingSeconds += dt;
     if (e.irrigation) this.dryDrillingSeconds = 0;
     this.check('NO_IRRIGATION', this.dryDrillingSeconds >= this.p.noIrrigationSeconds, e);

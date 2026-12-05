@@ -1,5 +1,5 @@
 {
-  "_comment": "Plateau d'instruments. Les diamètres sont des valeurs cliniques (champ source).",
+  "_comment": "Plateau d'instruments. Les diamètres sont des valeurs cliniques (champ source). Pas de turbine à air dans le plateau (choix de Binya le 5/12/2026).",
   "burs": [
     {
       "id": "ball-1.4",
@@ -52,19 +52,12 @@
     {
       "id": "contra-angle",
       "name": "Contre-angle électrique",
-      "correct": true,
       "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2)."
     },
     {
       "id": "straight",
       "name": "Pièce à main droite électrique",
-      "correct": true,
       "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2)."
-    },
-    {
-      "id": "turbine",
-      "name": "Turbine à air",
-      "correct": false
     }
   ],
   "defaultHandpiece": "contra-angle"

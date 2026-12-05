@@ -13,7 +13,6 @@ export type BurTissue = 'os' | 'dent';
 export interface HandpieceDef {
   id: string;
   name: string;
-  correct: boolean;
 }
 
 export const BURS: BurDef[] = toolsJson.burs.map((b) => ({

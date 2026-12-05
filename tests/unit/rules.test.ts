@@ -23,7 +23,6 @@ const make = () =>
     ianMarginMm: 0.5,
     noIrrigationSeconds: 1,
     cooldownSeconds: 2,
-    forbiddenHandpieces: new Set(['turbine']),
   });
 const run = (eng: RuleEngine, ev: Partial<DrillStepEvent>, seconds: number, t0 = 0) => {
   for (let t = t0; t < t0 + seconds; t += 1 / 60) eng.onDrillStep({ ...base, ...ev, t }, 1 / 60);
@@ -49,13 +48,6 @@ describe('RuleEngine (M1 errors)', () => {
     const eng = make();
     run(eng, { minDist37: -0.05 }, 0.2);
     expect(ids(eng)).toEqual(['ADJACENT_TOOTH']);
-  });
-  it('AIR_TURBINE only when cutting with the turbine', () => {
-    const eng = make();
-    run(eng, { handpieceId: 'turbine', hardRemovedMm3: 0 }, 1);
-    expect(eng.records).toHaveLength(0);
-    run(eng, { handpieceId: 'turbine' }, 0.1, 1);
-    expect(ids(eng)).toEqual(['AIR_TURBINE']);
   });
   it('NO_IRRIGATION after the dry-drilling threshold', () => {
     const eng = make();

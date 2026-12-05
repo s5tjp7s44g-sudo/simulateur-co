@@ -29,7 +29,7 @@ import type { BurPose } from '../sim/bur';
 import { EventBus, type ErrorRecord, type ReminderEvent, type SimEvents } from '../sim/events';
 import { RuleEngine, type ErrorDef } from '../rules/RuleEngine';
 import { Reminders } from '../rules/Reminders';
-import { BURS, HANDPIECES, ToolState } from '../tools/ToolState';
+import { BURS, ToolState } from '../tools/ToolState';
 
 const SIM_DT = 1 / 60;
 const ALL_GROUPS = Array.from({ length: RENDER_GROUP_COUNT }, (_, i) => i);
@@ -117,7 +117,6 @@ export class App {
         ianMarginMm: tuning.rules.ianMarginMm.value,
         noIrrigationSeconds: tuning.rules.noIrrigationSeconds.value,
         cooldownSeconds: tuning.rules.errorCooldownSeconds.value,
-        forbiddenHandpieces: new Set(HANDPIECES.filter((h) => !h.correct).map((h) => h.id)),
       },
       (r) => this.bus.emit('error', r),
     );

@@ -86,8 +86,8 @@
   "reminders": {
     "_comment": "Rappels pédagogiques : ils s'affichent mais ne comptent pas comme des erreurs.",
     "wrongBurSeconds": {
-      "value": 2.0,
-      "source": "à valider : temps de fraisage du mauvais tissu (fraise boule dans la dent, fissure dans l'os) avant le rappel « Sûr de ta fraise ? »"
+      "value": 10.0,
+      "source": "validé par Binya le 5/12/2026 : temps de fraisage du mauvais tissu (fraise boule dans la dent, fissure dans l'os) avant le rappel « Sûr de ta fraise ? »"
     },
     "wrongBurRepeatSeconds": {
       "value": 30,
