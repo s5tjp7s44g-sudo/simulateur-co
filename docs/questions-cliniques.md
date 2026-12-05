@@ -25,8 +25,8 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 
 9 bis. |
 | 10 | Rayon du nerf lingual | OK si conforme. | Corrigé à **1,1 mm** (diamètre 2,20 ± 0,37 mm, Kikuta 2019, doi:10.5115/acb.2019.52.2.140). |
-| 11 | Trajet du nerf lingual | Faire conforme à la littérature ; images anatomiques possibles. | Position au niveau de la 38 = Behnia 2000. En avant de la 38, il descend vers le plancher buccal ; en arrière, il remonte vers le ramus (description anatomique classique, pente choisie par moi). Il est maintenant dans les tissus mous linguaux. Images bienvenues pour vérifier. |
-| 12 | Cône d'accès | Voir avant de valider. | Planche `6-cone-acces-limites.png` : vue par défaut et les 4 angles extrêmes. |
+| 11 | Trajet du nerf lingual | Faire conforme à la littérature ; images anatomiques possibles. | Position au niveau de la 38 = Behnia 2000. En avant de la 38, il descend vers le plancher buccal ; en arrière, il remonte vers le ramus (description anatomique classique, pente choisie par moi). Il est dans les tissus mous linguaux. Mis à jour d'après le cours de neuro-anatomie fourni par Binya : en avant de la 38, il descend **et s'écarte vers la langue** ; en arrière, il remonte en dedans du ramus. Pentes (0,5 / 0,3 / 0,4 mm par mm) à valider. |
+| 12 | Cône d'accès | Validé provisoirement ; à revoir en fin de projet. | Valeurs dans `content/tuning.json`. |
 
 ## Questions ouvertes
 
@@ -52,5 +52,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 21. Choix du cas réel ToothFairy2 (M7).
 
 ## Pour plus tard
+
+- Revoir le cône d'accès (question 12) en fin de projet.
 
 - Variantes d'angulation (demande de Binya) : vertical, horizontal, disto-angulé, autres degrés de mésio-angulation.

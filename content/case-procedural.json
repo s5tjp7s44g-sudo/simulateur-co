@@ -229,6 +229,18 @@
     "xRangeMm": {
       "value": [8, 40],
       "source": "géométrie procédurale (région de la 37–38 et du ramus)"
+    },
+    "posteriorRiseSlope": {
+      "value": 0.4,
+      "source": "en arrière de la 38, le nerf remonte vers la région infratemporale en dedans du ramus — cours de neuro-anatomie D1 fourni par Binya (description qualitative du trajet) ; pente choisie par Claude, à valider"
+    },
+    "anteriorDescentSlope": {
+      "value": 0.5,
+      "source": "en avant de la 38, il descend vers le plancher buccal (région sublinguale) — cours de neuro-anatomie D1 fourni par Binya (description qualitative du trajet) ; pente choisie par Claude, à valider"
+    },
+    "anteriorMedialSlope": {
+      "value": 0.3,
+      "source": "en avant de la 38, il s'écarte de la table linguale vers la langue — cours de neuro-anatomie D1 fourni par Binya (description qualitative du trajet) ; pente choisie par Claude, à valider"
     }
   },
   "softTissue": {

@@ -3,19 +3,37 @@
   "camera": {
     "accessAxis": {
       "value": [-1.0, 1.25, 0.55],
-      "source": "à valider — direction moyenne d'accès à la 38 par la bouche ouverte (mésial, occlusal, vestibulaire)"
+      "source": "validé provisoirement par Binya le 5/12/2026, à revoir en fin de projet — à valider — direction moyenne d'accès à la 38 par la bouche ouverte (mésial, occlusal, vestibulaire)"
     },
     "accessConeDeg": {
       "value": 50,
-      "source": "à valider — approximation de l'ouverture buccale (Spec §7 : 40–45 mm) par un cône d'accès"
+      "source": "validé provisoirement par Binya le 5/12/2026, à revoir en fin de projet — à valider — approximation de l'ouverture buccale (Spec §7 : 40–45 mm) par un cône d'accès"
     },
-    "distanceMm": { "value": [25, 150], "source": "ergonomie (non clinique)" },
-    "defaultDistanceMm": { "value": 75, "source": "ergonomie (non clinique)" },
-    "panLimitMm": { "value": 18, "source": "ergonomie (non clinique)" },
-    "fovDeg": { "value": 40, "source": "ergonomie (non clinique)" }
+    "distanceMm": {
+      "value": [25, 150],
+      "source": "ergonomie (non clinique)"
+    },
+    "defaultDistanceMm": {
+      "value": 75,
+      "source": "ergonomie (non clinique)"
+    },
+    "panLimitMm": {
+      "value": 18,
+      "source": "ergonomie (non clinique)"
+    },
+    "fovDeg": {
+      "value": 40,
+      "source": "ergonomie (non clinique)"
+    }
   },
   "input": {
-    "rotateRadPerPx": { "value": 0.006, "source": "ergonomie (non clinique)" },
-    "zoomPerWheelStep": { "value": 1.1, "source": "ergonomie (non clinique)" }
+    "rotateRadPerPx": {
+      "value": 0.006,
+      "source": "ergonomie (non clinique)"
+    },
+    "zoomPerWheelStep": {
+      "value": 1.1,
+      "source": "ergonomie (non clinique)"
+    }
   }
 }

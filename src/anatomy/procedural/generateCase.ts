@@ -435,14 +435,20 @@ export function generateProceduralCase(
   const below = num(LN, 'belowLingualCrestMm');
   const fromCortex = num(LN, 'fromLingualCortexMm');
   const [x0, x1] = arr<[number, number]>(LN, 'xRangeMm');
+  const rise = num(LN, 'posteriorRiseSlope');
+  const descent = num(LN, 'anteriorDescentSlope');
+  const medial = num(LN, 'anteriorMedialSlope');
   const nervePts: Vec3[] = [];
   const crestPts: Vec3[] = [];
   for (let x = x0; x <= x1 + 1e-6; x += 2) {
     // Procedural choice: the nerve rises gently towards the ramus behind the 38 (à valider).
-    // Procedural choices (à valider): the nerve rises towards the ramus behind the 38 and
-    // descends towards the floor of the mouth in front of it.
-    const yN = crest - below + Math.max(0, x - ramusX) * 0.4 - Math.max(0, contactX - x) * 0.5;
-    nervePts.push([x, yN, lingualSurfaceZ(x, yN) - fromCortex]);
+    // Behind the 38 the nerve rises towards the infratemporal region (medial to the ramus);
+    // in front of it, it descends to the floor of the mouth and moves medially, away from the
+    // lingual plate, towards the tongue. Slopes from content (à valider).
+    const behind = Math.max(0, x - ramusX);
+    const ahead = Math.max(0, contactX - x);
+    const yN = crest - below + behind * rise - ahead * descent;
+    nervePts.push([x, yN, lingualSurfaceZ(x, yN) - fromCortex - ahead * medial]);
     crestPts.push([x, crest, lingualSurfaceZ(x, crest - 0.5)]);
   }
 
