@@ -220,3 +220,144 @@ body {
     display: flex;
   }
 }
+
+/* ---- M1: instrument tray, errors, alerts ---- */
+.tray {
+  position: absolute;
+  top: 64px;
+  left: 12px;
+  width: 250px;
+  max-height: calc(100% - 80px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid #36445a;
+}
+.tray h2,
+.tray h3 {
+  font-size: 0.9rem;
+  margin: 4px 0 2px;
+}
+.tray .group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.btn.tool {
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn.tool.small {
+  font-size: 0.85rem;
+}
+.btn.tool[aria-pressed='true'] {
+  background: #1f5f99;
+  border-color: var(--accent);
+}
+.btn.tool kbd {
+  font:
+    0.75rem ui-monospace,
+    monospace;
+  border: 1px solid #6a7a92;
+  border-radius: 4px;
+  padding: 0 5px;
+}
+#btn-irrigation[aria-pressed='true'] {
+  background: #1d6b74;
+}
+.force {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  margin-top: 4px;
+}
+#force {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--accent);
+}
+.removed {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  font-size: 0.8rem;
+  color: var(--warn);
+  margin: 0;
+}
+.errors ol {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+.errors .empty {
+  list-style: none;
+  margin-left: -18px;
+  color: var(--muted);
+}
+.errors .time {
+  color: var(--muted);
+}
+.sev-critique strong {
+  color: #ff8a8a;
+}
+.sev-majeure strong {
+  color: #ffc46b;
+}
+.sev-mineure strong {
+  color: #ffe9a0;
+}
+.toasts {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 8px;
+  width: min(520px, 90%);
+  pointer-events: none;
+}
+.toast {
+  background: rgba(40, 18, 18, 0.95);
+  border: 1px solid #a44;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+}
+.toast.sev-majeure {
+  background: rgba(48, 34, 10, 0.95);
+  border-color: #b8862b;
+}
+.toast.sev-mineure {
+  background: rgba(40, 40, 18, 0.95);
+  border-color: #998f3a;
+}
+@media (max-width: 720px) {
+  .tray {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: 42%;
+    border-radius: 12px 12px 0 0;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .tray .group {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .tray .group .btn {
+    flex: 1 1 40%;
+  }
+}

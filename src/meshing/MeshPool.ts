@@ -1,4 +1,5 @@
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
+import type { VoxelBox } from '../sim/drilling';
 import type { ChunkResult, FromWorker, ToWorker } from './protocol';
 
 /**
@@ -63,6 +64,19 @@ export class MeshPool {
       });
     });
     return Promise.all(pending).then(() => undefined);
+  }
+
+  /** Send edited voxels to every worker (messages are processed in order, before later meshing). */
+  patch(box: VoxelBox, labels: Uint8Array, density: Uint8Array): void {
+    for (const w of this.workers) {
+      const msg: ToWorker = {
+        type: 'patch',
+        box: [box.i0, box.j0, box.k0, box.i1, box.j1, box.k1],
+        labels: labels.slice(),
+        density: density.slice(),
+      };
+      w.postMessage(msg, [msg.labels.buffer, msg.density.buffer]);
+    }
   }
 
   dispose(): void {

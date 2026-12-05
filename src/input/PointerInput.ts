@@ -12,6 +12,8 @@ export interface InputHandlers {
   pan(dxPx: number, dyPx: number): void;
   zoom(factor: number): void;
   twist(angle: number): void;
+  /** Wheel while using an instrument: change the force (steps, positive = more). */
+  force?(steps: number): void;
   /** Tool usage with the primary pointer; pressure in [0,1] when available. */
   tool?(phase: 'down' | 'move' | 'up', x: number, y: number, pressure: number): void;
 }
@@ -92,7 +94,8 @@ export class PointerInput {
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
     const steps = Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100 || 1);
-    this.h.zoom(Math.pow(this.wheelStep, steps));
+    if (this.mode === 'tool' && this.h.force) this.h.force(-steps);
+    else this.h.zoom(Math.pow(this.wheelStep, steps));
   };
 }
 

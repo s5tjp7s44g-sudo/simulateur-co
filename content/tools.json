@@ -1,0 +1,51 @@
+{
+  "_comment": "Plateau d'instruments. Les diamètres sont des valeurs cliniques (champ source).",
+  "burs": [
+    {
+      "id": "ball-1.4",
+      "name": "Fraise boule Ø 1,4 mm",
+      "kind": "ball",
+      "diameterMm": {
+        "value": 1.4,
+        "source": "validé par Binya le 5/12/2026 (Spec §8.2, carbure de tungstène)"
+      },
+      "shortcut": "1",
+      "tissue": {
+        "value": "os",
+        "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent"
+      }
+    },
+    {
+      "id": "ball-2.3",
+      "name": "Fraise boule Ø 2,3 mm",
+      "kind": "ball",
+      "diameterMm": {
+        "value": 2.3,
+        "source": "validé par Binya le 5/12/2026 (Spec §8.2, carbure de tungstène)"
+      },
+      "shortcut": "2",
+      "tissue": {
+        "value": "os",
+        "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent"
+      }
+    },
+    {
+      "id": "fissure",
+      "name": "Fraise fissure (Lindemann) Ø 1,6 mm",
+      "kind": "fissure",
+      "diameterMm": { "value": 1.6, "source": "à valider (Spec §8.2 : diamètre non précisé)" },
+      "lengthMm": { "value": 6, "source": "à valider (longueur de la partie travaillante)" },
+      "shortcut": "3",
+      "tissue": {
+        "value": "dent",
+        "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent"
+      }
+    }
+  ],
+  "handpieces": [
+    { "id": "contra-angle", "name": "Contre-angle électrique", "correct": true },
+    { "id": "straight", "name": "Pièce à main droite électrique", "correct": true },
+    { "id": "turbine", "name": "Turbine à air", "correct": false }
+  ],
+  "defaultHandpiece": "contra-angle"
+}

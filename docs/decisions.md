@@ -4,7 +4,7 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
 
 ## M0 — 5 décembre 2026
 
-- **Dépendances** (toutes à licence permissive) : three (MIT), vite (MIT), typescript (Apache-2.0), vitest (MIT), @playwright/test (Apache-2.0), eslint / typescript-eslint (MIT), prettier (MIT), tsx (MIT), globals (MIT). three-mesh-bvh (MIT) sera ajouté en M1 quand le raycast sur instruments sera nécessaire.
+- **Dépendances** (toutes à licence permissive) : three (MIT), vite (MIT), typescript (Apache-2.0), vitest (MIT), @playwright/test (Apache-2.0), eslint / typescript-eslint (MIT), prettier (MIT), tsx (MIT), globals (MIT). three-mesh-bvh (MIT) était prévu pour M1 ; finalement inutile (voir M1).
 - **Repère du cas** : +X distal, +Y occlusal, +Z vestibulaire (mandibule gauche), en mm. Commun au cas procédural et au futur cas ToothFairy2.
 - **Cas procédural écrit sur disque** (`public/cases/procedural/volume.bin` + `case.json`) par `npm run gen:case` au moment du build, pas en mémoire au démarrage : l'application ne charge que des fichiers de cas, elle ne sait pas si le cas est procédural ou réel (Spec §4.3). Les fichiers générés ne sont pas versionnés.
 - **Format `volume.bin`** : labels (Uint8, x le plus rapide) puis densités (Uint8), dimensions dans `case.json`.
@@ -26,3 +26,16 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
 - **Canal** : recalé en hauteur (apex) et en vestibulo-lingual (distance à la corticale linguale) dans la même boucle.
 - Mesures ajoutées à `case.json` pour comparer à la littérature : os vestibulaire et lingual à mi-racine (méthode de Parhiz 2019), distances des corticales au canal, espace ramus (classe de Pell & Gregory).
 - Défaut connu : de légères lignes d'ombrage sur l'os là où commence la gencive (interface entre labels). Sans conséquence pour la validation ; à traiter avec le rendu de M1.
+
+## M1 — fraisage — 5 décembre 2026
+
+- **Aucune nouvelle dépendance.** Le point visé sous le pointeur est trouvé par une marche de rayon dans le volume de voxels (densité trilinéaire, pas de 0,1 mm), et pas avec three-mesh-bvh sur les maillages. Raison : le volume est la source de vérité, il est déjà en mémoire et toujours à jour après fraisage, alors qu'un BVH serait à reconstruire à chaque remaillage.
+- **Forme des fraises** : fonction de distance signée (boule, ou cylindre à bout arrondi pour la fissure). La « pointe » est le point le plus profond ; l'axe est la direction d'avance (la normale de la surface visée, vue depuis la caméra).
+- **Enlèvement de matière** : densité retirée par pas = vitesse de base × vitesse relative du tissu × force × poids × dt ; poids = 1 au cœur de la fraise, décroissant sur un demi-voxel au bord (bords lisses, pas d'escalier). Un voxel vidé devient « air ». Les vitesses relatives sont dans `content/tuning.json` (question clinique 23).
+- **Pénétration** : la pointe est placée à 0,35 mm sous la surface visée ; la fraise creuse en suivant le pointeur. L'inclinaison libre de l'instrument (touche A + glisser, Spec §6) n'est pas encore faite ; elle viendra avec l'odontosection (M2), où elle compte vraiment.
+- **Gencive** : la fraise ne l'enlève pas et la marche de rayon la traverse. Choisir une fraise masque la gencive (« lambeau simulé ») jusqu'à l'incision réelle en M3.
+- **Force** : curseur, ou molette quand un instrument est actif (sinon la molette zoome). Avec un stylet, la pression remplace le curseur.
+- **Remaillage** : les boîtes de voxels modifiés sont réunies entre deux remaillages ; un seul travail à la fois. Le volume modifié est envoyé aux workers (`patch`), puis seuls les blocs touchés (marge de 4 voxels pour le flou) et seuls les groupes de rendu touchés (os, 38, 37…) sont remaillés.
+- **Règles** : `RuleEngine` reçoit chaque pas de fraisage par un bus d'événements typé. Une erreur compte une fois par épisode ; elle peut se redéclencher après une pause (délai dans `tuning.json`). Erreurs actives en M1 : nerf alvéolaire inférieur, lésion de la 37, turbine à air, fraisage sans irrigation, et « fraise inadaptée au tissu » (règle de Binya : boule pour l'os, fissure pour la dent ; tissu de chaque fraise dans `content/tools.json`). Le tissu attendu n'est pas affiché sur les boutons : c'est à l'étudiant de choisir. Le catalogue complet de la Spec §9 est dans `content/errors.json`, les autres erreurs sont inactives.
+- **Canal en transparence** : décoché par défaut à partir de M1 (Spec : visible seulement s'il est exposé ou en mode guidé) ; la case reste pour l'apprentissage.
+- **Défaut de M0 (lignes d'ombrage à la limite de la gencive)** : non traité, il disparaît en pratique dès qu'un instrument est choisi (gencive masquée). À revoir avec le modèle des tissus mous (M3).

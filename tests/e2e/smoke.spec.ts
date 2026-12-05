@@ -52,3 +52,44 @@ test('la caméra reste dans le cône d’accès après navigation', async ({ pag
   });
   expect(ok).toBe(true);
 });
+
+type DrillDebug = { simDebug: { removedMm3: number; errors: { id: string }[] } };
+
+test('fraisage : retire du volume et signale le fraisage sans irrigation', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Le geste de fraisage est vérifié à la souris sur ordinateur.');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
+    null,
+    { timeout: 60_000 },
+  );
+  await page.locator('[data-tool="ball-2.3"]').click();
+  // Irrigation is off by default: the dry-drilling rule must fire.
+  await expect(page.locator('#btn-irrigation')).toHaveAttribute('aria-pressed', 'false');
+  const box = (await page.locator('#viewport').boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  for (let i = 0; i < 25; i++) {
+    await page.mouse.move(cx + Math.sin(i / 3) * 12, cy + Math.cos(i / 3) * 8);
+    await page.waitForTimeout(80);
+  }
+  await page.mouse.up();
+  await page.waitForFunction(
+    () => (window as unknown as DrillDebug).simDebug.removedMm3 > 0,
+    null,
+    { timeout: 10_000 },
+  );
+  const ids = await page.evaluate(() =>
+    (window as unknown as DrillDebug).simDebug.errors.map((e) => e.id),
+  );
+  expect(ids).toContain('NO_IRRIGATION');
+  await expect(page.locator('#error-list li').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

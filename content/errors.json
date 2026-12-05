@@ -1,0 +1,190 @@
+{
+  "_comment": "Catalogue des erreurs (Spec §9). 'active' indique si la détection est déjà implémentée. Textes pédagogiques à valider par Binya.",
+  "errors": [
+    {
+      "id": "IAN_CONTACT",
+      "active": true,
+      "name": "Atteinte du nerf alvéolaire inférieur",
+      "steps": ["ostéotomie", "odontosection"],
+      "severity": "critique",
+      "detection": "La fraise touche le canal mandibulaire ou passe à moins de la marge de sécurité (tuning.rules.ianMarginMm).",
+      "consequence": "Saignement du pédicule alvéolaire inférieur. Paresthésie labio-mentonnière probable.",
+      "explanation": "Le canal n'est pas visible pendant l'intervention : la profondeur de l'ostéotomie et de la section se contrôle sur l'imagerie préopératoire et par la progression prudente de la fraise. À valider par Binya.",
+      "sources": ["doi:10.1067/moe.2001.118284", "doi:10.1016/j.tripleo.2009.10.010"]
+    },
+    {
+      "id": "ADJACENT_TOOTH",
+      "active": true,
+      "name": "Lésion de la 37",
+      "steps": ["ostéotomie", "odontosection", "luxation"],
+      "severity": "majeure",
+      "detection": "La fraise touche la 37.",
+      "consequence": "Lésion de la face distale de la 37 (émail ou cément entamé).",
+      "explanation": "La 38 mésio-angulée est en contact avec la face distale de la 37 : l'odontosection et le dégagement se font à distance de la 37. À valider par Binya.",
+      "sources": ["doi:10.18295/squmj.2019.19.03.009", "doi:10.1016/j.coms.2006.11.013"]
+    },
+    {
+      "id": "AIR_TURBINE",
+      "active": true,
+      "name": "Turbine à air utilisée pour l'ostéotomie ou la section",
+      "steps": ["ostéotomie", "odontosection"],
+      "severity": "majeure",
+      "detection": "Fraisage de l'os ou de la dent avec la turbine à air.",
+      "consequence": "Risque d'emphysème sous-cutané : l'air de la turbine peut être poussé dans les tissus sous le lambeau.",
+      "explanation": "Utiliser un contre-angle ou une pièce à main électrique, qui n'éjectent pas d'air vers le site. À valider par Binya.",
+      "sources": ["doi:10.1590/s0103-64402011000100015"]
+    },
+    {
+      "id": "NO_IRRIGATION",
+      "active": true,
+      "name": "Fraisage sans irrigation",
+      "steps": ["ostéotomie", "odontosection"],
+      "severity": "majeure",
+      "detection": "Fraisage de l'os ou de la dent avec l'irrigation coupée pendant plus de tuning.rules.noIrrigationSeconds.",
+      "consequence": "Échauffement de l'os : risque de nécrose thermique.",
+      "explanation": "Le fraisage se fait sous irrigation abondante de sérum physiologique pour refroidir l'os et la fraise. Seuil thermique classique : 47 °C pendant 1 minute (à vérifier sur texte intégral). À valider par Binya.",
+      "sources": ["doi:10.1016/0022-3913(83)90174-9"]
+    },
+    {
+      "id": "WRONG_BUR",
+      "active": true,
+      "name": "Fraise inadaptée au tissu",
+      "steps": ["ostéotomie", "odontosection"],
+      "severity": "mineure",
+      "detection": "La fraise boule retire de la dent, ou la fraise fissure retire de l'os, au-delà de tuning.rules.wrongBurMinMm3.",
+      "consequence": "Fraise inadaptée : coupe moins efficace et moins contrôlée.",
+      "explanation": "Fraise boule pour l'os (ostéotomie), fraise fissure pour la dent (odontosection). Règle donnée par Binya le 5/12/2026 ; gravité et textes à valider.",
+      "sources": ["validé par Binya le 5/12/2026 (règle) ; gravité à valider"]
+    },
+    {
+      "id": "IAN_COMPRESSION",
+      "active": false,
+      "name": "Compression du NAI à la luxation",
+      "severity": "critique",
+      "sources": ["doi:10.1067/moe.2001.118284"]
+    },
+    {
+      "id": "LINGUAL_NERVE",
+      "active": false,
+      "name": "Atteinte du nerf lingual",
+      "severity": "critique",
+      "sources": [
+        "doi:10.1016/s0278-2391(00)90159-9",
+        "doi:10.1016/0278-2391(84)90085-5",
+        "doi:10.1016/j.tripleo.2009.10.010"
+      ]
+    },
+    {
+      "id": "LINGUAL_INCISION",
+      "active": false,
+      "name": "Décharge distale orientée vers le lingual",
+      "severity": "majeure",
+      "sources": []
+    },
+    {
+      "id": "LINGUAL_RETRACTOR",
+      "active": false,
+      "name": "Écarteur sous-périosté lingual",
+      "severity": "majeure",
+      "sources": ["doi:10.1067/moe.2001.114154"]
+    },
+    {
+      "id": "LINGUAL_PLATE_PERFORATION",
+      "active": false,
+      "name": "Perforation ou fracture de la corticale linguale",
+      "severity": "majeure",
+      "sources": ["doi:10.1007/s10006-025-01386-8", "doi:10.1007/s12663-022-01835-x"]
+    },
+    {
+      "id": "DISPLACEMENT_SUBMANDIBULAR",
+      "active": false,
+      "name": "Déplacement d'un fragment dans l'espace sous-mandibulaire",
+      "severity": "critique",
+      "sources": ["doi:10.1007/s12663-023-02038-8"]
+    },
+    {
+      "id": "ROOT_FRACTURE",
+      "active": false,
+      "name": "Fracture radiculaire",
+      "severity": "mineure",
+      "sources": ["doi:10.18295/squmj.2019.19.03.009"]
+    },
+    {
+      "id": "MANDIBLE_FRACTURE_RISK",
+      "active": false,
+      "name": "Ostéotomie excessive / risque de fracture mandibulaire",
+      "severity": "critique",
+      "sources": ["doi:10.4317/jced.58390"]
+    },
+    {
+      "id": "EXCESSIVE_DISTAL_OSTECTOMY",
+      "active": false,
+      "name": "Ostéotomie distale excessive",
+      "severity": "mineure",
+      "sources": ["doi:10.1067/moe.2001.118284"]
+    },
+    {
+      "id": "THERMAL_NECROSIS",
+      "active": false,
+      "name": "Surchauffe osseuse",
+      "severity": "majeure",
+      "sources": ["doi:10.1016/0022-3913(83)90174-9"]
+    },
+    {
+      "id": "BLIND_WORK",
+      "active": false,
+      "name": "Travail sans visibilité",
+      "severity": "majeure",
+      "sources": []
+    },
+    {
+      "id": "SOFT_TISSUE_INJURY",
+      "active": false,
+      "name": "Lésion de la joue, de la langue ou de la lèvre",
+      "severity": "mineure",
+      "sources": ["doi:10.18295/squmj.2019.19.03.009"]
+    },
+    {
+      "id": "FLAP_TEAR",
+      "active": false,
+      "name": "Déchirure du lambeau",
+      "severity": "mineure",
+      "sources": []
+    },
+    {
+      "id": "INCOMPLETE_DEBRIDEMENT",
+      "active": false,
+      "name": "Révision incomplète",
+      "severity": "mineure",
+      "sources": ["doi:10.1016/j.jormas.2024.101810"]
+    },
+    {
+      "id": "RETAINED_FRAGMENT",
+      "active": false,
+      "name": "Fragment oublié",
+      "severity": "majeure",
+      "sources": []
+    },
+    {
+      "id": "SHARP_BONE_EDGE",
+      "active": false,
+      "name": "Bords osseux non régularisés",
+      "severity": "mineure",
+      "sources": []
+    },
+    {
+      "id": "NO_SUTURE",
+      "active": false,
+      "name": "Absence de suture / suture sous tension",
+      "severity": "mineure",
+      "sources": ["doi:10.1016/j.jormas.2020.06.004"]
+    },
+    {
+      "id": "LONG_OPERATION",
+      "active": false,
+      "name": "Temps opératoire prolongé",
+      "severity": "information",
+      "sources": ["doi:10.1067/moe.2001.118284"]
+    }
+  ]
+}

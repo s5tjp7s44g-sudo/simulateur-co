@@ -34,6 +34,57 @@
     "zoomPerWheelStep": {
       "value": 1.1,
       "source": "ergonomie (non clinique)"
+    },
+    "forcePerWheelStep": {
+      "value": 0.1,
+      "source": "ergonomie (non clinique)"
+    }
+  },
+  "drilling": {
+    "baseRemovalPerSecond": {
+      "value": 1500,
+      "source": "réglage de jeu : densité (0–255) retirée par seconde au centre de la fraise, à force 100 %"
+    },
+    "relativeSpeed": {
+      "value": {
+        "cortical": 0.3,
+        "cancellous": 1.0,
+        "enamel38": 0.12,
+        "dentin38": 0.45,
+        "pulp38": 2.5,
+        "pdl38": 1.5,
+        "follicle": 3.0,
+        "tooth37": 0.25,
+        "canal": 1.5,
+        "softTissue": 0
+      },
+      "source": "à valider au ressenti avec Binya (Spec §4.4 : vitesses relatives, pas des valeurs physiques). La gencive est ignorée par la fraise en M1 (lambeau simulé)."
+    },
+    "penetrationMm": {
+      "value": 0.35,
+      "source": "réglage de jeu : enfoncement de la fraise sous la surface touchée"
+    },
+    "defaultForce": {
+      "value": 0.6,
+      "source": "réglage de jeu"
+    }
+  },
+  "rules": {
+    "ianMarginMm": {
+      "value": 0.5,
+      "source": "à valider (Spec §9 : fraise à moins de 0,5 mm du canal)"
+    },
+    "noIrrigationSeconds": {
+      "value": 1.0,
+      "source": "à valider : durée de fraisage sans irrigation avant l'erreur"
+    },
+    "wrongBurMinMm3": {
+      "value": 0.3,
+      "source": "à valider : volume du mauvais tissu retiré avec une fraise avant l'erreur « fraise inadaptée » (tolère l'effleurement à la limite os / dent)"
+    },
+    "errorCooldownSeconds": {
+      "value": 2.0,
+      "source": "réglage : une même erreur n'est comptée qu'une fois par épisode (épisode terminé après ce délai sans la condition)"
     }
   }
 }

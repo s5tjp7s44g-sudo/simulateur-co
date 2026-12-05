@@ -1,6 +1,6 @@
 {
   "title": "Simulateur — avulsion de 38 incluse",
-  "milestone": "Jalon M0 : affichage du cas et navigation",
+  "milestone": "Jalon M1 : fraisage",
   "loading": "Préparation du cas…",
   "loadingMeshing": "Construction des surfaces…",
   "loadError": "Impossible de charger le cas :",
@@ -28,14 +28,46 @@
   },
   "helpText": [
     [
-      "Tourner la vue",
-      "Clic gauche (sans instrument) ou clic droit + glisser",
-      "1 doigt (sans instrument) ou 3 doigts"
+      "Choisir un instrument",
+      "Plateau à gauche, ou touches 1–3 (0 = navigation)",
+      "Plateau d'instruments"
     ],
-    ["Zoom", "Molette", "Pincer"],
+    [
+      "Fraiser",
+      "Clic gauche maintenu + glisser (l'axe de la fraise suit la vue)",
+      "1 doigt ou stylet (la pression du stylet règle la force)"
+    ],
+    ["Force", "Molette pendant le fraisage, ou curseur", "Curseur, ou pression du stylet"],
+    ["Irrigation", "Touche I, ou bouton", "Bouton"],
+    [
+      "Tourner la vue",
+      "Clic droit + glisser (ou clic gauche en navigation)",
+      "3 doigts (ou 1 doigt en navigation)"
+    ],
+    ["Zoom", "Molette (hors fraisage)", "Pincer"],
     ["Déplacer la vue", "Clic milieu, ou Maj + clic droit", "2 doigts (glisser)"],
     ["Pivoter autour de l'axe d'accès", "—", "2 doigts (rotation)"],
     ["Recentrer", "Touche R", "Bouton « Recentrer la vue »"]
   ],
-  "helpHeaders": ["Action", "Souris / clavier", "Tactile / stylet"]
+  "helpHeaders": ["Action", "Souris / clavier", "Tactile / stylet"],
+  "tray": {
+    "title": "Instruments",
+    "navigation": "Navigation (aucun instrument)",
+    "handpiece": "Pièce à main",
+    "irrigationOn": "Irrigation : marche",
+    "irrigationOff": "Irrigation : arrêt",
+    "force": "Force",
+    "flapNote": "Lambeau simulé : la gencive est masquée et ignorée par la fraise (incision et lambeau au jalon M3).",
+    "removed": "Volume retiré"
+  },
+  "errorsPanel": {
+    "title": "Erreurs détectées",
+    "none": "Aucune erreur pour l'instant.",
+    "severity": {
+      "critique": "Critique",
+      "majeure": "Majeure",
+      "mineure": "Mineure",
+      "information": "Information"
+    }
+  }
 }

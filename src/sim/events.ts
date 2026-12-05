@@ -1,0 +1,56 @@
+import type { Vec3 } from '../anatomy/caseFormat';
+
+/** One simulation step of active drilling (Spec §11: typed events for rules, score, recorder). */
+export interface DrillStepEvent {
+  t: number;
+  position: Vec3;
+  burId: string;
+  handpieceId: string;
+  irrigation: boolean;
+  force: number;
+  /** Hard tissue (bone/teeth) removed during this step, mm³. */
+  hardRemovedMm3: number;
+  /** Bone removed during this step, mm³. */
+  boneRemovedMm3: number;
+  /** Tooth 38 (enamel, dentin, pulp) removed during this step, mm³. */
+  toothRemovedMm3: number;
+  /** Tissue the current bur is meant for. */
+  burTissue: 'os' | 'dent';
+  minDist37: number;
+  minDistCanal: number;
+}
+
+export interface ErrorRecord {
+  id: string;
+  t: number;
+  position: Vec3;
+  severity: string;
+  name: string;
+  consequence: string;
+}
+
+export interface SimEvents {
+  drillStep: DrillStepEvent;
+  error: ErrorRecord;
+}
+
+type Handler<T> = (e: T) => void;
+
+export class EventBus<E extends object> {
+  private handlers = new Map<keyof E, Handler<never>[]>();
+  on<K extends keyof E>(type: K, h: Handler<E[K]>): () => void {
+    const list = this.handlers.get(type) ?? [];
+    list.push(h as Handler<never>);
+    this.handlers.set(type, list);
+    return () => {
+      const l = this.handlers.get(type) ?? [];
+      this.handlers.set(
+        type,
+        l.filter((x) => x !== (h as Handler<never>)),
+      );
+    };
+  }
+  emit<K extends keyof E>(type: K, e: E[K]): void {
+    for (const h of this.handlers.get(type) ?? []) (h as Handler<E[K]>)(e);
+  }
+}

@@ -9,7 +9,14 @@ export type ToWorker =
       labels: Uint8Array;
       density: Uint8Array;
     }
-  | { type: 'mesh'; jobId: number; chunks: number[]; groups: number[] };
+  | { type: 'mesh'; jobId: number; chunks: number[]; groups: number[] }
+  | {
+      type: 'patch';
+      /** Voxel box [i0, j0, k0, i1, j1, k1), upper bounds exclusive. */
+      box: [number, number, number, number, number, number];
+      labels: Uint8Array;
+      density: Uint8Array;
+    };
 
 export interface ChunkResult {
   chunk: number;

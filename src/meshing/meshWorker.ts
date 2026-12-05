@@ -23,6 +23,19 @@ self.onmessage = (ev: MessageEvent<ToWorker>) => {
     };
     return;
   }
+  if (msg.type === 'patch' && vol) {
+    const [i0, j0, k0, i1, j1, k1] = msg.box;
+    const sx = i1 - i0;
+    let o = 0;
+    for (let k = k0; k < k1; k++)
+      for (let j = j0; j < j1; j++) {
+        const start = i0 + vol.nx * (j + vol.ny * k);
+        vol.labels.set(msg.labels.subarray(o, o + sx), start);
+        vol.density.set(msg.density.subarray(o, o + sx), start);
+        o += sx;
+      }
+    return;
+  }
   if (msg.type === 'mesh' && vol) {
     const cxN = Math.ceil(vol.nx / CHUNK_SIZE);
     const cyN = Math.ceil(vol.ny / CHUNK_SIZE);

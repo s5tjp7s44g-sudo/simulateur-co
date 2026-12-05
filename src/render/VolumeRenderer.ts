@@ -34,7 +34,7 @@ export class VolumeRenderer {
     const soft = this.materials[RenderGroup.SoftTissue] as THREE.MeshStandardMaterial;
     soft.roughness = 0.6;
     this.setBoneTransparent(false);
-    this.setCanalXray(true);
+    this.setCanalXray(false);
   }
 
   setBoneTransparent(on: boolean): void {

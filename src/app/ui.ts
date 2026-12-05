@@ -68,7 +68,7 @@ export class Ui {
       soft,
       softT,
       mkToggle('tg-bone', ui.toggles.boneTransparent, false, cb.onBoneTransparent),
-      mkToggle('tg-canal', ui.toggles.canal, true, cb.onCanal),
+      mkToggle('tg-canal', ui.toggles.canal, false, cb.onCanal),
       mkToggle('tg-landmarks', ui.toggles.landmarks, false, cb.onLandmarks),
     );
     const reset = el('button', { class: 'btn', id: 'btn-reset' }, ui.resetView);
@@ -131,6 +131,12 @@ export class Ui {
     this.overlay.append(box);
 
     root.append(header, panel, this.status, this.overlay);
+  }
+
+  /** Uncheck the gingiva toggle (used when an instrument is selected in M1). */
+  setSoftTissueHidden(): void {
+    const input = document.getElementById('tg-soft') as HTMLInputElement | null;
+    if (input && input.checked) input.click();
   }
 
   showHelp(on: boolean): void {
