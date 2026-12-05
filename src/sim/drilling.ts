@@ -30,7 +30,11 @@ export interface DrillResult {
   removedMm3: Float64Array;
   /** Box of modified voxels, or null if nothing changed. */
   changed: VoxelBox | null;
-  /** Minimum bur distance (mm) to solid voxels of the 37 and of the canal. */
+  /**
+   * Minimum distance (mm) from the bur to the surface of the 37 and of the canal, taken
+   * half a voxel outside solid voxel centres. <= 0 exactly when the bur starts removing
+   * matter from that structure (removal happens for d < 0.5 voxel).
+   */
   minDist37: number;
   minDistCanal: number;
   /** Labels of the voxels that were modified (to remesh only the affected render groups). */
@@ -145,7 +149,14 @@ export function applyDrill(
   }
   const changed =
     ci1 >= ci0 ? { i0: ci0, j0: cj0, k0: ck0, i1: ci1 + 1, j1: cj1 + 1, k1: ck1 + 1 } : null;
-  return { removedMm3, changed, minDist37, minDistCanal, labelsTouched };
+  const half = 0.5 * h;
+  return {
+    removedMm3,
+    changed,
+    minDist37: minDist37 - half,
+    minDistCanal: minDistCanal - half,
+    labelsTouched,
+  };
 }
 
 export function unionBox(a: VoxelBox | null, b: VoxelBox | null): VoxelBox | null {

@@ -47,7 +47,12 @@ export class MeshPool {
     chunks.forEach((c, i) => parts[i % parts.length]?.push(c));
     const pending = parts.map((part, w) => {
       const worker = this.workers[w] as Worker;
-      return new Promise<void>((resolve) => {
+      return new Promise<void>((resolve, reject) => {
+        const onError = (ev: ErrorEvent) => {
+          worker.removeEventListener('message', handler);
+          worker.removeEventListener('error', onError);
+          reject(new Error(ev.message || 'mesh worker error'));
+        };
         const handler = (ev: MessageEvent<FromWorker>) => {
           const m = ev.data;
           if (m.jobId !== jobId) return;
@@ -55,10 +60,12 @@ export class MeshPool {
           else if (m.type === 'empty') onResult({ chunk: m.chunk, group: m.group, empty: true });
           else {
             worker.removeEventListener('message', handler);
+            worker.removeEventListener('error', onError);
             resolve();
           }
         };
         worker.addEventListener('message', handler);
+        worker.addEventListener('error', onError);
         const msg: ToWorker = { type: 'mesh', jobId, chunks: part, groups };
         worker.postMessage(msg);
       });

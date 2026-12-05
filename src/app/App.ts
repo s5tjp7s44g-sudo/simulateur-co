@@ -117,6 +117,7 @@ export class App {
         ianMarginMm: tuning.rules.ianMarginMm.value,
         noIrrigationSeconds: tuning.rules.noIrrigationSeconds.value,
         cooldownSeconds: tuning.rules.errorCooldownSeconds.value,
+        dryGapSeconds: tuning.rules.dryGapSeconds.value,
       },
       (r) => this.bus.emit('error', r),
     );
@@ -309,7 +310,8 @@ export class App {
   private simStep(dt: number): void {
     this.simTime += dt;
     const bur = this.tools.bur;
-    if (!bur || !this.vol || !this.cam) {
+    // No drilling before the initial meshing is done (avoids racing the first full mesh job).
+    if (!bur || !this.vol || !this.cam || !this.debug.ready) {
       this.pose = null;
       this.rules.idle(this.simTime);
       return;
@@ -358,7 +360,7 @@ export class App {
 
   /** Send edited voxels to the workers and remesh the affected chunks (one job at a time). */
   private flushRemesh(): void {
-    if (this.meshing || !this.dirtyBox || !this.vol || !this.pool) return;
+    if (this.meshing || !this.debug.ready || !this.dirtyBox || !this.vol || !this.pool) return;
     const box = this.dirtyBox;
     const groups = [...this.dirtyGroups];
     this.dirtyBox = null;
@@ -375,6 +377,9 @@ export class App {
       .then(() => {
         this.volumeRenderer.syncRenderOrder();
         this.debug.remeshMs = Math.round(performance.now() - t0);
+      })
+      .catch((err: unknown) => console.error('Remaillage impossible', err))
+      .finally(() => {
         this.meshing = false;
       });
   }

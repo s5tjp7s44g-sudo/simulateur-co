@@ -76,9 +76,14 @@ test('fraisage : retire du volume et signale le fraisage sans irrigation', async
   const cy = box.y + box.height / 2;
   await page.mouse.move(cx, cy);
   await page.mouse.down();
-  for (let i = 0; i < 25; i++) {
+  // Keep drilling until the rule fires (simulated time may run slower than wall time on CI).
+  for (let i = 0; i < 150; i++) {
     await page.mouse.move(cx + Math.sin(i / 3) * 12, cy + Math.cos(i / 3) * 8);
     await page.waitForTimeout(80);
+    const fired = await page.evaluate(() =>
+      (window as unknown as DrillDebug).simDebug.errors.some((e) => e.id === 'NO_IRRIGATION'),
+    );
+    if (fired && i >= 10) break;
   }
   await page.mouse.up();
   await page.waitForFunction(

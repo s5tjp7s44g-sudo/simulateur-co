@@ -21,6 +21,8 @@ export interface RuleParams {
   ianMarginMm: number;
   noIrrigationSeconds: number;
   cooldownSeconds: number;
+  /** A gap longer than this (s) without dry cutting ends a "continuous" dry-drilling run. */
+  dryGapSeconds: number;
 }
 
 export class RuleEngine {
@@ -28,6 +30,7 @@ export class RuleEngine {
   private lastTrue = new Map<string, number>();
   private active = new Set<string>();
   private dryDrillingSeconds = 0;
+  private lastDryT = -Infinity;
   private readonly defs: Map<string, ErrorDef>;
 
   constructor(
@@ -42,9 +45,14 @@ export class RuleEngine {
     const cutting = e.hardRemovedMm3 > 0;
     this.check('IAN_CONTACT', e.minDistCanal <= this.p.ianMarginMm, e);
     this.check('ADJACENT_TOOTH', e.minDist37 <= 0, e);
-    if (cutting && !e.irrigation) this.dryDrillingSeconds += dt;
-    if (e.irrigation) this.dryDrillingSeconds = 0;
-    this.check('NO_IRRIGATION', this.dryDrillingSeconds >= this.p.noIrrigationSeconds, e);
+    // Continuous dry drilling (question 25): short gaps are tolerated, longer ones restart the count.
+    const dry = cutting && !e.irrigation;
+    if (dry) {
+      if (e.t - this.lastDryT > this.p.dryGapSeconds) this.dryDrillingSeconds = 0;
+      this.dryDrillingSeconds += dt;
+      this.lastDryT = e.t;
+    }
+    this.check('NO_IRRIGATION', dry && this.dryDrillingSeconds >= this.p.noIrrigationSeconds, e);
   }
 
   /** Time passes without drilling: lets episodes end. */

@@ -23,6 +23,7 @@ const make = () =>
     ianMarginMm: 0.5,
     noIrrigationSeconds: 1,
     cooldownSeconds: 2,
+    dryGapSeconds: 0.3,
   });
 const run = (eng: RuleEngine, ev: Partial<DrillStepEvent>, seconds: number, t0 = 0) => {
   for (let t = t0; t < t0 + seconds; t += 1 / 60) eng.onDrillStep({ ...base, ...ev, t }, 1 / 60);
@@ -55,6 +56,14 @@ describe('RuleEngine (M1 errors)', () => {
     expect(eng.records).toHaveLength(0);
     run(eng, { irrigation: false }, 0.2, 0.9);
     expect(ids(eng)).toEqual(['NO_IRRIGATION']);
+  });
+  it('NO_IRRIGATION needs continuous dry drilling, not short bursts added up', () => {
+    const eng = make();
+    run(eng, { irrigation: false }, 0.6);
+    run(eng, { irrigation: false }, 0.6, 5); // separate burst, long pause before
+    expect(ids(eng)).not.toContain('NO_IRRIGATION');
+    run(eng, { irrigation: false }, 1.2, 10);
+    expect(ids(eng)).toContain('NO_IRRIGATION');
   });
   it('drilling the wrong tissue is never recorded as an error', () => {
     const eng = make();

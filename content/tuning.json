@@ -78,6 +78,10 @@
       "value": 1.0,
       "source": "validé par Binya le 5/12/2026 : durée de fraisage sans irrigation avant l'erreur"
     },
+    "dryGapSeconds": {
+      "value": 0.3,
+      "source": "réglage technique : interruption tolérée dans un fraisage « continu » sans irrigation"
+    },
     "errorCooldownSeconds": {
       "value": 2.0,
       "source": "réglage : une même erreur n'est comptée qu'une fois par épisode (épisode terminé après ce délai sans la condition)"

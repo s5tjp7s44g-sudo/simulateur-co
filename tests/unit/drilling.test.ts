@@ -93,6 +93,19 @@ describe('applyDrill', () => {
     expect(r2.changed).not.toBeNull();
   });
 
+  it('any matter removed from the 37 is reported as contact (distance <= 0)', () => {
+    let cuts = 0;
+    for (let y = 6.6; y > 5.6; y -= 0.01) {
+      const vol = slab(40, 0.25, 6, Label.Tooth37);
+      const r = applyDrill(vol, ball, { tip: [5, y, 5], axis: down }, 1 / 60, 1, params);
+      if ((r.removedMm3[Label.Tooth37] as number) > 0) {
+        cuts++;
+        expect(r.minDist37).toBeLessThanOrEqual(0);
+      }
+    }
+    expect(cuts).toBeGreaterThan(10);
+  });
+
   it('turns emptied voxels into air', () => {
     const vol = slab(40, 0.25, 6, Label.Cancellous);
     drillFor(vol, 2, [5, 5.5, 5]);
