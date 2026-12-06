@@ -5,3 +5,4 @@ playwright-report
 # Generated at build time by scripts/generate-procedural-case.ts
 public/cases/procedural/volume.bin
 public/cases/procedural/case.json
+dist-standalone

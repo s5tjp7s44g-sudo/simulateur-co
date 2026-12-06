@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import tuning from '../../content/tuning.json';
 import ui from '../../content/ui.json';
 import errorsJson from '../../content/errors.json';
-import { loadCase, type CaseInfo, type Vec3 } from '../anatomy/caseFormat';
+import { loadCase, type CaseInfo, type Vec3, type VolumeData } from '../anatomy/caseFormat';
 import { VoxelVolume } from '../anatomy/VoxelVolume';
 import { BONE_TISSUE, HARD_TISSUE, TOOTH38_TISSUE } from '../sim/drilling';
 import { LABEL_TO_GROUP, RENDER_GROUP_COUNT, RenderGroup } from '../anatomy/labels';
@@ -297,10 +297,15 @@ export class App {
     this.renderer.setAnimationLoop((t) => this.frame(t));
   }
 
-  async start(caseUrl: string): Promise<void> {
+  /** Load a case from its URL, or from a loader (e.g. the procedural case generated in place). */
+  async start(
+    source: string | (() => Promise<{ info: CaseInfo; volume: VolumeData }>),
+  ): Promise<void> {
     try {
       this.ui.setStatus(ui.loading);
-      const { info, volume } = await loadCase(caseUrl);
+      // Let the status paint before a possibly long synchronous generation.
+      await new Promise((r) => setTimeout(r, 0));
+      const { info, volume } = typeof source === 'string' ? await loadCase(source) : await source();
       this.debug.caseInfo = info;
       const vol = new VoxelVolume(volume);
       this.vol = vol;
