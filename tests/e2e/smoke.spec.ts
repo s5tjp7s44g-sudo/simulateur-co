@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+type SimPointer = {
+  caseInfo: { landmarks: { axis38: { point: [number, number, number] } } };
+  pointerForTip: (p: [number, number, number]) => [number, number];
+};
+
 test('la page charge le cas et affiche la scène sans erreur', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -71,9 +76,12 @@ test('fraisage : retire du volume et signale le fraisage sans irrigation', async
   await page.locator('[data-tool="ball-2.3"]').click();
   // Irrigation is off by default: the dry-drilling rule must fire.
   await expect(page.locator('#btn-irrigation')).toHaveAttribute('aria-pressed', 'false');
-  const box = (await page.locator('#viewport').boundingBox())!;
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
+  // The pointer holds the handle: aim the bur at the top of the crown of the 38.
+  const [cx, cy] = await page.evaluate(() => {
+    const d = (window as unknown as { simDebug: SimPointer }).simDebug;
+    const c = d.caseInfo.landmarks.axis38.point;
+    return d.pointerForTip([c[0] + 1.5, c[1] + 3, c[2]]);
+  });
   await page.mouse.move(cx, cy);
   await page.mouse.down();
   // Keep drilling until the rule fires (simulated time may run slower than wall time on CI).
@@ -107,7 +115,7 @@ type M2Debug = {
   };
 };
 
-test('M2a : inclinaison limitée par l’instrument, élévateur tourné dans le champ', async ({
+test('M2a : inclinaison limitée par l’instrument, syndesmotome tourné dans le champ', async ({
   page,
   isMobile,
 }) => {
@@ -121,8 +129,8 @@ test('M2a : inclinaison limitée par l’instrument, élévateur tourné dans le
     { timeout: 60_000 },
   );
   expect(await page.evaluate(() => (window as unknown as M2Debug).simDebug.fragments)).toBe(1);
-  await page.locator('[data-tool="elevator-straight"]').click();
-  await expect(page.locator('[data-tool="elevator-straight"]')).toHaveAttribute(
+  await page.locator('[data-tool="syndesmotome-straight"]').click();
+  await expect(page.locator('[data-tool="syndesmotome-straight"]')).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -143,12 +151,18 @@ test('M2a : inclinaison limitée par l’instrument, élévateur tourné dans le
   expect(t.a).toBeGreaterThan(0);
   expect(t.a).toBeLessThanOrEqual(t.max + 1e-9);
   await expect(page.locator('#tilt-value')).not.toHaveText(/: 0°/);
+  // "Redresser": back to the default tilt of a straight instrument (20°, tip not under the pointer).
   await page.locator('#btn-straighten').click();
-  await expect(page.locator('#tilt-value')).toHaveText(/: 0°/);
-  // Elevator turned on the intact crown: no fracture, a message tells why.
-  await page.mouse.move(cx, cy);
+  await expect(page.locator('#tilt-value')).toHaveText(/: 20°/);
+  // Syndesmotome turned on the intact crown: no fracture, a message tells why.
+  const crown = await page.evaluate(() => {
+    const d = (window as unknown as { simDebug: SimPointer }).simDebug;
+    const c = d.caseInfo.landmarks.axis38.point;
+    return d.pointerForTip([c[0] + 1.5, c[1] + 3, c[2]]);
+  });
+  await page.mouse.move(crown[0], crown[1]);
   await page.mouse.down();
-  await page.mouse.move(cx + 150, cy, { steps: 10 });
+  await page.mouse.move(crown[0] + 150, crown[1], { steps: 10 });
   await page.waitForFunction(
     () => (window as unknown as M2Debug).simDebug.fractures.length > 0,
     null,
@@ -164,12 +178,18 @@ test('M2a : inclinaison limitée par l’instrument, élévateur tourné dans le
 });
 
 type LuxDebug = {
-  simDebug: { luxations: { fragments: number }[]; errors: unknown[]; reminders: { id: string }[] };
+  simDebug: {
+    luxations: { status: string; fragments: number }[];
+    errors: unknown[];
+    fragments: number;
+  };
 };
 
-test('M2b : bouton « Luxer » avec le rappel des erreurs possibles, sans erreur', async ({
+test('M2b : élévateur tourné sur la couronne intacte : pas inséré, pas de luxation, pas d’erreur', async ({
   page,
+  isMobile,
 }) => {
+  test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
@@ -178,17 +198,28 @@ test('M2b : bouton « Luxer » avec le rappel des erreurs possibles, sans erreur
     null,
     { timeout: 60_000 },
   );
-  const btn = page.locator('#btn-luxate');
-  await expect(btn).toBeEnabled();
-  await btn.click();
-  await expect(page.locator('[data-reminder="LUXATION_RISKS"] li')).toHaveCount(4);
-  await expect(btn).toBeDisabled();
+  await expect(page.locator('#btn-luxate')).toHaveCount(0);
+  await page.locator('[data-tool="elevator-straight"]').click();
+  const crown = await page.evaluate(() => {
+    const d = (window as unknown as { simDebug: SimPointer }).simDebug;
+    const c = d.caseInfo.landmarks.axis38.point;
+    return d.pointerForTip([c[0] + 1.5, c[1] + 3, c[2]]);
+  });
+  await page.mouse.move(crown[0], crown[1]);
+  await page.mouse.down();
+  await page.mouse.move(crown[0] + 150, crown[1], { steps: 10 });
+  await page.waitForFunction(
+    () => (window as unknown as LuxDebug).simDebug.luxations.length > 0,
+    null,
+    { timeout: 10_000 },
+  );
+  await page.mouse.up();
   const d = await page.evaluate(() => {
     const s = (window as unknown as LuxDebug).simDebug;
-    return { lux: s.luxations, errors: s.errors.length, rem: s.reminders.map((r) => r.id) };
+    return { lux: s.luxations, errors: s.errors.length, fragments: s.fragments };
   });
-  expect(d.lux).toEqual([expect.objectContaining({ fragments: 1 })]);
+  expect(d.lux[0]).toMatchObject({ status: 'not-inserted', fragments: 0 });
+  expect(d.fragments).toBe(1);
   expect(d.errors).toBe(0);
-  expect(d.rem).toContain('LUXATION_RISKS');
   expect(errors).toEqual([]);
 });

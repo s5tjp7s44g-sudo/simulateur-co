@@ -10,7 +10,6 @@ export interface TrayCallbacks {
   /** Toggle the latched tilt mode (touch: "Incliner" then drag). */
   onTiltMode(on: boolean): void;
   onStraighten(): void;
-  onLuxate(): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -37,7 +36,6 @@ export class Tray {
   private fragmentsLine: HTMLElement;
   private elevatorLine: HTMLElement;
   private tiltLatched = false;
-  private luxateBtn: HTMLButtonElement;
   private errorList: HTMLElement;
   private toasts: HTMLElement;
   readonly removed: HTMLElement;
@@ -125,14 +123,7 @@ export class Tray {
     this.fragmentsLine = el('p', { class: 'removed', id: 'fragments' });
     this.elevatorLine = el('p', { class: 'removed', id: 'elevator-turn', hidden: '' });
     this.note = el('p', { class: 'note', hidden: '' }, ui.tray.flapNote);
-    // Luxation (M2b): one button, simplified gesture.
-    this.luxateBtn = el(
-      'button',
-      { class: 'btn tool', id: 'btn-luxate', title: ui.luxation.hint, disabled: '' },
-      ui.luxation.button,
-    );
-    this.luxateBtn.addEventListener('click', () => cb.onLuxate());
-    tray.append(this.removed, this.fragmentsLine, this.luxateBtn, this.elevatorLine, this.note);
+    tray.append(this.removed, this.fragmentsLine, this.elevatorLine, this.note);
 
     const log = el('section', { class: 'errors', 'aria-label': ui.errorsPanel.title });
     log.append(el('h2', {}, ui.errorsPanel.title));
@@ -161,8 +152,11 @@ export class Tray {
     this.tiltValue.textContent = `${ui.tray.tiltValue} : ${Math.round((s.tiltAngle * 180) / Math.PI)}°`;
   }
 
-  setFragments(n: number): void {
-    this.fragmentsLine.textContent = `${ui.tray.fragments} : ${n}`;
+  /** Parts of the 38, of which `luxated` have been luxated. */
+  setFragments(n: number, luxated = 0): void {
+    this.fragmentsLine.textContent =
+      `${ui.tray.fragments} : ${n}` +
+      (luxated > 0 ? ` (${ui.tray.luxatedParts} : ${luxated})` : '');
   }
 
   /** Elevator rotation while engaged (null = hide). */
@@ -182,13 +176,6 @@ export class Tray {
 
   setRemoved(mm3: number): void {
     this.removed.textContent = `${ui.tray.removed} : ${mm3.toFixed(1)} mm³`;
-  }
-
-  /** Luxation button: enabled once the case is ready, until every part present is luxated. */
-  setLuxation(luxated: boolean, parts: number, ready: boolean): void {
-    const done = luxated && parts > 0;
-    this.luxateBtn.disabled = done || parts === 0 || !ready;
-    this.luxateBtn.textContent = done ? ui.luxation.already : ui.luxation.button;
   }
 
   /** Teaching reminder: a toast only, not listed with the errors. */

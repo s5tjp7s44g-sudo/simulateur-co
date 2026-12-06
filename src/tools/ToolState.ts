@@ -1,5 +1,6 @@
 import toolsJson from '../../content/tools.json';
 import type { BurShape } from '../sim/bur';
+import type { InstrumentGeometry } from './instrumentPose';
 
 export type BurTissue = 'os' | 'dent';
 export interface BurDef {
@@ -9,19 +10,34 @@ export interface BurDef {
   shape: BurShape;
   /** Tissue the bur is meant for: "os" (bone) or "dent" (tooth 38). */
   tissue: BurTissue;
+  /** Bur out of the head: working part + shank (mm); the head stops the plunge there. */
+  exposedLengthMm: number;
 }
 export interface HandpieceDef {
   id: string;
   name: string;
   /** Largest tilt of the bur away from the line of sight (rad). */
   maxTilt: number;
+  defaultTilt: number;
+  handle: InstrumentGeometry['handle'];
+  handleRiseRad: number;
+  gripMm: number;
+  headRadiusMm: number;
+  headLengthMm: number;
 }
 export interface ElevatorDef {
   id: string;
   name: string;
   shortcut: string;
+  /** "section": splits the 38 (syndesmotome); "luxation": luxates its parts (elevator). */
+  role: 'section' | 'luxation';
   bladeWidthMm: number;
+  bladeThicknessMm: number;
+  bladeLengthMm: number;
+  shaftLengthMm: number;
+  gripMm: number;
   maxTilt: number;
+  defaultTilt: number;
 }
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -36,18 +52,31 @@ export const BURS: BurDef[] = toolsJson.burs.map((b) => ({
     radius: b.diameterMm.value / 2,
     length: 'lengthMm' in b && b.lengthMm ? b.lengthMm.value : 0,
   },
+  exposedLengthMm: b.exposedLengthMm.value,
 }));
 export const HANDPIECES: HandpieceDef[] = toolsJson.handpieces.map((h) => ({
   id: h.id,
   name: h.name,
   maxTilt: rad(h.maxTiltDeg.value),
+  defaultTilt: rad(h.defaultTiltDeg.value),
+  handle: h.handle as InstrumentGeometry['handle'],
+  handleRiseRad: rad('handleRiseDeg' in h && h.handleRiseDeg ? h.handleRiseDeg.value : 0),
+  gripMm: h.gripMm.value,
+  headRadiusMm: h.headRadiusMm.value,
+  headLengthMm: h.headLengthMm.value,
 }));
 export const ELEVATORS: ElevatorDef[] = toolsJson.elevators.map((e) => ({
   id: e.id,
   name: e.name,
   shortcut: e.shortcut,
+  role: e.role as ElevatorDef['role'],
   bladeWidthMm: e.bladeWidthMm.value,
+  bladeThicknessMm: e.bladeThicknessMm.value,
+  bladeLengthMm: e.bladeLengthMm.value,
+  shaftLengthMm: e.shaftLengthMm.value,
+  gripMm: e.gripMm.value,
   maxTilt: rad(e.maxTiltDeg.value),
+  defaultTilt: rad(e.defaultTiltDeg.value),
 }));
 
 /** Current instrument settings chosen by the student. */
@@ -87,7 +116,51 @@ export class ToolState {
    * the tip staying in place. Its length is the tilt angle.
    */
   get tilt(): [number, number] {
-    return this.tilts.get(this.toolId ?? '') ?? [0, 0];
+    return this.tilts.get(this.tiltKey) ?? [0, -this.defaultTilt];
+  }
+
+  /**
+   * Default tilt (rad), handle towards the bottom of the screen: a straight instrument is held
+   * slightly inclined so that its tip is not hidden under the pointer.
+   */
+  get defaultTilt(): number {
+    return Math.min(
+      this.maxTilt,
+      this.elevator ? this.elevator.defaultTilt : this.handpiece.defaultTilt,
+    );
+  }
+
+  /** Back to the default tilt ("Redresser"). */
+  resetTilt(): void {
+    this.tilts.delete(this.tiltKey);
+  }
+
+  /** Tilts are kept per instrument. */
+  private get tiltKey(): string {
+    return this.toolId ?? '';
+  }
+
+  /** Geometry of the instrument in hand (see instrumentPose.ts), or null in navigation. */
+  get geometry(): InstrumentGeometry | null {
+    const e = this.elevator;
+    if (e)
+      return {
+        reachMm: e.bladeLengthMm + e.shaftLengthMm,
+        handle: 'axial',
+        handleRiseRad: 0,
+        gripMm: e.gripMm,
+        headRadiusMm: 0,
+      };
+    const b = this.bur;
+    if (!b) return null;
+    const h = this.handpiece;
+    return {
+      reachMm: b.exposedLengthMm,
+      handle: h.handle,
+      handleRiseRad: h.handleRiseRad,
+      gripMm: h.gripMm,
+      headRadiusMm: h.headRadiusMm,
+    };
   }
 
   get tiltAngle(): number {
@@ -102,7 +175,7 @@ export class ToolState {
     const a = Math.hypot(x, y);
     const max = this.maxTilt;
     const s = a > max ? max / a : 1;
-    this.tilts.set(this.toolId ?? '', [x * s, y * s]);
+    this.tilts.set(this.tiltKey, [x * s, y * s]);
   }
 
   /** Re-apply the limit (after a change of instrument or handpiece). */

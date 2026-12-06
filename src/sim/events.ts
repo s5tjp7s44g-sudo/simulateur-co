@@ -47,10 +47,11 @@ export interface ReminderEvent {
   position: Vec3;
 }
 
-/** Luxation (M2b, simplified gesture: one button, no error detected). */
+/** Luxation with the straight elevator (M2b; no error detected). */
 export interface LuxationEvent {
   t: number;
-  /** Parts of the 38 luxated (fragments present at that moment). */
+  status: 'luxated' | 'not-inserted' | 'no-tooth';
+  /** Parts of the 38 luxated by this turn of the elevator. */
   fragments: number;
 }
 

@@ -15,16 +15,20 @@ export class BurRenderer {
   private shapeKey = '';
 
   constructor() {
-    const shankGeom = new THREE.CylinderGeometry(0.8, 0.8, 22, 16);
-    shankGeom.translate(0, 11, 0);
+    // Unit length, scaled to reach the head of the handpiece.
+    const shankGeom = new THREE.CylinderGeometry(0.8, 0.8, 1, 16);
+    shankGeom.translate(0, 0.5, 0);
     this.shank = new THREE.Mesh(shankGeom, this.metal);
     this.root.add(this.shank);
     this.root.visible = false;
     this.root.renderOrder = 6;
   }
 
-  /** Show the bur at `pose`. `active` = currently cutting (opaque), else preview. */
-  update(shape: BurShape | null, pose: BurPose | null, active: boolean): void {
+  /**
+   * Show the bur at `pose`. `active` = currently cutting (opaque), else preview.
+   * `exposedMm` = bur out of the head (the shank ends there).
+   */
+  update(shape: BurShape | null, pose: BurPose | null, active: boolean, exposedMm = 22): void {
     if (!shape || !pose) {
       this.root.visible = false;
       return;
@@ -49,6 +53,7 @@ export class BurRenderer {
       this.head = new THREE.Mesh(g, this.metal);
       this.root.add(this.head);
     }
+    this.shank.scale.y = Math.max(0.1, exposedMm - this.shank.position.y);
     this.metal.opacity = active ? 1 : 0.55;
     this.root.visible = true;
     // Local +Y points from the tip towards the handpiece, i.e. -axis.

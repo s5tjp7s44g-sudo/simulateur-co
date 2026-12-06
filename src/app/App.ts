@@ -13,6 +13,7 @@ import { VolumeRenderer } from '../render/VolumeRenderer';
 import { buildLandmarks } from '../render/LandmarksRenderer';
 import { BurRenderer } from '../render/BurRenderer';
 import { ElevatorRenderer } from '../render/ElevatorRenderer';
+import { HandpieceRenderer } from '../render/HandpieceRenderer';
 import { FixedStepLoop } from './FixedStepLoop';
 import { Ui } from './ui';
 import { Tray } from './tray';
@@ -37,9 +38,13 @@ import {
 } from '../sim/events';
 import { fragments, toothBox, tryFracture } from '../sim/fragments';
 import { buildWatchMask } from '../sim/lingualMasks';
+import { luxate, type LuxatedPart } from '../sim/luxation';
+import { meshChunk, MesherScratch } from '../meshing/mesher';
+import { CHUNK_SIZE } from '../anatomy/VoxelVolume';
 import { RuleEngine, type ErrorDef } from '../rules/RuleEngine';
 import { Reminders } from '../rules/Reminders';
 import { BURS, ELEVATORS, ToolState } from '../tools/ToolState';
+import { bladeEntry, headStop, instrumentFrame, slotDirection } from '../tools/instrumentPose';
 
 const SIM_DT = 1 / 60;
 const ALL_GROUPS = Array.from({ length: RENDER_GROUP_COUNT }, (_, i) => i);
@@ -68,6 +73,11 @@ export interface AppDebug {
   pose?: BurPose | null;
   /** Client-space position of a world point (mm), for tests and screenshots. */
   project?: (p: Vec3) => [number, number];
+  /**
+   * Client-space pointer position (on the handle) that brings the hovering instrument's tip to
+   * a world point (mm), for tests and screenshots.
+   */
+  pointerForTip?: (p: Vec3) => [number, number];
   /** Label under a client-space point (soft tissue ignored), or null. */
   pickLabel?: (clientX: number, clientY: number) => number | null;
 }
@@ -84,6 +94,7 @@ export class App {
   private volumeRenderer = new VolumeRenderer();
   private burRenderer = new BurRenderer();
   private elevatorRenderer = new ElevatorRenderer();
+  private handpieceRenderer = new HandpieceRenderer();
   private landmarks: THREE.Group | null = null;
   private ui: Ui;
   private tray: Tray;
@@ -110,23 +121,22 @@ export class App {
   private fragmentsT = 0;
   private fractures: FractureEvent[] = [];
   private luxations: LuxationEvent[] = [];
-  /**
-   * Every part of the 38 present has been luxated. Cleared when a new part appears (fracture or
-   * cut), kept when a part is drilled away: the luxated parts are not tracked one by one.
-   */
-  private luxated = false;
-  /** Fragment count at the last update, to detect a new part. */
-  private partsSeen = 0;
+  /** Parts of the 38 luxated with the elevator: out of the volume, drawn on their own. */
+  private luxatedParts: { part: LuxatedPart; mesh: THREE.Group; t0: number }[] = [];
   /** Elevator engaged in the groove: fixed tip and axis, turn from the horizontal drag. */
   private elevator: {
     tip: Vec3;
     axis: Vec3;
+    bladeDir: Vec3 | null;
     x0: number;
     turnDeg: number;
     attempted: boolean;
   } | null = null;
-  /** Tilted instrument: depth along the view ray, fixed while the button is held. */
-  private pressDepth: number | null = null;
+  /** While pressed: grip depth along the line of sight, and plunge of the bur (mm). */
+  private hold: { gripDepth: number; u: number } | null = null;
+  /** Handle direction and blade direction of the instrument drawn. */
+  private handleDir: Vec3 | null = null;
+  private bladeDir: Vec3 | null = null;
   private tiltKey = false;
   private tiltLatched = false;
 
@@ -155,6 +165,7 @@ export class App {
       this.volumeRenderer.root,
       this.burRenderer.root,
       this.elevatorRenderer.root,
+      this.handpieceRenderer.root,
     );
 
     const d = tuning.drilling;
@@ -197,6 +208,31 @@ export class App {
       return [rect.left + ((v.x + 1) / 2) * rect.width, rect.top + ((1 - v.y) / 2) * rect.height];
     };
 
+    this.debug.pointerForTip = (p) => {
+      const project = this.debug.project as (p: Vec3) => [number, number];
+      const target = project(p);
+      // First guess: the grip point, one grip-to-tip vector away from the tip.
+      const geo = this.tools.geometry;
+      let q: [number, number] = [...target];
+      if (geo) {
+        const ray = this.viewRay(target[0], target[1]);
+        const v = instrumentFrame(
+          this.toolAxis(ray.dir),
+          ray.dir,
+          this.screenDown(),
+          geo,
+        ).gripToTip;
+        q = project([p[0] - v[0], p[1] - v[1], p[2] - v[2]]);
+      }
+      for (let it = 0; it < 6; it++) {
+        const h = this.hoverTip(q[0], q[1]);
+        if (!h) break;
+        const at = project(h.tip);
+        q = [q[0] + target[0] - at[0], q[1] + target[1] - at[1]];
+      }
+      return q;
+    };
+
     this.ui = new Ui(root, {
       onSoftTissue: (mode) => {
         this.volumeRenderer.setSoftTissue(mode);
@@ -227,10 +263,9 @@ export class App {
         this.syncTiltMode();
       },
       onStraighten: () => {
-        this.tools.setTilt(0, 0);
+        this.tools.resetTilt();
         this.tray.refresh();
       },
-      onLuxate: () => this.luxate(),
       onIrrigation: (on) => this.setIrrigation(on),
       onForce: (f) => {
         this.tools.setForce(f);
@@ -360,7 +395,6 @@ export class App {
       this.debug.triangles = s.triangles;
       this.ui.setStatus(null);
       this.debug.ready = true;
-      this.tray.setLuxation(this.luxated, this.debug.fragments ?? 0, true);
     } catch (err) {
       console.error(err);
       this.ui.setStatus(`${ui.loadError} ${(err as Error).message}`, true);
@@ -371,7 +405,7 @@ export class App {
     this.tools.toolId = id;
     this.tools.clampTilt();
     this.elevator = null;
-    this.pressDepth = null;
+    this.hold = null;
     this.input.toolActive = id !== null;
     if (id !== null) {
       // M1: the flap is simulated: hide the gingiva (soft tissue arrives in M3).
@@ -386,37 +420,83 @@ export class App {
 
   private updateFragments(): void {
     if (!this.vol || !this.tooth) return;
-    const n = fragments(this.vol, this.tooth, this.minFragmentVoxels).length;
+    // Parts still in the volume, plus the luxated parts (taken out of it).
+    const k = this.luxatedParts.length;
+    const n = fragments(this.vol, this.tooth, this.minFragmentVoxels).length + k;
     this.debug.fragments = n;
-    this.tray.setFragments(n);
-    if (n > this.partsSeen) this.luxated = false;
-    this.partsSeen = n;
-    this.tray.setLuxation(this.luxated, n, this.debug.ready === true);
+    this.tray.setFragments(n, k);
     this.fragmentsDirty = false;
     this.fragmentsT = performance.now();
   }
 
   /**
-   * Luxation (M2b): simplified to one button, with no error or trap (Binya's decision). All the
-   * parts of the 38 present are luxated; a reminder lists the possible errors of this step.
-   * Parts split off later (new fracture) are not luxated: the button comes back.
+   * Luxation with the straight elevator (Binya, 6/12/2026): inserted between the bone and a part
+   * of the 38, between two parts, or between the 37 and the mesial part, then turned. The parts
+   * touched move about 1 mm and are drawn on their own. No error is detected; the first
+   * luxation shows the reminder of the possible errors of this step.
    */
-  private luxate(): void {
-    if (!this.debug.ready || !this.debug.caseInfo) return;
-    if (this.fragmentsDirty) this.updateFragments();
-    const n = this.debug.fragments ?? 0;
-    if (n === 0 || this.luxated) return;
-    this.luxated = true;
-    this.tray.setLuxation(true, n, true);
-    this.reminders.record(
-      'LUXATION_RISKS',
-      this.simTime,
-      this.debug.caseInfo.landmarks.axis38.point,
-    );
-    this.tray.info(n === 1 ? ui.luxation.doneOne : ui.luxation.doneMany.replace('{n}', String(n)));
-    const ev: LuxationEvent = { t: this.simTime, fragments: n };
+  private attemptLuxation(tip: Vec3, axis: Vec3): void {
+    const elev = this.tools.elevator;
+    if (!this.vol || !this.tooth || !elev || !this.debug.caseInfo) return;
+    const blade = this.elevator?.bladeDir ?? this.bladeDir;
+    if (!blade) return;
+    const L = tuning.luxation;
+    const r = luxate(this.vol, this.tooth, tip, axis, blade, {
+      reachMm: L.reachMm.value,
+      displacementMm: L.displacementMm.value,
+      minPartVoxels: this.minFragmentVoxels,
+      bladeThicknessMm: elev.bladeThicknessMm,
+      sideGapMm: L.sideGapMm.value,
+    });
+    const ev: LuxationEvent = { t: this.simTime, status: r.status, fragments: 0 };
+    if (r.status !== 'luxated') {
+      this.tray.info(r.status === 'not-inserted' ? ui.luxation.notInserted : ui.luxation.noTooth);
+    } else {
+      for (const part of r.parts) {
+        const mesh = this.meshPart(part);
+        this.scene.add(mesh);
+        this.luxatedParts.push({ part, mesh, t0: performance.now() });
+      }
+      this.dirtyBox = unionBox(this.dirtyBox, r.changed);
+      this.dirtyGroups.add(RenderGroup.Tooth38);
+      this.updateFragments();
+      const n = r.parts.length;
+      ev.fragments = n;
+      if (!this.luxations.some((e) => e.status === 'luxated'))
+        this.reminders.record(
+          'LUXATION_RISKS',
+          this.simTime,
+          this.debug.caseInfo.landmarks.axis38.point,
+        );
+      this.tray.info(
+        n === 1 ? ui.luxation.doneOne : ui.luxation.doneMany.replace('{n}', String(n)),
+      );
+    }
     this.luxations.push(ev);
     this.bus.emit('luxation', ev);
+  }
+
+  /** Mesh a luxated part (its own small volume), drawn like the 38. */
+  private meshPart(part: LuxatedPart): THREE.Group {
+    const v = {
+      nx: part.dims[0],
+      ny: part.dims[1],
+      nz: part.dims[2],
+      spacing: part.spacing,
+      origin: part.origin,
+      labels: part.labels,
+      density: part.density,
+    };
+    const g = new THREE.Group();
+    const scratch = new MesherScratch();
+    const cs = CHUNK_SIZE;
+    for (let cz = 0; cz < Math.ceil(v.nz / cs); cz++)
+      for (let cy = 0; cy < Math.ceil(v.ny / cs); cy++)
+        for (let cx = 0; cx < Math.ceil(v.nx / cs); cx++) {
+          const m = meshChunk(v, cx, cy, cz, RenderGroup.Tooth38, scratch);
+          if (m) g.add(this.volumeRenderer.buildMesh(m, RenderGroup.Tooth38));
+        }
+    return g;
   }
 
   private setIrrigation(on: boolean): void {
@@ -447,50 +527,126 @@ export class App {
   }
 
   /**
-   * Instrument pose under the pointer: tip just below the first hard surface, axis along the
-   * (tilted) instrument axis. When tilted, the instrument comes in along its own axis, from
-   * outside the matter (see axialEntry): a wall in the way is met first.
+   * World direction in which the handle leaves the field on screen: towards the bottom, turned
+   * towards the right (right-handed operator) so it does not hide the field.
+   */
+  private screenDown(): Vec3 {
+    const m = this.camera3.matrixWorld.elements;
+    const a = (tuning.input.handleScreenAngleDeg.value * Math.PI) / 180;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    return [0, 1, 2].map((q) => -c * (m[4 + q] as number) + s * (m[q] as number)) as Vec3;
+  }
+
+  /**
+   * Hover position of the instrument for a pointer on its handle (Binya, 6/12/2026): the
+   * instrument is lowered along the line of sight until its tip meets matter, then it comes in
+   * along its own axis from outside (a wall in the way is met first). Returns the tip, before
+   * any plunge.
+   */
+  private hoverTip(x: number, y: number): { tip: Vec3; ray: { origin: Vec3; dir: Vec3 } } | null {
+    const geo = this.tools.geometry;
+    if (!geo || !this.vol) return null;
+    const ray = this.viewRay(x, y);
+    const axis = this.toolAxis(ray.dir);
+    const v = instrumentFrame(axis, ray.dir, this.screenDown(), geo).gripToTip;
+    const k = v[0] * ray.dir[0] + v[1] * ray.dir[1] + v[2] * ray.dir[2];
+    const o: Vec3 = [
+      ray.origin[0] + v[0] - k * ray.dir[0],
+      ray.origin[1] + v[1] - k * ray.dir[1],
+      ray.origin[2] + v[2] - k * ray.dir[2],
+    ];
+    const hit = raycastVolume(this.vol, o, ray.dir);
+    if (!hit) return null;
+    const tip = axialEntry(this.vol, hit.point, axis, tuning.section.axialBackMm.value);
+    return tip ? { tip, ray } : null;
+  }
+
+  /**
+   * Instrument pose. The pointer holds the handle; the bur or blade works at the end of the
+   * instrument. While pressed, the grip stays at the depth (along the line of sight) where it
+   * was pressed and the bur plunges along its axis as the matter goes, and keeps its depth when
+   * moved sideways (a fissure bur then cuts with its whole length). The plunge stops when the
+   * head of the handpiece meets the surface: the bur works over its exposed length only.
+   * Blades slide along their axis into a slot or gap until they meet matter.
    */
   private computePose(): BurPose | null {
-    if (!this.tools.toolId || !this.vol || !this.pointer.inside) return null;
-    const ray = this.viewRay(this.pointer.x, this.pointer.y);
-    const hit = raycastVolume(this.vol, ray.origin, ray.dir);
-    const axis = this.toolAxis(ray.dir);
-    let entry: Vec3 | null;
-    if (axis === ray.dir) {
-      this.pressDepth = null;
-      if (!hit) return null;
-      entry = hit.point;
-    } else {
-      // Tilted: while pressed, the pointer moves the instrument at the depth (along the view
-      // ray) where it was pressed, and the instrument only advances along its own axis. Without
-      // this, the target point sinks along the view ray as matter goes, dragging the whole bur
-      // sideways through the bone.
-      let p: Vec3;
-      if (this.pointer.pressed) {
-        if (this.pressDepth === null) {
-          if (!hit) return null;
-          this.pressDepth = hit.distance;
-        }
-        const d = this.pressDepth;
-        p = [
-          ray.origin[0] + ray.dir[0] * d,
-          ray.origin[1] + ray.dir[1] * d,
-          ray.origin[2] + ray.dir[2] * d,
-        ];
-      } else {
-        this.pressDepth = null;
-        if (!hit) return null;
-        p = hit.point;
-      }
-      entry = axialEntry(this.vol, p, axis, tuning.section.axialBackMm.value);
+    const geo = this.tools.geometry;
+    if (!geo || !this.vol || !this.pointer.inside) {
+      this.hold = null;
+      return null;
     }
-    if (!entry) return null;
-    const pen = tuning.drilling.penetrationMm.value;
-    return {
-      tip: [entry[0] + axis[0] * pen, entry[1] + axis[1] * pen, entry[2] + axis[2] * pen],
-      axis,
-    };
+    const back = tuning.section.axialBackMm.value;
+    const ray = this.viewRay(this.pointer.x, this.pointer.y);
+    const axis = this.toolAxis(ray.dir);
+    const frame = instrumentFrame(axis, ray.dir, this.screenDown(), geo);
+    const v = frame.gripToTip;
+    let tipBase: Vec3;
+    if (this.pointer.pressed && this.hold) {
+      const d = this.hold.gripDepth;
+      tipBase = [
+        ray.origin[0] + ray.dir[0] * d + v[0],
+        ray.origin[1] + ray.dir[1] * d + v[1],
+        ray.origin[2] + ray.dir[2] * d + v[2],
+      ];
+    } else {
+      const h = this.hoverTip(this.pointer.x, this.pointer.y);
+      if (!h) {
+        this.hold = null;
+        return null;
+      }
+      tipBase = h.tip;
+      const g: Vec3 = [
+        tipBase[0] - v[0] - ray.origin[0],
+        tipBase[1] - v[1] - ray.origin[1],
+        tipBase[2] - v[2] - ray.origin[2],
+      ];
+      this.hold = this.pointer.pressed
+        ? { gripDepth: g[0] * ray.dir[0] + g[1] * ray.dir[1] + g[2] * ray.dir[2], u: 0 }
+        : null;
+    }
+    const elev = this.tools.elevator;
+    let tip: Vec3;
+    this.bladeDir = null;
+    if (elev) {
+      const m = this.camera3.matrixWorld.elements;
+      const right: Vec3 = [m[0] as number, m[1] as number, m[2] as number];
+      const kr = right[0] * axis[0] + right[1] * axis[1] + right[2] * axis[2];
+      const fallback: Vec3 = [
+        right[0] - kr * axis[0],
+        right[1] - kr * axis[1],
+        right[2] - kr * axis[2],
+      ];
+      const fl = Math.hypot(fallback[0], fallback[1], fallback[2]) || 1;
+      const dir =
+        slotDirection(this.vol, tipBase, axis, tuning.section.slotSearchMm.value) ??
+        ([fallback[0] / fl, fallback[1] / fl, fallback[2] / fl] as Vec3);
+      const t = bladeEntry(
+        this.vol,
+        tipBase,
+        axis,
+        dir,
+        elev.bladeWidthMm,
+        elev.bladeThicknessMm,
+        back,
+      );
+      if (!t) return null;
+      tip = t;
+      this.bladeDir = dir;
+    } else {
+      const e = axialEntry(this.vol, tipBase, axis, back);
+      const uEntry = e
+        ? (e[0] - tipBase[0]) * axis[0] +
+          (e[1] - tipBase[1]) * axis[1] +
+          (e[2] - tipBase[2]) * axis[2]
+        : 0;
+      let u = Math.max(this.hold?.u ?? 0, uEntry + tuning.drilling.penetrationMm.value);
+      u = Math.min(u, headStop(this.vol, tipBase, axis, geo, back, geo.reachMm + 5));
+      if (this.hold) this.hold.u = u;
+      tip = [tipBase[0] + axis[0] * u, tipBase[1] + axis[1] * u, tipBase[2] + axis[2] * u];
+    }
+    this.handleDir = frame.handle;
+    return { tip, axis };
   }
 
   /** View ray through a client-space point. */
@@ -591,6 +747,7 @@ export class App {
       this.elevator = {
         tip: pose.tip,
         axis: pose.axis,
+        bladeDir: this.bladeDir,
         x0: this.pointer.x,
         turnDeg: 0,
         attempted: false,
@@ -601,9 +758,11 @@ export class App {
     const turn = (this.pointer.x - e.x0) * S.elevatorTurnDegPerPx.value;
     e.turnDeg = Math.max(-90, Math.min(90, turn));
     this.pose = { tip: e.tip, axis: e.axis };
+    this.bladeDir = e.bladeDir;
     if (!e.attempted && Math.abs(e.turnDeg) >= S.fractureTurnDeg.value) {
       e.attempted = true;
-      this.attemptFracture(e.tip);
+      if (this.tools.elevator?.role === 'luxation') this.attemptLuxation(e.tip, e.axis);
+      else this.attemptFracture(e.tip);
     }
   }
 
@@ -699,21 +858,56 @@ export class App {
     )
       this.updateFragments();
     const elev = this.tools.elevator;
+    const bur = elev ? null : this.tools.bur;
     this.burRenderer.update(
-      elev ? null : (this.tools.bur?.shape ?? null),
+      bur?.shape ?? null,
       this.pose,
+      this.pointer.pressed,
+      bur?.exposedLengthMm,
+    );
+    const hp = this.tools.handpiece;
+    this.handpieceRenderer.update(
+      bur && this.pose && this.handleDir
+        ? {
+            head: [
+              this.pose.tip[0] - this.pose.axis[0] * bur.exposedLengthMm,
+              this.pose.tip[1] - this.pose.axis[1] * bur.exposedLengthMm,
+              this.pose.tip[2] - this.pose.axis[2] * bur.exposedLengthMm,
+            ],
+            axis: this.pose.axis,
+            handle: this.handleDir,
+            kind: hp.handle,
+            headRadiusMm: hp.headRadiusMm,
+            headLengthMm: hp.headLengthMm,
+          }
+        : null,
       this.pointer.pressed,
     );
     this.elevatorRenderer.update(
-      elev ? elev.bladeWidthMm : null,
+      elev
+        ? {
+            widthMm: elev.bladeWidthMm,
+            thicknessMm: elev.bladeThicknessMm,
+            bladeLengthMm: elev.bladeLengthMm,
+            shaftLengthMm: elev.shaftLengthMm,
+          }
+        : null,
       this.pose?.tip ?? null,
       this.pose?.axis ?? null,
+      this.bladeDir,
       ((this.elevator?.turnDeg ?? 0) * Math.PI) / 180,
       this.elevator !== null,
     );
     this.debug.elevatorTurnDeg = this.elevator ? this.elevator.turnDeg : null;
     this.debug.pose = this.pose;
     this.tray.setElevatorTurn(this.elevator ? this.elevator.turnDeg : null);
+    // Luxated parts: move to their displaced position.
+    const T = tuning.luxation.animationSeconds.value * 1000;
+    for (const lp of this.luxatedParts) {
+      const f = Math.min(1, (performance.now() - lp.t0) / T);
+      const e = f * f * (3 - 2 * f);
+      lp.mesh.position.set(lp.part.offset[0] * e, lp.part.offset[1] * e, lp.part.offset[2] * e);
+    }
     this.debug.removedMm3 = this.removedTotal;
     this.tray.setRemoved(this.removedTotal);
     this.renderer.render(this.scene, this.camera3);

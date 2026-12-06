@@ -1,6 +1,6 @@
 {
   "title": "Simulateur — avulsion de 38 incluse",
-  "milestone": "Jalon M2b : luxation",
+  "milestone": "Jalon M2b : séparation et luxation",
   "loading": "Préparation du cas…",
   "loadingMeshing": "Construction des surfaces…",
   "loadError": "Impossible de charger le cas :",
@@ -28,8 +28,13 @@
   },
   "helpText": [
     [
+      "Tenir l'instrument",
+      "Le pointeur tient le manche : la fraise ou la lame travaille au bout de l'instrument dessiné",
+      "Le doigt tient le manche : la fraise ou la lame travaille au bout de l'instrument dessiné"
+    ],
+    [
       "Choisir un instrument",
-      "Plateau à gauche, ou touches 1–4 (0 = navigation)",
+      "Plateau à gauche, ou touches 1–5 (0 = navigation)",
       "Plateau d'instruments"
     ],
     [
@@ -37,27 +42,67 @@
       "Clic gauche maintenu + glisser",
       "1 doigt ou stylet (la pression du stylet règle la force)"
     ],
-    ["Incliner l'instrument", "Touche A maintenue + glisser", "Bouton « Incliner » puis glisser"],
-    ["Redresser l'instrument", "Bouton « Redresser »", "Bouton « Redresser »"],
     [
-      "Élévateur : fracturer le pont lingual",
-      "Clic maintenu dans le trait de section + glisser à gauche ou à droite (rotation)",
-      "1 doigt dans le trait + glisser (rotation)"
+      "Incliner l'instrument",
+      "Touche A maintenue + glisser",
+      "Bouton « Incliner » puis glisser"
     ],
-    ["Luxer", "Bouton « Luxer »", "Bouton « Luxer »"],
-    ["Force", "Molette pendant le fraisage, ou curseur", "Curseur, ou pression du stylet"],
-    ["Irrigation", "Touche I, ou bouton", "Bouton"],
+    [
+      "Redresser l'instrument",
+      "Bouton « Redresser »",
+      "Bouton « Redresser »"
+    ],
+    [
+      "Syndesmotome : séparer la dent",
+      "Clic maintenu, lame insérée dans le trait de section + glisser à gauche ou à droite (rotation)",
+      "1 doigt, lame dans le trait + glisser (rotation)"
+    ],
+    [
+      "Élévateur : luxer",
+      "Clic maintenu, lame insérée entre l'os et la dent, entre deux fragments ou entre la 37 et la 38 + glisser (rotation)",
+      "1 doigt, lame insérée + glisser (rotation)"
+    ],
+    [
+      "Force",
+      "Molette pendant le fraisage, ou curseur",
+      "Curseur, ou pression du stylet"
+    ],
+    [
+      "Irrigation",
+      "Touche I, ou bouton",
+      "Bouton"
+    ],
     [
       "Tourner la vue",
       "Clic droit + glisser (ou clic gauche en navigation)",
       "3 doigts (ou 1 doigt en navigation)"
     ],
-    ["Zoom", "Molette (hors fraisage)", "Pincer"],
-    ["Déplacer la vue", "Clic milieu, ou Maj + clic droit", "2 doigts (glisser)"],
-    ["Pivoter autour de l'axe d'accès", "—", "2 doigts (rotation)"],
-    ["Recentrer", "Touche R", "Bouton « Recentrer la vue »"]
+    [
+      "Zoom",
+      "Molette (hors fraisage)",
+      "Pincer"
+    ],
+    [
+      "Déplacer la vue",
+      "Clic milieu, ou Maj + clic droit",
+      "2 doigts (glisser)"
+    ],
+    [
+      "Pivoter autour de l'axe d'accès",
+      "—",
+      "2 doigts (rotation)"
+    ],
+    [
+      "Recentrer",
+      "Touche R",
+      "Bouton « Recentrer la vue »"
+    ]
   ],
-  "helpHeaders": ["Action", "Souris / clavier", "Tactile / stylet"],
+  "helpHeaders": [
+    "Action",
+    "Souris / clavier",
+    "Tactile / stylet"
+  ],
   "tray": {
     "title": "Instruments",
     "navigation": "Navigation (aucun instrument)",
@@ -72,7 +117,8 @@
     "straighten": "Redresser",
     "tiltValue": "Inclinaison",
     "fragments": "Fragments de la 38",
-    "elevatorTurn": "Rotation de l'élévateur"
+    "elevatorTurn": "Rotation de la lame",
+    "luxatedParts": "dont luxées"
   },
   "errorsPanel": {
     "title": "Erreurs détectées",
@@ -91,13 +137,10 @@
   "section": {
     "fractured": "Fracture contrôlée : la 38 est maintenant en {n} fragments.",
     "tooThick": "Le pont de dent est trop épais pour être fracturé : approfondis le trait.",
-    "noTooth": "Engage l'élévateur dans le trait de section.",
+    "noTooth": "Insère le syndesmotome dans le trait de section.",
     "title": "Odontosection"
   },
   "luxation": {
-    "button": "Luxer",
-    "hint": "Luxer la 38, ou ses fragments, à l'élévateur (geste simplifié)",
-    "already": "Déjà luxée",
     "reminderTitle": "Rappel — luxation : erreurs possibles",
     "reminderItems": [
       "prendre appui sur la 37 (le point d'appui se prend sur l'os de la crête mésio-vestibulaire ou sur l'os vestibulaire dégagé) ;",
@@ -105,7 +148,9 @@
       "déplacer un fragment vers le canal mandibulaire, ou vers l'espace sous-mandibulaire à travers la corticale linguale ;",
       "fracturer la corticale linguale par une force mal dirigée."
     ],
-    "doneOne": "Luxation faite : la 38 est mobile, prête pour l'extraction au davier.",
-    "doneMany": "Luxation faite : les {n} parties de la 38 sont mobiles, prêtes pour l'extraction au davier."
+    "doneOne": "Luxation : la partie de la 38 au contact de l'élévateur est mobile, prête pour l'extraction au davier.",
+    "doneMany": "Luxation : les {n} parties de la 38 au contact de l'élévateur sont mobiles, prêtes pour l'extraction au davier.",
+    "notInserted": "L'élévateur n'est pas inséré : glisse sa lame entre l'os et la dent, entre deux fragments, ou entre la 37 et le fragment mésial.",
+    "noTooth": "Pas de partie de la 38 au contact de la lame."
   }
 }

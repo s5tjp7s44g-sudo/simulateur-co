@@ -13,6 +13,10 @@
       "tissue": {
         "value": "os",
         "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent. Une fraise inadaptée donne un rappel, pas une erreur."
+      },
+      "exposedLengthMm": {
+        "value": 10,
+        "source": "à valider — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
       }
     },
     {
@@ -27,6 +31,10 @@
       "tissue": {
         "value": "os",
         "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent. Une fraise inadaptée donne un rappel, pas une erreur."
+      },
+      "exposedLengthMm": {
+        "value": 10,
+        "source": "à valider — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
       }
     },
     {
@@ -45,6 +53,10 @@
       "tissue": {
         "value": "dent",
         "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent. Une fraise inadaptée donne un rappel, pas une erreur."
+      },
+      "exposedLengthMm": {
+        "value": 10,
+        "source": "à valider — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
       }
     }
   ],
@@ -56,6 +68,27 @@
       "maxTiltDeg": {
         "value": 90,
         "source": "à valider : tête coudée, la fraise peut être presque perpendiculaire à l'axe du regard (angles d'attaque différents, remarque de Binya)"
+      },
+      "handle": "perpendicular",
+      "headRadiusMm": {
+        "value": 5,
+        "source": "à valider — rayon de la tête du contre-angle (butée de profondeur), proposition de Claude"
+      },
+      "headLengthMm": {
+        "value": 9,
+        "source": "dessin de la tête (non clinique)"
+      },
+      "gripMm": {
+        "value": 10,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche à cette distance de la tête (demande de Binya le 6/12/2026)"
+      },
+      "handleRiseDeg": {
+        "value": 30,
+        "source": "ergonomie (non clinique), réglable : le manche sort de la bouche vers l'opérateur"
+      },
+      "defaultTiltDeg": {
+        "value": 0,
+        "source": "ergonomie (non clinique), réglable"
       }
     },
     {
@@ -65,20 +98,93 @@
       "maxTiltDeg": {
         "value": 30,
         "source": "à valider : fraise dans l'axe du manche ; Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      },
+      "handle": "axial",
+      "headRadiusMm": {
+        "value": 4,
+        "source": "à valider — rayon du nez de la pièce à main droite (butée de profondeur), proposition de Claude"
+      },
+      "headLengthMm": {
+        "value": 14,
+        "source": "dessin du nez (non clinique)"
+      },
+      "gripMm": {
+        "value": 15,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche à cette distance du nez (demande de Binya le 6/12/2026)"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : inclinée par défaut, pour que la fraise ne soit pas sous le pointeur"
       }
     }
   ],
   "defaultHandpiece": "contra-angle",
   "elevators": [
     {
+      "id": "syndesmotome-straight",
+      "name": "Syndesmotome droit",
+      "shortcut": "4",
+      "role": "section",
+      "bladeWidthMm": {
+        "value": 2.5,
+        "source": "à valider — largeur de la lame, proposition de Claude"
+      },
+      "bladeThicknessMm": {
+        "value": 0.4,
+        "source": "à valider — épaisseur de la lame, proposition de Claude"
+      },
+      "bladeLengthMm": {
+        "value": 8,
+        "source": "dessin de la lame (non clinique)"
+      },
+      "shaftLengthMm": {
+        "value": 12,
+        "source": "dessin (non clinique)"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche (demande de Binya le 6/12/2026)"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : incliné par défaut, pour que la lame ne soit pas sous le pointeur"
+      },
+      "use": "Séparation de la dent : inséré dans le trait de section entre les deux moitiés, puis tourné, il fracture le pont de dent lingual (Binya le 6/12/2026 ; remplace l'élévateur droit pour cette étape).",
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      }
+    },
+    {
       "id": "elevator-straight",
       "name": "Élévateur droit",
-      "shortcut": "4",
+      "shortcut": "5",
+      "role": "luxation",
       "bladeWidthMm": {
         "value": 3.0,
         "source": "validé par Binya le 6/12/2026 (question 36) ; dessin de la lame, sans effet sur la simulation en M2a"
       },
-      "use": "M2a : engagé dans le trait de section et tourné, il fracture le pont de dent lingual (réponse de Binya le 5/12/2026). La luxation est un simple bouton « Luxer » (décision de Binya le 6/12/2026).",
+      "bladeThicknessMm": {
+        "value": 0.5,
+        "source": "dessin de la lame (non clinique)"
+      },
+      "bladeLengthMm": {
+        "value": 6,
+        "source": "dessin de la lame (non clinique)"
+      },
+      "shaftLengthMm": {
+        "value": 12,
+        "source": "dessin (non clinique)"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche (demande de Binya le 6/12/2026)"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : incliné par défaut, pour que la lame ne soit pas sous le pointeur"
+      },
+      "use": "Luxation : inséré entre l'os et un fragment, entre deux fragments, ou entre la 37 et le fragment mésial de la 38, puis tourné (Binya le 6/12/2026).",
       "maxTiltDeg": {
         "value": 30,
         "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"

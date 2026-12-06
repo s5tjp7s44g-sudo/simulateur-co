@@ -11,7 +11,9 @@ describe('ToolState tilt', () => {
     expect(deg(t.tiltAngle)).toBeCloseTo(68.75, 1);
     t.toolId = 'elevator-straight';
     t.clampTilt();
-    expect(t.tiltAngle).toBe(0);
+    // Straight instruments are held inclined by default (handle towards the bottom of the screen).
+    expect(deg(t.tiltAngle)).toBeCloseTo(20, 5);
+    expect(t.tilt[1]).toBeLessThan(0);
     t.setTilt(1.2, 0);
     expect(deg(t.tiltAngle)).toBeCloseTo(30, 5);
     t.toolId = 'fissure';
@@ -20,5 +22,27 @@ describe('ToolState tilt', () => {
     t.handpieceId = 'straight';
     t.clampTilt();
     expect(deg(t.tiltAngle)).toBeCloseTo(30, 5);
+  });
+
+  it('goes back to the default tilt with "Redresser"', () => {
+    const t = new ToolState(0.6);
+    t.toolId = 'ball-1.4';
+    expect(t.tiltAngle).toBe(0); // contra-angle: no default tilt
+    t.setTilt(0.3, 0.2);
+    t.resetTilt();
+    expect(t.tiltAngle).toBe(0);
+    t.handpieceId = 'straight';
+    expect(deg(t.tiltAngle)).toBeCloseTo(20, 5);
+  });
+
+  it('gives the instrument geometry: bur out of the head, or blade + shaft', () => {
+    const t = new ToolState(0.6);
+    expect(t.geometry).toBeNull();
+    t.toolId = 'fissure';
+    expect(t.geometry).toMatchObject({ reachMm: 10, handle: 'perpendicular', headRadiusMm: 5 });
+    t.handpieceId = 'straight';
+    expect(t.geometry).toMatchObject({ handle: 'axial', headRadiusMm: 4 });
+    t.toolId = 'syndesmotome-straight';
+    expect(t.geometry).toMatchObject({ reachMm: 20, handle: 'axial', headRadiusMm: 0 });
   });
 });
