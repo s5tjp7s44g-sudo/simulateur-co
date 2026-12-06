@@ -108,7 +108,7 @@
       "active": false,
       "name": "Déplacement d'un fragment dans l'espace sous-mandibulaire",
       "severity": "critique",
-      "note": "Non détectée : la luxation est un simple bouton « Luxer », sans erreur ni piège (décision de Binya le 6/12/2026) ; l'erreur est rappelée dans le rappel affiché à la luxation.",
+      "note": "Non détectée : la luxation à l'élévateur ne détecte aucune erreur (décisions de Binya le 6/12/2026) ; l'erreur est rappelée dans le rappel affiché à la première luxation.",
       "sources": ["doi:10.1007/s12663-023-02038-8"]
     },
     {
@@ -116,7 +116,7 @@
       "active": false,
       "name": "Fracture radiculaire",
       "severity": "mineure",
-      "note": "Non détectée : la luxation est un simple bouton « Luxer », sans erreur ni piège (décision de Binya le 6/12/2026) ; l'erreur est rappelée dans le rappel affiché à la luxation.",
+      "note": "Non détectée : la luxation à l'élévateur ne détecte aucune erreur (décisions de Binya le 6/12/2026) ; l'erreur est rappelée dans le rappel affiché à la première luxation.",
       "sources": ["doi:10.18295/squmj.2019.19.03.009"]
     },
     {

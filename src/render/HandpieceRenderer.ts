@@ -26,7 +26,7 @@ export class HandpieceRenderer {
   private readonly head: THREE.Mesh;
   private readonly handle: THREE.Mesh;
   private readonly material = new THREE.MeshStandardMaterial({
-    color: 0x9aa3ad,
+    color: 0xb8c0c8,
     metalness: 0.6,
     roughness: 0.4,
     transparent: true,
@@ -50,7 +50,7 @@ export class HandpieceRenderer {
       return;
     }
     this.root.visible = true;
-    this.material.opacity = active ? 0.55 : 0.3;
+    this.material.opacity = active ? 0.4 : 0.22;
     const back = new THREE.Vector3(-v.axis[0], -v.axis[1], -v.axis[2]);
     const head = new THREE.Vector3(...v.head);
     // Head: from the bur exit backwards along the bur axis.

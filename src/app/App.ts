@@ -44,7 +44,7 @@ import { CHUNK_SIZE } from '../anatomy/VoxelVolume';
 import { RuleEngine, type ErrorDef } from '../rules/RuleEngine';
 import { Reminders } from '../rules/Reminders';
 import { BURS, ELEVATORS, ToolState } from '../tools/ToolState';
-import { bladeEntry, headStop, instrumentFrame, slotDirection } from '../tools/instrumentPose';
+import { bladeFit, headStop, instrumentFrame } from '../tools/instrumentPose';
 
 const SIM_DT = 1 / 60;
 const ALL_GROUPS = Array.from({ length: RENDER_GROUP_COUNT }, (_, i) => i);
@@ -69,6 +69,8 @@ export interface AppDebug {
   luxations?: LuxationEvent[];
   /** Current elevator turn (degrees) while engaged, else null. */
   elevatorTurnDeg?: number | null;
+  /** Blade direction of the syndesmotome / elevator drawn, if any. */
+  bladeDir?: Vec3 | null;
   /** Current instrument pose (tip and axis), if any. */
   pose?: BurPose | null;
   /** Client-space position of a world point (mm), for tests and screenshots. */
@@ -78,6 +80,13 @@ export interface AppDebug {
    * a world point (mm), for tests and screenshots.
    */
   pointerForTip?: (p: Vec3) => [number, number];
+  /**
+   * Drill with a bur at a fixed pose for `seconds` (simulated, irrigation on), without the
+   * pointer: to prepare validation screenshots (bone window, section) in scripted scenarios.
+   */
+  drillAt?: (burId: string, tip: Vec3, axis: Vec3, seconds: number) => void;
+  /** Label and density of the voxel at a world point (validation scripts). */
+  sample?: (p: Vec3) => { label: number; density: number } | null;
   /** Label under a client-space point (soft tissue ignored), or null. */
   pickLabel?: (clientX: number, clientY: number) => number | null;
 }
@@ -137,6 +146,11 @@ export class App {
   /** Handle direction and blade direction of the instrument drawn. */
   private handleDir: Vec3 | null = null;
   private bladeDir: Vec3 | null = null;
+  /** Last blade orientation, kept so that the blade does not flicker on a flat surface. */
+  private lastBladeDir: Vec3 | null = null;
+  private bladeFitCache: { key: string; fit: { dir: Vec3; tip: Vec3 } | null } | null = null;
+  /** Counts the edits of the volume other than drilling (fracture, luxation, scripted carving). */
+  private volEdits = 0;
   private tiltKey = false;
   private tiltLatched = false;
 
@@ -208,6 +222,27 @@ export class App {
       return [rect.left + ((v.x + 1) / 2) * rect.width, rect.top + ((1 - v.y) / 2) * rect.height];
     };
 
+    this.debug.drillAt = (burId, tip, axis, seconds) => {
+      const bur = BURS.find((b) => b.id === burId);
+      if (!bur || !this.vol) return;
+      for (let t = 0; t < seconds; t += SIM_DT) {
+        const r = applyDrill(this.vol, bur.shape, { tip, axis }, SIM_DT, 1, this.drillParams);
+        this.dirtyBox = unionBox(this.dirtyBox, r.changed);
+        this.volEdits++;
+        for (const l of r.labelsTouched) {
+          const g = LABEL_TO_GROUP[l] as number;
+          if (g !== 255) this.dirtyGroups.add(g);
+        }
+      }
+      this.fragmentsDirty = true;
+    };
+    this.debug.sample = (p) => {
+      if (!this.vol) return null;
+      const [i, j, k] = this.vol.worldToVoxel(p);
+      if (!this.vol.inBounds(i, j, k)) return null;
+      const idx = this.vol.index(i, j, k);
+      return { label: this.vol.labels[idx] as number, density: this.vol.density[idx] as number };
+    };
     this.debug.pointerForTip = (p) => {
       const project = this.debug.project as (p: Vec3) => [number, number];
       const target = project(p);
@@ -458,6 +493,7 @@ export class App {
         this.luxatedParts.push({ part, mesh, t0: performance.now() });
       }
       this.dirtyBox = unionBox(this.dirtyBox, r.changed);
+      this.volEdits++;
       this.dirtyGroups.add(RenderGroup.Tooth38);
       this.updateFragments();
       const n = r.parts.length;
@@ -618,21 +654,38 @@ export class App {
         right[2] - kr * axis[2],
       ];
       const fl = Math.hypot(fallback[0], fallback[1], fallback[2]) || 1;
-      const dir =
-        slotDirection(this.vol, tipBase, axis, tuning.section.slotSearchMm.value) ??
-        ([fallback[0] / fl, fallback[1] / fl, fallback[2] / fl] as Vec3);
-      const t = bladeEntry(
-        this.vol,
-        tipBase,
-        axis,
-        dir,
-        elev.bladeWidthMm,
-        elev.bladeThicknessMm,
-        back,
-      );
-      if (!t) return null;
-      tip = t;
-      this.bladeDir = dir;
+      const prefer: Vec3 = this.lastBladeDir ?? [
+        fallback[0] / fl,
+        fallback[1] / fl,
+        fallback[2] / fl,
+      ];
+      // The fit costs ~1-2 ms: reused while the instrument and the volume do not change.
+      const r = (v: number) => Math.round(v * 50);
+      const key = [
+        elev.id,
+        ...tipBase.map(r),
+        ...axis.map((v) => Math.round(v * 2000)),
+        this.removedTotal,
+        this.volEdits,
+      ].join(',');
+      if (key !== this.bladeFitCache?.key)
+        this.bladeFitCache = {
+          key,
+          fit: bladeFit(
+            this.vol,
+            tipBase,
+            axis,
+            prefer,
+            elev.bladeWidthMm,
+            elev.bladeThicknessMm,
+            back,
+          ),
+        };
+      const fit = this.bladeFitCache.fit;
+      if (!fit) return null;
+      tip = fit.tip;
+      this.bladeDir = fit.dir;
+      this.lastBladeDir = fit.dir;
     } else {
       const e = axialEntry(this.vol, tipBase, axis, back);
       const uEntry = e
@@ -705,6 +758,7 @@ export class App {
     });
     this.removedTotal += total;
     this.dirtyBox = unionBox(this.dirtyBox, r.changed);
+    this.volEdits++;
     for (const l of r.labelsTouched) {
       const g = LABEL_TO_GROUP[l] as number;
       if (g !== 255) this.dirtyGroups.add(g);
@@ -779,6 +833,7 @@ export class App {
     });
     if (r.status === 'fractured') {
       this.dirtyBox = unionBox(this.dirtyBox, r.changed);
+      this.volEdits++;
       this.dirtyGroups.add(RenderGroup.Tooth38);
       this.updateFragments();
       const n = this.debug.fragments ?? 0;
@@ -899,6 +954,7 @@ export class App {
       this.elevator !== null,
     );
     this.debug.elevatorTurnDeg = this.elevator ? this.elevator.turnDeg : null;
+    this.debug.bladeDir = this.bladeDir;
     this.debug.pose = this.pose;
     this.tray.setElevatorTurn(this.elevator ? this.elevator.turnDeg : null);
     // Luxated parts: move to their displaced position.

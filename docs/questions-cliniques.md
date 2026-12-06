@@ -38,7 +38,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 | 34 (M2a)    | Trait jusqu'à la face linguale                  | OK                                                                                                                                                           | Erreur « majeure » validée.                                                                                                                                                                                                                                                                                                          |
 | 35 (M2a)    | Perforation de la corticale linguale            | OK                                                                                                                                                           | Détection et textes validés.                                                                                                                                                                                                                                                                                                         |
 | 36 (M2a)    | Élévateur droit                                 | OK                                                                                                                                                           | Lame de 3 mm, rotation de 20° validées.                                                                                                                                                                                                                                                                                              |
-| M2b         | Luxation                                        | Trop compliquée à reproduire en virtuel : simple bouton « Luxer », sans erreur ni piège ; à la limite, un petit rappel des erreurs possibles à cette étape.  | Fait : bouton « Luxer » et rappel (texte à relire, question 37). Les erreurs de luxation (appui sur la 37, fracture de racine, déplacement, fracture de la corticale linguale par la force) ne sont pas détectées.                                                                                                                   |
+| M2b         | Luxation                                        | Trop compliquée à reproduire en virtuel : simple bouton « Luxer », sans erreur ni piège ; à la limite, un petit rappel des erreurs possibles à cette étape.  | Fait : bouton « Luxer » et rappel (texte à relire, question 37). Remplacé le 6/12/2026 par la luxation à l'élévateur droit (question 44). Les erreurs de luxation (appui sur la 37, fracture de racine, déplacement, fracture de la corticale linguale par la force) ne sont pas détectées.                                          |
 
 ## Questions ouvertes
 
@@ -55,7 +55,17 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 ### Jalon M2b (luxation)
 
 37\. **Texte du rappel affiché à la luxation** (`content/ui.json`, `luxation.reminderTitle` et `luxation.reminderItems`) : à relire. Titre « Rappel — luxation : erreurs possibles », puis : prendre appui sur la 37 (le point d'appui se prend sur l'os de la crête mésio-vestibulaire ou sur l'os vestibulaire dégagé) ; fracturer une racine ; déplacer un fragment vers le canal mandibulaire, ou vers l'espace sous-mandibulaire à travers la corticale linguale ; fracturer la corticale linguale par une force mal dirigée.
-38\. **Quand le bouton « Luxer » est-il disponible ?** Proposé : à tout moment, la luxation s'applique à toutes les parties de la 38 présentes (dent entière si elle n'a pas été sectionnée). Faut-il plutôt l'autoriser seulement après l'odontosection ?
+38\. _Sans objet_ : le bouton « Luxer » est remplacé par l'élévateur (retour 6 du 6/12/2026).
+
+### Retours du 6/12/2026 (valeurs à valider)
+
+39\. **Longueur de fraise hors de la tête** (« taille fraise + taille mandrin ») : 10 mm proposés, pour toutes les fraises. Est-elle différente sur la pièce à main droite ?
+40\. **Tête de la pièce à main**, qui arrête la fraise : rayon 5 mm pour le contre-angle, 4 mm pour la pièce droite.
+41\. **Lame du syndesmotome droit** : 2,5 mm de large, 0,4 mm d'épaisseur, 8 mm de long.
+42\. **Os sur la couronne** : 1 mm d'os au contact de la couronne sous la crête, y compris en lingual.
+43\. **Inclinaison par défaut des instruments droits** (pièce droite, syndesmotome, élévateur) : 20°, manche vers le bas de l'écran. Et le manche du contre-angle, dirigé vers le bas de l'écran et tourné de 35° vers la droite (opérateur droitier) : convient-il ? Faut-il un réglage pour gaucher ?
+44\. **Luxation** : l'élévateur doit être inséré entre deux structures dures (dont la 38), avec au plus 1,25 mm de jeu de chaque côté de la lame, puis tourné de 20°. Les parties de la 38 à moins de 2 mm de la pointe bougent de 1 mm. Ces règles conviennent-elles ?
+45\. **Élévateur dans un trait pas encore fracturé** : si l'élévateur est tourné dans le trait de section avant que le syndesmotome ait fracturé le pont, la dent entière (encore d'un seul tenant) est luxée de 1 mm. Faut-il plutôt l'interdire (« fracture d'abord le pont au syndesmotome »), ou laisser l'élévateur fracturer le pont lui aussi ?
 
 ## Reste de la liste §14 (pas encore utilisé)
 

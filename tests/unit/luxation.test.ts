@@ -4,6 +4,7 @@ import { Label } from '../../src/anatomy/labels';
 import type { Vec3 } from '../../src/anatomy/caseFormat';
 import { toothBox } from '../../src/sim/fragments';
 import { bladeSides, luxate } from '../../src/sim/luxation';
+import { bladeFit } from '../../src/tools/instrumentPose';
 
 const H = 0.25;
 const N = 80; // 20 mm cube
@@ -81,5 +82,47 @@ describe('luxation with the straight elevator', () => {
     const vol = socket();
     const r = luxate(vol, toothBox(vol), [10, 12.5, 10], down, alongTrench, params);
     expect(r.status).toBe('not-inserted');
+  });
+});
+
+describe('elevator found in a drilled gap, then luxation', () => {
+  it('fits the blade into the gap between two parts and luxates both', () => {
+    // Two 38 parts (x < 9.5 and x >= 10.5) in bone, separated by a drilled 1 mm gap: drilled
+    // voxels become Air, as in the simulator.
+    const labels = new Uint8Array(N * N * N);
+    const density = new Uint8Array(N * N * N);
+    for (let k = 0; k < N; k++)
+      for (let j = 0; j < N; j++)
+        for (let i = 0; i < N; i++) {
+          const x = i * H;
+          const y = j * H;
+          const z = k * H;
+          const idx = i + N * (j + N * k);
+          const tooth = x >= 6 && x < 14 && y >= 4 && y < 12 && z >= 6 && z < 14;
+          const gap = x >= 9.5 && x < 10.5 && y >= 3 && z >= 6 && z < 14;
+          if (gap) continue;
+          if (tooth) {
+            labels[idx] = Label.Dentin38;
+            density[idx] = 255;
+          } else if (y < 12) {
+            labels[idx] = Label.Cancellous;
+            density[idx] = 255;
+          }
+        }
+    const vol = new VoxelVolume({
+      dims: [N, N, N],
+      spacingMm: H,
+      originMm: [0, 0, 0],
+      labels,
+      density,
+    });
+    // Held across the gap, 0.6 mm to its side: the blade turns into it and slides down.
+    const fit = bladeFit(vol, [10.6, 12, 10], down, [1, 0, 0], 3, 0.5, 3);
+    expect(fit).not.toBeNull();
+    expect(Math.abs(fit!.dir[2])).toBeGreaterThan(0.95);
+    expect(fit!.tip[1]).toBeLessThan(7);
+    const r = luxate(vol, toothBox(vol), fit!.tip, down, fit!.dir, params);
+    expect(r.status).toBe('luxated');
+    if (r.status === 'luxated') expect(r.parts).toHaveLength(2);
   });
 });

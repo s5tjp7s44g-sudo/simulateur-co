@@ -9,7 +9,6 @@
  * handpiece or a straight elevator. The pointer holds the handle `gripMm` from the head centre.
  */
 import type { Vec3 } from '../anatomy/caseFormat';
-import { Label } from '../anatomy/labels';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
 import { isSolidAt, raycastVolume } from '../sim/raycast';
 
@@ -99,75 +98,102 @@ export function headStop(
   return best;
 }
 
-const REMOVED = 64;
-
 /**
- * Direction of a slot or gap around `centre`, in the plane perpendicular to `axis`: principal
- * direction of the drilled-away voxels (bone or 38 label, little density left) within
- * `radiusMm`. Null when too few are found.
+ * Orientation of a flat blade (width along the returned direction, perpendicular to `axis`) that
+ * goes deepest along `axis` from `p`: the blade turns itself into a slot or a gap, as the hand
+ * does when it feels for the section line. Drilled voxels lose their label, so the gap is found
+ * by where the blade can go, not by the labels around it. Ties (an intact surface) keep the
+ * orientation closest to `prefer`, so the blade does not flicker. The blade may also shift up to
+ * 1 mm sideways into a slot it would just miss (on screen, the depth of a point is hard to see).
  */
-export function slotDirection(
+export function bladeFit(
   vol: VoxelVolume,
-  centre: Vec3,
+  p: Vec3,
   axis: Vec3,
-  radiusMm: number,
-): Vec3 | null {
+  prefer: Vec3,
+  widthMm: number,
+  thicknessMm: number,
+  minBackMm: number,
+): { dir: Vec3; tip: Vec3 } | null {
   const [e1, e2] = perpendicularBasis(axis);
-  const h = vol.spacing;
-  const [ci, cj, ck] = vol.worldToVoxel(centre);
-  const rv = Math.ceil(radiusMm / h);
-  let n = 0;
-  let sx = 0;
-  let sy = 0;
-  let sxx = 0;
-  let syy = 0;
-  let sxy = 0;
-  for (let k = ck - rv; k <= ck + rv; k++)
-    for (let j = cj - rv; j <= cj + rv; j++)
-      for (let i = ci - rv; i <= ci + rv; i++) {
-        if (!vol.inBounds(i, j, k)) continue;
-        const idx = vol.index(i, j, k);
-        const l = vol.labels[idx] as number;
-        if (!DRILLABLE[l] || (vol.density[idx] as number) >= REMOVED) continue;
-        const p: Vec3 = [
-          vol.origin[0] + i * h - centre[0],
-          vol.origin[1] + j * h - centre[1],
-          vol.origin[2] + k * h - centre[2],
-        ];
-        if (dot(p, p) > radiusMm * radiusMm) continue;
-        const x = dot(p, e1);
-        const y = dot(p, e2);
-        n++;
-        sx += x;
-        sy += y;
-        sxx += x * x;
-        syy += y * y;
-        sxy += x * y;
-      }
-  if (n < 8) return null;
-  const mx = sx / n;
-  const my = sy / n;
-  const cxx = sxx / n - mx * mx;
-  const cyy = syy / n - my * my;
-  const cxy = sxy / n - mx * my;
-  // Principal axis of the 2x2 covariance.
-  const ang = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
-  return norm(add(scale(e1, Math.cos(ang)), scale(e2, Math.sin(ang))));
+  type Fit = { dir: Vec3; tip: Vec3; d: number };
+  const fitAt = (ang: number, side: number): Fit | null => {
+    const dir = add(scale(e1, Math.cos(ang)), scale(e2, Math.sin(ang)));
+    const q = add(p, scale(cross(axis, dir), side));
+    const tip = bladeEntry(vol, q, axis, dir, widthMm, thicknessMm, minBackMm);
+    return tip ? { dir, tip, d: dot(add(tip, scale(p, -1)), axis) } : null;
+  };
+  const maxOf = (fits: (Fit | null)[]) => {
+    let m = -Infinity;
+    for (const f of fits) if (f) m = Math.max(m, f.d);
+    return m;
+  };
+  // Coarse turn over half a circle (a blade and its reverse are the same), and feel sideways for
+  // a slot (the rim of a bone window also stops some orientations: all sides are tried); the
+  // nearest of the deepest positions wins.
+  const step = Math.PI / STEPS;
+  let coarse: (Fit | null)[] = [];
+  let side = 0;
+  let max = -Infinity;
+  for (const s of SIDES) {
+    const f = Array.from({ length: STEPS }, (_, q) => fitAt(q * step, s));
+    const m = maxOf(f);
+    if (m > max + SLOT_MM) {
+      max = m;
+      coarse = f;
+      side = s;
+    }
+  }
+  if (!Number.isFinite(max)) return null;
+  const deep = coarse.map((f) => !!f && f.d > max - TIE_MM);
+  if (coarse.every((f) => !!f && f.d > max - SLOT_MM)) {
+    // No slot (a flat or gently curved surface): keep the orientation closest to the preferred
+    // one, so that the blade neither turns nor slides on a slope.
+    let best = coarse[0]!;
+    for (const f of coarse)
+      if (Math.abs(dot(f!.dir, prefer)) > Math.abs(dot(best.dir, prefer))) best = f!;
+    return { dir: best.dir, tip: best.tip };
+  }
+  // Widest run of deepest orientations (circular), then the same at a finer step around it:
+  // the blade is centred in the slot.
+  let start = 0;
+  let len = 0;
+  for (let q = 0; q < STEPS; q++) {
+    if (!deep[q] || deep[(q + STEPS - 1) % STEPS]) continue;
+    let n = 0;
+    while (n < STEPS && deep[(q + n) % STEPS]) n++;
+    if (n > len) {
+      len = n;
+      start = q;
+    }
+  }
+  const fine: (Fit | null)[] = [];
+  for (let a = (start - 1) * step + step / FINE; a < (start + len) * step; a += step / FINE)
+    fine.push(fitAt(a, side));
+  const fmax = maxOf(fine);
+  let fs = 0;
+  let fl = 0;
+  for (let q = 0; q < fine.length; q++) {
+    const ok = (x: Fit | null) => !!x && x.d > fmax - TIE_MM;
+    if (!ok(fine[q] ?? null) || (q > 0 && ok(fine[q - 1] ?? null))) continue;
+    let n = 0;
+    while (q + n < fine.length && ok(fine[q + n] ?? null)) n++;
+    if (n > fl) {
+      fl = n;
+      fs = q;
+    }
+  }
+  const f = fl > 0 ? fine[fs + Math.floor((fl - 1) / 2)] : coarse[start];
+  return f ? { dir: f.dir, tip: f.tip } : null;
 }
 
-const DRILLABLE: Uint8Array = (() => {
-  const t = new Uint8Array(256);
-  for (const l of [
-    Label.Cortical,
-    Label.Cancellous,
-    Label.Enamel38,
-    Label.Dentin38,
-    Label.Pulp38,
-    Label.Pdl38,
-  ])
-    t[l] = 1;
-  return t;
-})();
+/** Sideways search for a slot (mm), nearest first. */
+const SIDES = [0, -0.5, 0.5, -1, 1];
+const FINE = 3;
+/** Depth gain that makes a slot (mm): less than a fissure groove, more than a gentle slope. */
+const SLOT_MM = 0.5;
+const STEPS = 12;
+const TIE_MM = 0.1;
 
 /**
  * Where a flat blade moving along `axis` stops, on the line through `p`: the blade (width
@@ -182,11 +208,11 @@ export function bladeEntry(
   widthMm: number,
   thicknessMm: number,
   minBackMm: number,
-  maxBackMm = 40,
+  maxBackMm = 20,
 ): Vec3 | null {
   const across = norm(cross(axis, bladeDir));
   const offsets: Vec3[] = [];
-  const nw = Math.max(1, Math.round(widthMm / vol.spacing));
+  const nw = Math.max(1, Math.round(widthMm / (3 * vol.spacing)));
   for (let a = 0; a <= nw; a++)
     for (const b of [-0.5, 0.5]) {
       const w = (a / nw - 0.5) * widthMm;

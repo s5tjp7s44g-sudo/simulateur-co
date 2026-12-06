@@ -2,11 +2,7 @@
   "_comment": "Seuils et paramètres de jeu. Les valeurs cliniques portent un champ source ; les autres sont des réglages d'ergonomie.",
   "camera": {
     "accessAxis": {
-      "value": [
-        -1.0,
-        1.25,
-        0.55
-      ],
+      "value": [-1.0, 1.25, 0.55],
       "source": "validé provisoirement par Binya le 5/12/2026, à revoir en fin de projet — à valider — direction moyenne d'accès à la 38 par la bouche ouverte (mésial, occlusal, vestibulaire)"
     },
     "accessConeDeg": {
@@ -14,10 +10,7 @@
       "source": "validé provisoirement par Binya le 5/12/2026, à revoir en fin de projet — à valider — approximation de l'ouverture buccale (Spec §7 : 40–45 mm) par un cône d'accès"
     },
     "distanceMm": {
-      "value": [
-        25,
-        150
-      ],
+      "value": [25, 150],
       "source": "ergonomie (non clinique)"
     },
     "defaultDistanceMm": {
@@ -138,10 +131,6 @@
     "axialBackMm": {
       "value": 3.0,
       "source": "réglage : recul le long de l'axe de l'instrument pour trouver le point d'entrée quand il est incliné"
-    },
-    "slotSearchMm": {
-      "value": 2.5,
-      "source": "réglage : rayon de recherche du trait (ou de l'espace) autour de la lame, pour orienter la lame du syndesmotome ou de l'élévateur"
     }
   },
   "luxation": {
@@ -154,8 +143,8 @@
       "source": "réglage : rayon autour de la pointe de la lame où une partie de la 38 est considérée au contact"
     },
     "sideGapMm": {
-      "value": 0.75,
-      "source": "réglage : distance maximale entre une face de la lame et la structure sur laquelle elle appuie (lame insérée)"
+      "value": 1.25,
+      "source": "réglage : distance maximale entre une face de la lame et la structure sur laquelle elle appuie (lame insérée) ; un peu plus que le trait de la fraise fissure (Ø 1,6 mm) moins l'épaisseur de la lame"
     },
     "animationSeconds": {
       "value": 0.6,

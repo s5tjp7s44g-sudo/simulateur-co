@@ -42,16 +42,8 @@
       "Clic gauche maintenu + glisser",
       "1 doigt ou stylet (la pression du stylet règle la force)"
     ],
-    [
-      "Incliner l'instrument",
-      "Touche A maintenue + glisser",
-      "Bouton « Incliner » puis glisser"
-    ],
-    [
-      "Redresser l'instrument",
-      "Bouton « Redresser »",
-      "Bouton « Redresser »"
-    ],
+    ["Incliner l'instrument", "Touche A maintenue + glisser", "Bouton « Incliner » puis glisser"],
+    ["Redresser l'instrument", "Bouton « Redresser »", "Bouton « Redresser »"],
     [
       "Syndesmotome : séparer la dent",
       "Clic maintenu, lame insérée dans le trait de section + glisser à gauche ou à droite (rotation)",
@@ -62,47 +54,19 @@
       "Clic maintenu, lame insérée entre l'os et la dent, entre deux fragments ou entre la 37 et la 38 + glisser (rotation)",
       "1 doigt, lame insérée + glisser (rotation)"
     ],
-    [
-      "Force",
-      "Molette pendant le fraisage, ou curseur",
-      "Curseur, ou pression du stylet"
-    ],
-    [
-      "Irrigation",
-      "Touche I, ou bouton",
-      "Bouton"
-    ],
+    ["Force", "Molette pendant le fraisage, ou curseur", "Curseur, ou pression du stylet"],
+    ["Irrigation", "Touche I, ou bouton", "Bouton"],
     [
       "Tourner la vue",
       "Clic droit + glisser (ou clic gauche en navigation)",
       "3 doigts (ou 1 doigt en navigation)"
     ],
-    [
-      "Zoom",
-      "Molette (hors fraisage)",
-      "Pincer"
-    ],
-    [
-      "Déplacer la vue",
-      "Clic milieu, ou Maj + clic droit",
-      "2 doigts (glisser)"
-    ],
-    [
-      "Pivoter autour de l'axe d'accès",
-      "—",
-      "2 doigts (rotation)"
-    ],
-    [
-      "Recentrer",
-      "Touche R",
-      "Bouton « Recentrer la vue »"
-    ]
+    ["Zoom", "Molette (hors fraisage)", "Pincer"],
+    ["Déplacer la vue", "Clic milieu, ou Maj + clic droit", "2 doigts (glisser)"],
+    ["Pivoter autour de l'axe d'accès", "—", "2 doigts (rotation)"],
+    ["Recentrer", "Touche R", "Bouton « Recentrer la vue »"]
   ],
-  "helpHeaders": [
-    "Action",
-    "Souris / clavier",
-    "Tactile / stylet"
-  ],
+  "helpHeaders": ["Action", "Souris / clavier", "Tactile / stylet"],
   "tray": {
     "title": "Instruments",
     "navigation": "Navigation (aucun instrument)",

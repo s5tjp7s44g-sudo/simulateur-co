@@ -4,9 +4,9 @@ import { Label } from '../../src/anatomy/labels';
 import type { Vec3 } from '../../src/anatomy/caseFormat';
 import {
   bladeEntry,
+  bladeFit,
   headStop,
   instrumentFrame,
-  slotDirection,
   type InstrumentGeometry,
 } from '../../src/tools/instrumentPose';
 
@@ -87,10 +87,48 @@ describe('blade in a slot', () => {
   });
   const p: Vec3 = [15, 15, 15];
 
-  it('finds the direction of the slot', () => {
-    const d = slotDirection(slotted, [15, 13, 15], down, 2.5);
-    expect(d).not.toBeNull();
-    expect(Math.abs((d as Vec3)[0])).toBeGreaterThan(0.95);
+  it('turns the blade into the slot, even held across it', () => {
+    // Drilled voxels lose their label: the slot is found by where the blade can go.
+    const drilled = volumeOf((_x, y, z) => {
+      const inSlot = y >= 11 && z >= 14.25 && z < 15.75;
+      return [y < 15 && !inSlot ? Label.Dentin38 : Label.Air, y < 15 && !inSlot];
+    });
+    const fit = bladeFit(drilled, p, down, [0, 0, 1], 2.5, 0.4, 3);
+    expect(fit).not.toBeNull();
+    expect(Math.abs(fit!.dir[0])).toBeGreaterThan(0.95);
+    expect(fit!.tip[1]).toBeCloseTo(11, 0);
+  });
+
+  it('on a slope, neither turns nor slides sideways', () => {
+    // Surface rising 0.3 mm per mm along X.
+    const slope = volumeOf((x, y) => [Label.Dentin38, y < 15 + 0.3 * (x - 15)]);
+    const fit = bladeFit(slope, [15, 15, 15], down, [1, 0, 0], 2.5, 0.4, 3);
+    expect(Math.abs(fit!.dir[0])).toBeGreaterThan(0.95);
+    expect(Math.hypot(fit!.tip[0] - 15, fit!.tip[2] - 15)).toBeLessThan(1e-6);
+  });
+
+  it('feels up to 1 mm sideways for a slot it would just miss', () => {
+    const drilled = volumeOf((_x, y, z) => {
+      const inSlot = y >= 11 && z >= 14.25 && z < 15.75;
+      return [y < 15 && !inSlot ? Label.Dentin38 : Label.Air, y < 15 && !inSlot];
+    });
+    const fit = bladeFit(drilled, [15, 15, 15.9], down, [0, 0, 1], 2.5, 0.4, 3);
+    expect(fit!.tip[1]).toBeCloseTo(11, 0);
+    expect(Math.abs(fit!.tip[2] - 15)).toBeLessThan(0.5);
+  });
+
+  it('on an intact surface, keeps the preferred orientation', () => {
+    const fit = bladeFit(
+      volumeOf((_x, y) => [Label.Dentin38, y < 15]),
+      p,
+      down,
+      [0, 0, 1],
+      2.5,
+      0.4,
+      3,
+    );
+    expect(Math.abs(fit!.dir[2])).toBeGreaterThan(0.95);
+    expect(fit!.tip[1]).toBeCloseTo(15, 0);
   });
 
   it('a blade aligned with the slot slides to its bottom', () => {

@@ -11,7 +11,9 @@ export interface BladeInstrumentView {
 /**
  * Visual straight elevator or syndesmotome: a flat blade on a shaft and a handle, along the
  * instrument axis. The blade's width lies along `bladeDir` (the slot it is inserted into), and
- * turns about the axis by the current turn angle.
+ * turns about the axis by the current turn angle. The shaft and the handle are see-through, and
+ * the part of the blade hidden in a slot or a gap is drawn faintly through the tissues, so the
+ * insertion can be seen (Binya, 6/12/2026).
  */
 export class ElevatorRenderer {
   readonly root = new THREE.Group();
@@ -21,6 +23,21 @@ export class ElevatorRenderer {
     metalness: 0.85,
     roughness: 0.3,
     transparent: true,
+  });
+  private readonly handleMetal = new THREE.MeshStandardMaterial({
+    color: 0xb8c0c8,
+    metalness: 0.6,
+    roughness: 0.4,
+    transparent: true,
+    depthWrite: false,
+  });
+  /** Blade seen through the tissues: no depth test, faint. */
+  private readonly ghost = new THREE.MeshBasicMaterial({
+    color: 0xdde6f0,
+    transparent: true,
+    opacity: 0.35,
+    depthTest: false,
+    depthWrite: false,
   });
   private key = '';
 
@@ -47,7 +64,7 @@ export class ElevatorRenderer {
     if (key !== this.key) {
       this.key = key;
       for (const c of [...this.spin.children]) {
-        (c as THREE.Mesh).geometry.dispose();
+        (c as THREE.Mesh).geometry.dispose(); // disposing a shared geometry twice is harmless
         this.spin.remove(c);
       }
       const L = view.bladeLengthMm;
@@ -57,9 +74,17 @@ export class ElevatorRenderer {
       shaft.translate(0, L + view.shaftLengthMm / 2, 0);
       const handle = new THREE.CylinderGeometry(1.8, 1.8, 30, 20);
       handle.translate(0, L + view.shaftLengthMm + 15, 0);
-      for (const g of [blade, shaft, handle]) this.spin.add(new THREE.Mesh(g, this.metal));
+      const ghost = new THREE.Mesh(blade, this.ghost);
+      ghost.renderOrder = 20;
+      this.spin.add(
+        new THREE.Mesh(blade, this.metal),
+        ghost,
+        new THREE.Mesh(shaft, this.handleMetal),
+        new THREE.Mesh(handle, this.handleMetal),
+      );
     }
-    this.metal.opacity = active ? 1 : 0.55;
+    this.metal.opacity = active ? 1 : 0.7;
+    this.handleMetal.opacity = active ? 0.4 : 0.25;
     this.root.visible = true;
     this.root.position.set(tip[0], tip[1], tip[2]);
     // Local +Y from the tip towards the handle (-axis), local +X along the blade width.
