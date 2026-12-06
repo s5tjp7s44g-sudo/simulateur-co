@@ -16,7 +16,7 @@
       },
       "exposedLengthMm": {
         "value": 10,
-        "source": "à valider — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
+        "source": "validé par Binya le 6/12/2026 (question 39) — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
       }
     },
     {
@@ -34,7 +34,7 @@
       },
       "exposedLengthMm": {
         "value": 10,
-        "source": "à valider — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
+        "source": "validé par Binya le 6/12/2026 (question 39) — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
       }
     },
     {
@@ -56,7 +56,7 @@
       },
       "exposedLengthMm": {
         "value": 10,
-        "source": "à valider — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
+        "source": "validé par Binya le 6/12/2026 (question 39) — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
       }
     }
   ],
@@ -67,12 +67,12 @@
       "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2).",
       "maxTiltDeg": {
         "value": 90,
-        "source": "à valider : tête coudée, la fraise peut être presque perpendiculaire à l'axe du regard (angles d'attaque différents, remarque de Binya)"
+        "source": "validé par Binya le 6/12/2026 (question 33) : tête coudée, la fraise peut être presque perpendiculaire à l'axe du regard (angles d'attaque différents, remarque de Binya)"
       },
       "handle": "perpendicular",
       "headRadiusMm": {
         "value": 5,
-        "source": "à valider — rayon de la tête du contre-angle (butée de profondeur), proposition de Claude"
+        "source": "validé par Binya le 6/12/2026 (question 40) — rayon de la tête du contre-angle (butée de profondeur), proposition de Claude"
       },
       "headLengthMm": {
         "value": 9,
@@ -97,12 +97,12 @@
       "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2).",
       "maxTiltDeg": {
         "value": 30,
-        "source": "à valider : fraise dans l'axe du manche ; Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+        "source": "validé par Binya le 6/12/2026 (question 33) : fraise dans l'axe du manche ; Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
       },
       "handle": "axial",
       "headRadiusMm": {
         "value": 4,
-        "source": "à valider — rayon du nez de la pièce à main droite (butée de profondeur), proposition de Claude"
+        "source": "validé par Binya le 6/12/2026 (question 40) — rayon du nez de la pièce à main droite (butée de profondeur), proposition de Claude"
       },
       "headLengthMm": {
         "value": 14,
@@ -127,11 +127,11 @@
       "role": "section",
       "bladeWidthMm": {
         "value": 2.5,
-        "source": "à valider — largeur de la lame, proposition de Claude"
+        "source": "validé par Binya le 6/12/2026 (question 41) — largeur de la lame, proposition de Claude"
       },
       "bladeThicknessMm": {
         "value": 0.4,
-        "source": "à valider — épaisseur de la lame, proposition de Claude"
+        "source": "validé par Binya le 6/12/2026 (question 41) — épaisseur de la lame, proposition de Claude"
       },
       "bladeLengthMm": {
         "value": 8,
@@ -195,12 +195,70 @@
     {
       "id": "forceps-third-molar",
       "name": "Davier pour dent de sagesse mandibulaire",
-      "note": "Jalon M2c (réponse de Binya le 5/12/2026)."
+      "shortcut": "6",
+      "for": {
+        "value": "dent entière",
+        "source": "réponse de Binya le 5/12/2026 (question 15) : davier pour dent de sagesse mandibulaire, ou davier à racines si la couronne a été fracturée. Un davier inadapté donne un rappel, pas une erreur (comme pour les fraises)."
+      },
+      "beakLengthMm": {
+        "value": 10,
+        "source": "illustration (non clinique) : longueur des mors dessinés"
+      },
+      "beakWidthMm": {
+        "value": 3,
+        "source": "illustration (non clinique) : largeur des mors dessinés"
+      },
+      "beakGapMm": {
+        "value": 6,
+        "source": "illustration (non clinique) : écart des mors dessinés"
+      },
+      "shaftLengthMm": { "value": 14, "source": "illustration (non clinique)" },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique) : prise sur le manche, comme l'élévateur"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "comme les instruments droits (question 43, validée le 6/12/2026)"
+      },
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "comme les instruments droits (question 33, validée le 6/12/2026)"
+      }
     },
     {
       "id": "forceps-roots",
       "name": "Davier à racines mandibulaires",
-      "note": "Jalon M2c, si la couronne a été fracturée (réponse de Binya le 5/12/2026)."
+      "shortcut": "7",
+      "for": {
+        "value": "fragments",
+        "source": "réponse de Binya le 5/12/2026 (question 15) : davier à racines mandibulaires si la couronne a été fracturée."
+      },
+      "beakLengthMm": {
+        "value": 10,
+        "source": "illustration (non clinique) : longueur des mors dessinés"
+      },
+      "beakWidthMm": {
+        "value": 2,
+        "source": "illustration (non clinique) : largeur des mors dessinés"
+      },
+      "beakGapMm": {
+        "value": 4,
+        "source": "illustration (non clinique) : écart des mors dessinés"
+      },
+      "shaftLengthMm": { "value": 14, "source": "illustration (non clinique)" },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique) : prise sur le manche, comme l'élévateur"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "comme les instruments droits (question 43, validée le 6/12/2026)"
+      },
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "comme les instruments droits (question 33, validée le 6/12/2026)"
+      }
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "title": "Simulateur — avulsion de 38 incluse",
-  "milestone": "Jalon M2b : séparation et luxation",
+  "milestone": "Jalon M2c : extraction au davier",
   "loading": "Préparation du cas…",
   "loadingMeshing": "Construction des surfaces…",
   "loadError": "Impossible de charger le cas :",
@@ -34,7 +34,7 @@
     ],
     [
       "Choisir un instrument",
-      "Plateau à gauche, ou touches 1–5 (0 = navigation)",
+      "Plateau à gauche, ou touches 1–7 (0 = navigation)",
       "Plateau d'instruments"
     ],
     [
@@ -53,6 +53,11 @@
       "Élévateur : luxer",
       "Clic maintenu, lame insérée entre l'os et la dent, entre deux fragments ou entre la 37 et la 38 + glisser (rotation)",
       "1 doigt, lame insérée + glisser (rotation)"
+    ],
+    [
+      "Davier : extraire",
+      "Clic maintenu sur un fragment luxé + glisser : la traction suit l'axe du manche, orientée vers le sens du glisser",
+      "1 doigt sur le fragment luxé + glisser vers le sens de sortie"
     ],
     ["Force", "Molette pendant le fraisage, ou curseur", "Curseur, ou pression du stylet"],
     ["Irrigation", "Touche I, ou bouton", "Bouton"],
@@ -82,7 +87,8 @@
     "tiltValue": "Inclinaison",
     "fragments": "Fragments de la 38",
     "elevatorTurn": "Rotation de la lame",
-    "luxatedParts": "dont luxées"
+    "luxatedParts": "dont luxées",
+    "extracted": "extraites"
   },
   "errorsPanel": {
     "title": "Erreurs détectées",
@@ -96,7 +102,8 @@
   },
   "reminders": {
     "title": "Rappel",
-    "wrongBur": "Sûr de ta fraise ?"
+    "wrongBur": "Sûr de ta fraise ?",
+    "wrongForceps": "Sûr de ton davier ? (davier pour dent de sagesse : dent entière ; davier à racines : fragments)"
   },
   "section": {
     "fractured": "Fracture contrôlée : la 38 est maintenant en {n} fragments.",
@@ -116,5 +123,16 @@
     "doneMany": "Luxation : les {n} parties de la 38 au contact de l'élévateur sont mobiles, prêtes pour l'extraction au davier.",
     "notInserted": "L'élévateur n'est pas inséré : glisse sa lame entre l'os et la dent, entre deux fragments, ou entre la 37 et le fragment mésial.",
     "noTooth": "Pas de partie de la 38 au contact de la lame."
+  },
+  "extraction": {
+    "extractedOne": "Fragment extrait.",
+    "blocked": {
+      "bone": "Le fragment est bloqué par l'os (point rouge) : dégage l'axe de sortie (ostéotomie) ou change l'axe de traction.",
+      "tooth37": "Le fragment est bloqué par la 37 (point rouge) : change l'axe de traction ou sectionne davantage.",
+      "tooth38": "Le fragment est bloqué par un autre fragment de la 38 (point rouge) : extrais d'abord l'autre fragment."
+    },
+    "notLuxated": "Ce fragment n'est pas encore luxé : luxe-le d'abord à l'élévateur.",
+    "nothing": "Aucun fragment entre les mors du davier.",
+    "complete": "Avulsion terminée : toute la 38 a été extraite."
   }
 }

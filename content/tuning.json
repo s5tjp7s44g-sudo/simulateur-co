@@ -150,5 +150,39 @@
       "value": 0.6,
       "source": "ergonomie (non clinique) : durée du mouvement de la partie luxée"
     }
+  },
+  "extraction": {
+    "sweepMm": {
+      "value": 12,
+      "source": "réglage : longueur du trajet de sortie testé (assez pour sortir de l'alvéole)"
+    },
+    "blockFraction": {
+      "value": 0.01,
+      "source": "réglage : part de la surface du fragment qui doit buter pour le bloquer (au-dessous : arrondi des voxels, pas une contre-dépouille)"
+    },
+    "minBlockVoxels": {
+      "value": 8,
+      "source": "réglage : nombre minimal de voxels qui butent pour bloquer le fragment"
+    },
+    "graspMm": {
+      "value": 1.5,
+      "source": "réglage : distance maximale entre les mors du davier et le fragment saisi"
+    },
+    "pullPx": {
+      "value": 40,
+      "source": "réglage (ergonomie) : glisser de 40 pixels, bouton maintenu, pour tirer ; la direction du glisser oriente la traction"
+    },
+    "exitMm": {
+      "value": 15,
+      "source": "illustration : distance parcourue par le fragment extrait avant de disparaître"
+    },
+    "animationSeconds": {
+      "value": 0.8,
+      "source": "illustration : durée de la sortie du fragment"
+    },
+    "dragSteer": {
+      "value": 1.0,
+      "source": "réglage (ergonomie) : la traction part dans l'axe du manche, orientée par le glisser à l'écran (1 = à mi-chemin, 45°)"
+    }
   }
 }

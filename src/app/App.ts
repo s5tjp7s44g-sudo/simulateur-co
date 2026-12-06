@@ -13,6 +13,7 @@ import { VolumeRenderer } from '../render/VolumeRenderer';
 import { buildLandmarks } from '../render/LandmarksRenderer';
 import { BurRenderer } from '../render/BurRenderer';
 import { ElevatorRenderer } from '../render/ElevatorRenderer';
+import { ForcepsRenderer } from '../render/ForcepsRenderer';
 import { HandpieceRenderer } from '../render/HandpieceRenderer';
 import { FixedStepLoop } from './FixedStepLoop';
 import { Ui } from './ui';
@@ -33,17 +34,19 @@ import {
   type ErrorRecord,
   type FractureEvent,
   type LuxationEvent,
+  type ExtractionEvent,
   type ReminderEvent,
   type SimEvents,
 } from '../sim/events';
 import { fragments, toothBox, tryFracture } from '../sim/fragments';
 import { buildWatchMask } from '../sim/lingualMasks';
 import { luxate, type LuxatedPart } from '../sim/luxation';
+import { exitPath, partNear, toothNear } from '../sim/extraction';
 import { meshChunk, MesherScratch } from '../meshing/mesher';
 import { CHUNK_SIZE } from '../anatomy/VoxelVolume';
 import { RuleEngine, type ErrorDef } from '../rules/RuleEngine';
 import { Reminders } from '../rules/Reminders';
-import { BURS, ELEVATORS, ToolState } from '../tools/ToolState';
+import { BURS, ELEVATORS, FORCEPS, ToolState } from '../tools/ToolState';
 import { bladeFit, headStop, instrumentFrame } from '../tools/instrumentPose';
 
 const SIM_DT = 1 / 60;
@@ -67,6 +70,21 @@ export interface AppDebug {
   fragments?: number;
   fractures?: FractureEvent[];
   luxations?: LuxationEvent[];
+  extractions?: ExtractionEvent[];
+  /** Parts of the 38 extracted with forceps. */
+  extracted?: number;
+  /** All of the 38 has been extracted. */
+  avulsionComplete?: boolean;
+  /** Centres (world, drawn position) of the luxated parts not yet extracted. */
+  luxatedCentres?: Vec3[];
+  /** Pull direction for a drag (dx, dy) with the current instrument (validation scripts). */
+  pullDir?: (dx: number, dy: number) => Vec3 | null;
+  /** Exit test of luxated part `i` (as in luxatedCentres) along `dir` (validation scripts). */
+  exitTest?: (
+    i: number,
+    dir: Vec3,
+    ignoreBone?: boolean,
+  ) => { status: string; by?: string; atMm?: number; at?: Vec3 } | null;
   /** Current elevator turn (degrees) while engaged, else null. */
   elevatorTurnDeg?: number | null;
   /** Blade direction of the syndesmotome / elevator drawn, if any. */
@@ -91,6 +109,15 @@ export interface AppDebug {
   pickLabel?: (clientX: number, clientY: number) => number | null;
 }
 
+/** A luxated part of the 38, out of the volume and drawn on its own. */
+interface LuxatedEntry {
+  part: LuxatedPart;
+  mesh: THREE.Group;
+  t0: number;
+  /** Set once the part is pulled out with forceps: start time and pull direction. */
+  extracting?: { t0: number; dir: Vec3 };
+}
+
 export class App {
   readonly debug: AppDebug = { ready: false };
   readonly bus = new EventBus<SimEvents>();
@@ -103,6 +130,7 @@ export class App {
   private volumeRenderer = new VolumeRenderer();
   private burRenderer = new BurRenderer();
   private elevatorRenderer = new ElevatorRenderer();
+  private forcepsRenderer = new ForcepsRenderer();
   private handpieceRenderer = new HandpieceRenderer();
   private landmarks: THREE.Group | null = null;
   private ui: Ui;
@@ -131,7 +159,31 @@ export class App {
   private fractures: FractureEvent[] = [];
   private luxations: LuxationEvent[] = [];
   /** Parts of the 38 luxated with the elevator: out of the volume, drawn on their own. */
-  private luxatedParts: { part: LuxatedPart; mesh: THREE.Group; t0: number }[] = [];
+  private luxatedParts: LuxatedEntry[] = [];
+  /** Forceps closed on the pointer press: fixed tip and axis, the part held (if any). */
+  private forcepsHold: {
+    tip: Vec3;
+    axis: Vec3;
+    x0: number;
+    y0: number;
+    part: LuxatedEntry | null;
+    attempted: boolean;
+    /** Displacement of the part taken out, kept while the button stays pressed. */
+    carry?: Vec3;
+  } | null = null;
+  private extractions: ExtractionEvent[] = [];
+  /** Where the last pull was stopped, shown for a moment. */
+  private blockMarker = new THREE.Mesh(
+    new THREE.SphereGeometry(0.7, 16, 12),
+    new THREE.MeshBasicMaterial({
+      color: 0xe0413a,
+      transparent: true,
+      opacity: 0.85,
+      depthTest: false,
+    }),
+  );
+  private blockMarkerT = -Infinity;
+  private extracted = 0;
   /** Elevator engaged in the groove: fixed tip and axis, turn from the horizontal drag. */
   private elevator: {
     tip: Vec3;
@@ -179,6 +231,8 @@ export class App {
       this.volumeRenderer.root,
       this.burRenderer.root,
       this.elevatorRenderer.root,
+      this.forcepsRenderer.root,
+      this.blockMarker,
       this.handpieceRenderer.root,
     );
 
@@ -207,6 +261,8 @@ export class App {
       (r) => this.bus.emit('reminder', r),
     );
     this.debug.errors = this.rules.records;
+    this.debug.extractions = this.extractions;
+    this.debug.extracted = 0;
     this.debug.reminders = this.reminders.records;
     this.debug.pickLabel = (x, y) => {
       if (!this.vol) return null;
@@ -235,6 +291,26 @@ export class App {
         }
       }
       this.fragmentsDirty = true;
+    };
+    this.debug.pullDir = (dx, dy) =>
+      this.pose ? this.pullDirection(this.pose.axis, dx, dy) : null;
+    this.debug.exitTest = (i, dir, ignoreBone = false) => {
+      const free = this.luxatedParts.filter((lp) => !lp.extracting);
+      const lp = free[i];
+      if (!lp || !this.vol) return null;
+      const X = tuning.extraction;
+      return exitPath(
+        this.vol,
+        lp.part,
+        dir,
+        free.filter((o) => o !== lp).map((o) => ({ part: o.part, offset: o.part.offset })),
+        {
+          sweepMm: X.sweepMm.value,
+          blockFraction: X.blockFraction.value,
+          minBlockVoxels: X.minBlockVoxels.value,
+          ignoreBone,
+        },
+      );
     };
     this.debug.sample = (p) => {
       if (!this.vol) return null;
@@ -316,8 +392,9 @@ export class App {
     this.input = new PointerInput(
       canvas,
       {
-        // Both directions reversed at Binya's request (6/12/2026).
-        orbit: (dx, dy) => this.cam?.orbit(-dx * rot, -dy * rot),
+        // Up-down reversed at Binya's request (6/12/2026); left-right back to the first sense
+        // after trying it (Binya, 6/12/2026).
+        orbit: (dx, dy) => this.cam?.orbit(dx * rot, -dy * rot),
         pan: (dx, dy) => {
           if (!this.cam) return;
           const h = canvas.clientHeight || 1;
@@ -364,7 +441,7 @@ export class App {
         this.syncTiltMode();
       }
       if (e.key === '0') this.selectTool(null);
-      const tool = [...BURS, ...ELEVATORS].find((b) => b.shortcut === e.key);
+      const tool = [...BURS, ...ELEVATORS, ...FORCEPS].find((b) => b.shortcut === e.key);
       if (tool) this.selectTool(tool.id);
     });
     const releaseTiltKey = () => {
@@ -440,6 +517,7 @@ export class App {
     this.tools.toolId = id;
     this.tools.clampTilt();
     this.elevator = null;
+    this.forcepsHold = null;
     this.hold = null;
     this.input.toolActive = id !== null;
     if (id !== null) {
@@ -455,11 +533,11 @@ export class App {
 
   private updateFragments(): void {
     if (!this.vol || !this.tooth) return;
-    // Parts still in the volume, plus the luxated parts (taken out of it).
-    const k = this.luxatedParts.length;
+    // Parts still in the volume, plus the luxated parts (taken out of it) not extracted.
+    const k = this.luxatedParts.filter((lp) => !lp.extracting).length;
     const n = fragments(this.vol, this.tooth, this.minFragmentVoxels).length + k;
     this.debug.fragments = n;
-    this.tray.setFragments(n, k);
+    this.tray.setFragments(n, k, this.extracted);
     this.fragmentsDirty = false;
     this.fragmentsT = performance.now();
   }
@@ -686,6 +764,10 @@ export class App {
       tip = fit.tip;
       this.bladeDir = fit.dir;
       this.lastBladeDir = fit.dir;
+    } else if (this.tools.forceps) {
+      // Forceps: the beaks close where the instrument meets the matter (or the empty seat of a
+      // luxated part, which is out of the volume).
+      tip = tipBase;
     } else {
       const e = axialEntry(this.vol, tipBase, axis, back);
       const uEntry = e
@@ -730,11 +812,17 @@ export class App {
     if (!this.tools.toolId || !this.vol || !this.cam || !this.debug.ready) {
       this.pose = null;
       this.elevator = null;
+      this.forcepsHold = null;
       this.rules.idle(this.simTime);
       return;
     }
     if (this.tools.elevator) {
       this.elevatorStep();
+      this.rules.idle(this.simTime);
+      return;
+    }
+    if (this.tools.forceps) {
+      this.forcepsStep();
       this.rules.idle(this.simTime);
       return;
     }
@@ -818,6 +906,118 @@ export class App {
       if (this.tools.elevator?.role === 'luxation') this.attemptLuxation(e.tip, e.axis);
       else this.attemptFracture(e.tip);
     }
+  }
+
+  /**
+   * Forceps (M2c): the press closes the beaks on the luxated part under the tip; dragging the
+   * pointer (pullPx) pulls along the instrument axis, towards the handle.
+   */
+  private forcepsStep(): void {
+    if (!this.pointer.pressed) {
+      this.forcepsHold = null;
+      this.pose = this.computePose();
+      return;
+    }
+    if (!this.forcepsHold) {
+      const pose = this.computePose();
+      this.pose = pose;
+      if (!pose) return;
+      const free = this.luxatedParts.filter((lp) => !lp.extracting);
+      const n = partNear(
+        free.map((lp) => ({ part: lp.part, offset: lp.part.offset })),
+        pose.tip,
+        pose.axis,
+        this.tools.forceps?.beakLengthMm ?? 0,
+        tuning.extraction.graspMm.value,
+      );
+      this.forcepsHold = {
+        tip: pose.tip,
+        axis: pose.axis,
+        x0: this.pointer.x,
+        y0: this.pointer.y,
+        part: n >= 0 ? (free[n] as LuxatedEntry) : null,
+        attempted: false,
+      };
+    }
+    const h = this.forcepsHold;
+    this.pose = { tip: h.tip, axis: h.axis };
+    const pulled = Math.hypot(this.pointer.x - h.x0, this.pointer.y - h.y0);
+    if (!h.attempted && pulled >= tuning.extraction.pullPx.value) {
+      h.attempted = true;
+      this.attemptExtraction(h);
+    }
+  }
+
+  /** Pull of the forceps: out along the handle (-axis), steered by the drag (dx, dy) on screen. */
+  private pullDirection(axis: Vec3, dx: number, dy: number): Vec3 {
+    const m = this.camera3.matrixWorld.elements;
+    const dl = Math.hypot(dx, dy) || 1;
+    const k = tuning.extraction.dragSteer.value;
+    const raw = [0, 1, 2].map(
+      (q) =>
+        -(axis[q] as number) +
+        k * (((m[q] as number) * dx) / dl - ((m[4 + q] as number) * dy) / dl),
+    );
+    const rl = Math.hypot(raw[0] as number, raw[1] as number, raw[2] as number) || 1;
+    return [(raw[0] as number) / rl, (raw[1] as number) / rl, (raw[2] as number) / rl];
+  }
+
+  private attemptExtraction(h: NonNullable<App['forcepsHold']>): void {
+    const f = this.tools.forceps;
+    if (!f || !this.vol || !this.tooth) return;
+    const X = tuning.extraction;
+    const ev: ExtractionEvent = {
+      t: this.simTime,
+      status: 'nothing',
+      forcepsId: f.id,
+      complete: false,
+    };
+    const lp = h.part;
+    if (!lp) {
+      ev.status = toothNear(this.vol, h.tip, X.graspMm.value) ? 'not-luxated' : 'nothing';
+      this.tray.info(
+        ev.status === 'not-luxated' ? ui.extraction.notLuxated : ui.extraction.nothing,
+      );
+    } else {
+      // Davier for a wisdom tooth on the whole tooth, root forceps on the parts of a sectioned
+      // one (Binya): the other one is allowed, with a reminder.
+      if (this.fragmentsDirty) this.updateFragments();
+      const sectioned = (this.debug.fragments ?? 0) + this.extracted > 1;
+      if ((f.meantFor === 'whole') === sectioned)
+        this.reminders.record('WRONG_FORCEPS', this.simTime, h.tip);
+      // Pull: out along the handle, steered by the drag on screen (Binya's simplification of
+      // the forceps movements: the student chooses the way out).
+      const dir = this.pullDirection(h.axis, this.pointer.x - h.x0, this.pointer.y - h.y0);
+      ev.dir = dir;
+      const others = this.luxatedParts
+        .filter((o) => o !== lp && !o.extracting)
+        .map((o) => ({ part: o.part, offset: o.part.offset }));
+      const r = exitPath(this.vol, lp.part, dir, others, {
+        sweepMm: X.sweepMm.value,
+        blockFraction: X.blockFraction.value,
+        minBlockVoxels: X.minBlockVoxels.value,
+      });
+      if (r.status === 'blocked') {
+        ev.status = 'blocked';
+        ev.by = r.by;
+        this.blockMarker.position.set(r.at[0], r.at[1], r.at[2]);
+        this.blockMarkerT = performance.now();
+        this.tray.info(ui.extraction.blocked[r.by]);
+      } else {
+        ev.status = 'extracted';
+        lp.extracting = { t0: performance.now(), dir };
+        this.extracted++;
+        this.debug.extracted = this.extracted;
+        this.updateFragments();
+        ev.complete = (this.debug.fragments ?? 0) === 0;
+        if (ev.complete) {
+          this.debug.avulsionComplete = true;
+          this.tray.info(ui.extraction.complete);
+        } else this.tray.info(ui.extraction.extractedOne);
+      }
+    }
+    this.extractions.push(ev);
+    this.bus.emit('extraction', ev);
   }
 
   private attemptFracture(tip: Vec3): void {
@@ -957,13 +1157,69 @@ export class App {
     this.debug.bladeDir = this.bladeDir;
     this.debug.pose = this.pose;
     this.tray.setElevatorTurn(this.elevator ? this.elevator.turnDeg : null);
-    // Luxated parts: move to their displaced position.
+    // Luxated parts: move to their displaced position; extracted parts leave the wound along
+    // the pull, then disappear.
     const T = tuning.luxation.animationSeconds.value * 1000;
-    for (const lp of this.luxatedParts) {
-      const f = Math.min(1, (performance.now() - lp.t0) / T);
-      const e = f * f * (3 - 2 * f);
-      lp.mesh.position.set(lp.part.offset[0] * e, lp.part.offset[1] * e, lp.part.offset[2] * e);
+    const TX = tuning.extraction.animationSeconds.value * 1000;
+    const exitMm = tuning.extraction.exitMm.value;
+    const smooth = (f: number) => f * f * (3 - 2 * f);
+    let held: Vec3 = this.forcepsHold?.carry ?? [0, 0, 0];
+    for (const lp of [...this.luxatedParts]) {
+      const e = smooth(Math.min(1, (performance.now() - lp.t0) / T));
+      const o = lp.part.offset;
+      let out: Vec3 = [0, 0, 0];
+      if (lp.extracting) {
+        const fx = (performance.now() - lp.extracting.t0) / TX;
+        const d = lp.extracting.dir;
+        const k = smooth(Math.min(1, fx)) * exitMm;
+        out = [d[0] * k, d[1] * k, d[2] * k];
+        if (fx >= 1) {
+          this.scene.remove(lp.mesh);
+          lp.mesh.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
+          this.luxatedParts.splice(this.luxatedParts.indexOf(lp), 1);
+          if (this.forcepsHold?.part === lp) {
+            this.forcepsHold.part = null;
+            this.forcepsHold.carry = [d[0] * exitMm, d[1] * exitMm, d[2] * exitMm];
+          }
+          continue;
+        }
+      }
+      if (this.forcepsHold?.part === lp) held = out;
+      lp.mesh.position.set(o[0] * e + out[0], o[1] * e + out[1], o[2] * e + out[2]);
     }
+    this.debug.luxatedCentres = this.luxatedParts
+      .filter((lp) => !lp.extracting)
+      .map(({ part: p, mesh }) => [
+        p.origin[0] + (p.dims[0] * p.spacing) / 2 + mesh.position.x,
+        p.origin[1] + (p.dims[1] * p.spacing) / 2 + mesh.position.y,
+        p.origin[2] + (p.dims[2] * p.spacing) / 2 + mesh.position.z,
+      ]);
+    this.blockMarker.visible = performance.now() - this.blockMarkerT < 3000;
+    this.blockMarker.renderOrder = 21;
+    const fc = this.tools.forceps;
+    let spread: Vec3 | null = null;
+    if (fc && this.pose) {
+      const m = this.camera3.matrixWorld.elements;
+      const a = this.pose.axis;
+      const r: Vec3 = [m[0] as number, m[1] as number, m[2] as number];
+      const k = r[0] * a[0] + r[1] * a[1] + r[2] * a[2];
+      spread = [r[0] - k * a[0], r[1] - k * a[1], r[2] - k * a[2]];
+    }
+    const ft = this.pose?.tip;
+    this.forcepsRenderer.update(
+      fc
+        ? {
+            beakLengthMm: fc.beakLengthMm,
+            beakWidthMm: fc.beakWidthMm,
+            beakGapMm: fc.beakGapMm,
+            shaftLengthMm: fc.shaftLengthMm,
+          }
+        : null,
+      ft ? [ft[0] + held[0], ft[1] + held[1], ft[2] + held[2]] : null,
+      this.pose?.axis ?? null,
+      spread,
+      !!this.forcepsHold?.part || !!this.forcepsHold?.carry,
+    );
     this.debug.removedMm3 = this.removedTotal;
     this.tray.setRemoved(this.removedTotal);
     this.renderer.render(this.scene, this.camera3);

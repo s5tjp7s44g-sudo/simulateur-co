@@ -39,6 +39,11 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 | 35 (M2a)    | Perforation de la corticale linguale            | OK                                                                                                                                                           | Détection et textes validés.                                                                                                                                                                                                                                                                                                         |
 | 36 (M2a)    | Élévateur droit                                 | OK                                                                                                                                                           | Lame de 3 mm, rotation de 20° validées.                                                                                                                                                                                                                                                                                              |
 | M2b         | Luxation                                        | Trop compliquée à reproduire en virtuel : simple bouton « Luxer », sans erreur ni piège ; à la limite, un petit rappel des erreurs possibles à cette étape.  | Fait : bouton « Luxer » et rappel (texte à relire, question 37). Remplacé le 6/12/2026 par la luxation à l'élévateur droit (question 44). Les erreurs de luxation (appui sur la 37, fracture de racine, déplacement, fracture de la corticale linguale par la force) ne sont pas détectées.                                          |
+| 33 (M2a)    | Inclinaison maximale                            | OK (6/12/2026)                                                                                                                                               | Contre-angle 90°, pièce droite 30°, instruments droits 30° validés.                                                                                                                                                                                                                                                                  |
+| 37 (M2b)    | Texte du rappel de luxation                     | OK (6/12/2026)                                                                                                                                               | Texte validé (`content/ui.json`).                                                                                                                                                                                                                                                                                                    |
+| 39–42       | Fraise hors de la tête, tête, lame, os          | OK (6/12/2026)                                                                                                                                               | 10 mm de fraise hors de la tête pour toutes les fraises et les deux pièces à main ; tête 5 mm (contre-angle) et 4 mm (pièce droite) ; lame du syndesmotome 2,5 × 0,4 × 8 mm ; 1 mm d'os sur la couronne.                                                                                                                             |
+| 43          | Inclinaison par défaut, manche                  | OK (6/12/2026)                                                                                                                                               | 20° par défaut, manche du contre-angle tourné de 35° vers la droite ; pas de réglage gaucher pour l'instant.                                                                                                                                                                                                                         |
+| 44–45       | Règles de luxation                              | OK (6/12/2026)                                                                                                                                               | Insertion (jeu de 1,25 mm), rotation de 20°, déplacement de 1 mm validés. Élévateur dans un trait non fracturé : comportement actuel conservé (la dent entière est luxée).                                                                                                                                                           |
 
 ## Questions ouvertes
 
@@ -48,24 +53,12 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 
 26\. **Textes des erreurs** (`content/errors.json`) : nom, conséquence, explication et gravité (critique / majeure) des 3 erreurs actives (nerf alvéolaire inférieur, lésion de la 37, absence d'irrigation). À relire et corriger.
 
-### Jalon M2a (odontosection)
+### Jalon M2c (davier)
 
-33\. **Inclinaison maximale** de l'instrument par rapport à la ligne de vue : contre-angle 90°, pièce à main droite 30°, élévateur 30°. Binya veut d'abord les voir : captures dans `docs/validation/m2a-inclinaisons/`, et page d'aperçu privée pour essayer (touche A + glisser, ou bouton « Incliner »).
-
-### Jalon M2b (luxation)
-
-37\. **Texte du rappel affiché à la luxation** (`content/ui.json`, `luxation.reminderTitle` et `luxation.reminderItems`) : à relire. Titre « Rappel — luxation : erreurs possibles », puis : prendre appui sur la 37 (le point d'appui se prend sur l'os de la crête mésio-vestibulaire ou sur l'os vestibulaire dégagé) ; fracturer une racine ; déplacer un fragment vers le canal mandibulaire, ou vers l'espace sous-mandibulaire à travers la corticale linguale ; fracturer la corticale linguale par une force mal dirigée.
-38\. _Sans objet_ : le bouton « Luxer » est remplacé par l'élévateur (retour 6 du 6/12/2026).
-
-### Retours du 6/12/2026 (valeurs à valider)
-
-39\. **Longueur de fraise hors de la tête** (« taille fraise + taille mandrin ») : 10 mm proposés, pour toutes les fraises. Est-elle différente sur la pièce à main droite ?
-40\. **Tête de la pièce à main**, qui arrête la fraise : rayon 5 mm pour le contre-angle, 4 mm pour la pièce droite.
-41\. **Lame du syndesmotome droit** : 2,5 mm de large, 0,4 mm d'épaisseur, 8 mm de long.
-42\. **Os sur la couronne** : 1 mm d'os au contact de la couronne sous la crête, y compris en lingual.
-43\. **Inclinaison par défaut des instruments droits** (pièce droite, syndesmotome, élévateur) : 20°, manche vers le bas de l'écran. Et le manche du contre-angle, dirigé vers le bas de l'écran et tourné de 35° vers la droite (opérateur droitier) : convient-il ? Faut-il un réglage pour gaucher ?
-44\. **Luxation** : l'élévateur doit être inséré entre deux structures dures (dont la 38), avec au plus 1,25 mm de jeu de chaque côté de la lame, puis tourné de 20°. Les parties de la 38 à moins de 2 mm de la pointe bougent de 1 mm. Ces règles conviennent-elles ?
-45\. **Élévateur dans un trait pas encore fracturé** : si l'élévateur est tourné dans le trait de section avant que le syndesmotome ait fracturé le pont, la dent entière (encore d'un seul tenant) est luxée de 1 mm. Faut-il plutôt l'interdire (« fracture d'abord le pont au syndesmotome »), ou laisser l'élévateur fracturer le pont lui aussi ?
+46\. **Erreurs à l'extraction** : aucune n'est détectée (un fragment bloqué donne seulement un message et un point rouge). Faut-il une erreur si l'étudiant tire un fragment bloqué par la 37 (risque de luxation de la 37) ?
+47\. **Geste de traction** : la traction part dans l'axe du manche, orientée par le glisser (45°). Convient-il, ou faut-il tirer seulement dans l'axe du manche ?
+48\. **Textes** (`content/ui.json`, `extraction`) : « bloqué par l'os : dégage l'axe de sortie (ostéotomie) ou change l'axe de traction » ; « bloqué par la 37 : change l'axe de traction ou sectionne davantage » ; « bloqué par un autre fragment : extrais d'abord l'autre fragment » ; « Avulsion terminée : toute la 38 a été extraite ». À relire.
+49\. **Choix du davier** : davier pour dent de sagesse si la 38 n'a pas été sectionnée, davier à racines dès qu'elle l'a été (même pour la couronne). Est-ce la bonne règle ?
 
 ## Reste de la liste §14 (pas encore utilisé)
 

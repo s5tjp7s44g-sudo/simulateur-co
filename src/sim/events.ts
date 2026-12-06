@@ -55,12 +55,26 @@ export interface LuxationEvent {
   fragments: number;
 }
 
+/** Pull with the forceps (M2c; no error detected, a wrong forceps gives a reminder). */
+export interface ExtractionEvent {
+  t: number;
+  status: 'extracted' | 'blocked' | 'not-luxated' | 'nothing';
+  /** What stopped the part, when blocked. */
+  by?: 'bone' | 'tooth37' | 'tooth38';
+  forcepsId: string;
+  /** Direction of the pull (world, unit), when a part was held. */
+  dir?: Vec3;
+  /** All of the 38 is out after this pull. */
+  complete: boolean;
+}
+
 export interface SimEvents {
   drillStep: DrillStepEvent;
   error: ErrorRecord;
   reminder: ReminderEvent;
   fracture: FractureEvent;
   luxation: LuxationEvent;
+  extraction: ExtractionEvent;
 }
 
 type Handler<T> = (e: T) => void;

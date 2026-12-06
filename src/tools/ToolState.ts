@@ -40,6 +40,22 @@ export interface ElevatorDef {
   defaultTilt: number;
 }
 
+/** Forceps (M2c): grasp a luxated part and pull it out along the instrument axis. */
+export interface ForcepsDef {
+  id: string;
+  name: string;
+  shortcut: string;
+  /** What the forceps is meant for: the whole tooth, or the parts of a sectioned tooth. */
+  meantFor: 'whole' | 'fragments';
+  beakLengthMm: number;
+  beakWidthMm: number;
+  beakGapMm: number;
+  shaftLengthMm: number;
+  gripMm: number;
+  maxTilt: number;
+  defaultTilt: number;
+}
+
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
 export const BURS: BurDef[] = toolsJson.burs.map((b) => ({
@@ -79,9 +95,23 @@ export const ELEVATORS: ElevatorDef[] = toolsJson.elevators.map((e) => ({
   defaultTilt: rad(e.defaultTiltDeg.value),
 }));
 
+export const FORCEPS: ForcepsDef[] = toolsJson.forceps.map((f) => ({
+  id: f.id,
+  name: f.name,
+  shortcut: f.shortcut,
+  meantFor: f.for.value === 'dent entière' ? 'whole' : 'fragments',
+  beakLengthMm: f.beakLengthMm.value,
+  beakWidthMm: f.beakWidthMm.value,
+  beakGapMm: f.beakGapMm.value,
+  shaftLengthMm: f.shaftLengthMm.value,
+  gripMm: f.gripMm.value,
+  maxTilt: rad(f.maxTiltDeg.value),
+  defaultTilt: rad(f.defaultTiltDeg.value),
+}));
+
 /** Current instrument settings chosen by the student. */
 export class ToolState {
-  /** Selected instrument (bur or elevator id); null = navigation. */
+  /** Selected instrument (bur, elevator or forceps id); null = navigation. */
   toolId: string | null = null;
   handpieceId: string = toolsJson.defaultHandpiece;
   irrigation = false;
@@ -101,13 +131,17 @@ export class ToolState {
     return ELEVATORS.find((e) => e.id === this.toolId) ?? null;
   }
 
+  get forceps(): ForcepsDef | null {
+    return FORCEPS.find((f) => f.id === this.toolId) ?? null;
+  }
+
   get handpiece(): HandpieceDef {
     return (HANDPIECES.find((h) => h.id === this.handpieceId) ?? HANDPIECES[0]) as HandpieceDef;
   }
 
   /** Tilt limit of the current instrument (rad). */
   get maxTilt(): number {
-    return this.elevator ? this.elevator.maxTilt : this.handpiece.maxTilt;
+    return (this.elevator ?? this.forceps ?? this.handpiece).maxTilt;
   }
 
   /**
@@ -124,10 +158,7 @@ export class ToolState {
    * slightly inclined so that its tip is not hidden under the pointer.
    */
   get defaultTilt(): number {
-    return Math.min(
-      this.maxTilt,
-      this.elevator ? this.elevator.defaultTilt : this.handpiece.defaultTilt,
-    );
+    return Math.min(this.maxTilt, (this.elevator ?? this.forceps ?? this.handpiece).defaultTilt);
   }
 
   /** Back to the default tilt ("Redresser"). */
@@ -149,6 +180,15 @@ export class ToolState {
         handle: 'axial',
         handleRiseRad: 0,
         gripMm: e.gripMm,
+        headRadiusMm: 0,
+      };
+    const f = this.forceps;
+    if (f)
+      return {
+        reachMm: f.beakLengthMm + f.shaftLengthMm,
+        handle: 'axial',
+        handleRiseRad: 0,
+        gripMm: f.gripMm,
         headRadiusMm: 0,
       };
     const b = this.bur;

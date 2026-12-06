@@ -1,5 +1,5 @@
 import ui from '../../content/ui.json';
-import { BURS, ELEVATORS, HANDPIECES, type ToolState } from '../tools/ToolState';
+import { BURS, ELEVATORS, FORCEPS, HANDPIECES, type ToolState } from '../tools/ToolState';
 import type { ErrorRecord } from '../sim/events';
 
 export interface TrayCallbacks {
@@ -63,6 +63,7 @@ export class Tray {
     mk(null, ui.tray.navigation, '0');
     for (const b of BURS) mk(b.id, b.name, b.shortcut);
     for (const e of ELEVATORS) mk(e.id, e.name, e.shortcut);
+    for (const f of FORCEPS) mk(f.id, f.name, f.shortcut);
     tray.append(burs);
 
     // Instrument tilt (Spec §7: key A + drag, or "Incliner" button + drag on touch screens).
@@ -152,11 +153,12 @@ export class Tray {
     this.tiltValue.textContent = `${ui.tray.tiltValue} : ${Math.round((s.tiltAngle * 180) / Math.PI)}°`;
   }
 
-  /** Parts of the 38, of which `luxated` have been luxated. */
-  setFragments(n: number, luxated = 0): void {
+  /** Parts of the 38 still in place, of which `luxated` are luxated; `extracted` taken out. */
+  setFragments(n: number, luxated = 0, extracted = 0): void {
     this.fragmentsLine.textContent =
       `${ui.tray.fragments} : ${n}` +
-      (luxated > 0 ? ` (${ui.tray.luxatedParts} : ${luxated})` : '');
+      (luxated > 0 ? ` (${ui.tray.luxatedParts} : ${luxated})` : '') +
+      (extracted > 0 ? `, ${ui.tray.extracted} : ${extracted}` : '');
   }
 
   /** Elevator rotation while engaged (null = hide). */
@@ -190,7 +192,8 @@ export class Tray {
       setTimeout(() => toast.remove(), 15000);
       return;
     }
-    const text = (ui.reminders as Record<string, string>)[id === 'WRONG_BUR' ? 'wrongBur' : id];
+    const key = id === 'WRONG_BUR' ? 'wrongBur' : id === 'WRONG_FORCEPS' ? 'wrongForceps' : id;
+    const text = (ui.reminders as Record<string, string>)[key];
     if (!text) return;
     const toast = el('div', { class: 'toast reminder', 'data-reminder': id });
     toast.append(el('strong', {}, `${ui.reminders.title} : ${text}`));

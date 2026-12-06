@@ -223,3 +223,55 @@ test('M2b : élévateur tourné sur la couronne intacte : pas inséré, pas de l
   expect(d.errors).toBe(0);
   expect(errors).toEqual([]);
 });
+
+type ExtDebug = {
+  simDebug: {
+    extractions: { status: string }[];
+    errors: unknown[];
+    fragments: number;
+    extracted: number;
+  };
+};
+
+test('M2c : davier sur la couronne non luxée : rien n’est extrait, pas d’erreur', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
+    null,
+    { timeout: 60_000 },
+  );
+  await page.locator('[data-tool="forceps-third-molar"]').click();
+  await expect(page.locator('[data-tool="forceps-third-molar"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const crown = await page.evaluate(() => {
+    const d = (window as unknown as { simDebug: SimPointer }).simDebug;
+    const c = d.caseInfo.landmarks.axis38.point;
+    return d.pointerForTip([c[0] + 1.5, c[1] + 3, c[2]]);
+  });
+  await page.mouse.move(crown[0], crown[1]);
+  await page.mouse.down();
+  await page.mouse.move(crown[0], crown[1] + 80, { steps: 8 });
+  await page.waitForFunction(
+    () => (window as unknown as ExtDebug).simDebug.extractions.length > 0,
+    null,
+    { timeout: 10_000 },
+  );
+  await page.mouse.up();
+  const d = await page.evaluate(() => {
+    const s = (window as unknown as ExtDebug).simDebug;
+    return { ext: s.extractions, errors: s.errors.length, fragments: s.fragments, n: s.extracted };
+  });
+  expect(['not-luxated', 'nothing']).toContain(d.ext[0]?.status);
+  expect(d.n).toBe(0);
+  expect(d.fragments).toBe(1);
+  expect(d.errors).toBe(0);
+  expect(errors).toEqual([]);
+});
