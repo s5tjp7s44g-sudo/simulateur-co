@@ -28,7 +28,8 @@ import {
   type VoxelBox,
 } from '../sim/drilling';
 import { axialEntry, raycastVolume, type RayHit } from '../sim/raycast';
-import type { BurPose } from '../sim/bur';
+import { burOverlap, moveBur, settleBur, type BurBody } from '../sim/burProxy';
+import { shankRadius, type BurPose } from '../sim/bur';
 import {
   EventBus,
   type ErrorRecord,
@@ -91,6 +92,10 @@ export interface AppDebug {
   bladeDir?: Vec3 | null;
   /** Current instrument pose (tip and axis), if any. */
   pose?: BurPose | null;
+  /** Where the hand puts the bur (the drawn bur lags behind it against intact matter). */
+  burTarget?: BurPose | null;
+  /** Overlap of the drawn bur with matter, by part (validation scripts). */
+  burOverlap?: (pose: BurPose) => number[];
   /** Client-space position of a world point (mm), for tests and screenshots. */
   project?: (p: Vec3) => [number, number];
   /**
@@ -144,6 +149,9 @@ export class App {
   private loop = new FixedStepLoop(SIM_DT, (dt) => this.simStep(dt));
   private pointer = { x: 0, y: 0, inside: false, pressed: false, pressure: 0.5 };
   private pose: BurPose | null = null;
+  /** Drawn bur while pressed: follows the hand only through free or drilled space. */
+  private burDrawn: BurPose | null = null;
+  private settleCache: { key: string; pose: BurPose } | null = null;
   private removedTotal = 0;
   private dirtyBox: VoxelBox | null = null;
   private dirtyGroups = new Set<number>();
@@ -318,6 +326,16 @@ export class App {
       if (!this.vol.inBounds(i, j, k)) return null;
       const idx = this.vol.index(i, j, k);
       return { label: this.vol.labels[idx] as number, density: this.vol.density[idx] as number };
+    };
+    this.debug.burOverlap = (pose) => {
+      const bur = this.tools.bur;
+      if (!bur || !this.vol) return [];
+      const b = this.burBody();
+      return [
+        burOverlap(this.vol, bur.shape, pose, b),
+        burOverlap(this.vol, bur.shape, pose, { ...b, headRadiusMm: 0 }),
+        burOverlap(this.vol, bur.shape, pose, { ...b, headRadiusMm: 0, reachMm: 0 }),
+      ];
     };
     this.debug.pointerForTip = (p) => {
       const project = this.debug.project as (p: Vec3) => [number, number];
@@ -519,6 +537,7 @@ export class App {
     this.elevator = null;
     this.forcepsHold = null;
     this.hold = null;
+    this.burDrawn = null;
     this.input.toolActive = id !== null;
     if (id !== null) {
       // M1: the flap is simulated: hide the gingiva (soft tissue arrives in M3).
@@ -784,6 +803,17 @@ export class App {
     return { tip, axis };
   }
 
+  /** The parts of the bur and handpiece that stop against matter (see moveBur). */
+  private burBody(): BurBody {
+    const bur = this.tools.bur;
+    return {
+      toleranceMm: tuning.drilling.penetrationMm.value,
+      neckRadiusMm: bur ? shankRadius(bur.shape) : 0,
+      reachMm: bur?.exposedLengthMm ?? 0,
+      headRadiusMm: this.tools.handpiece.headRadiusMm,
+    };
+  }
+
   /** View ray through a client-space point. */
   private viewRay(x: number, y: number): { origin: Vec3; dir: Vec3 } {
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -827,11 +857,32 @@ export class App {
       return;
     }
     if (!bur) return;
-    this.pose = this.computePose();
-    if (!this.pointer.pressed || !this.pose) {
+    const target = this.computePose();
+    this.debug.burTarget = target;
+    if (!this.pointer.pressed || !target) {
+      // Hovering: the bur rests on the matter, never in it.
+      if (target) {
+        const key = [
+          bur.id,
+          this.tools.handpiece.id,
+          ...target.tip.map((v) => Math.round(v * 100)),
+          ...target.axis.map((v) => Math.round(v * 2000)),
+          this.volEdits,
+        ].join(',');
+        if (key !== this.settleCache?.key)
+          this.settleCache = { key, pose: settleBur(this.vol, bur.shape, target, this.burBody()) };
+        this.pose = this.settleCache.pose;
+      } else this.pose = null;
+      this.burDrawn = null;
       this.rules.idle(this.simTime);
       return;
     }
+    // The hand gives the target; the bur goes there only through free or drilled space, and
+    // drills where it is drawn.
+    this.burDrawn = this.burDrawn
+      ? moveBur(this.vol, bur.shape, this.burDrawn, target, this.burBody())
+      : settleBur(this.vol, bur.shape, target, this.burBody());
+    this.pose = this.burDrawn;
     const force = this.pointer.pressure !== 0.5 ? this.pointer.pressure : this.tools.force;
     const r = applyDrill(this.vol, bur.shape, this.pose, dt, force, this.drillParams);
     let hard = 0;

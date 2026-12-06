@@ -59,6 +59,12 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 47\. **Geste de traction** : la traction part dans l'axe du manche, orientée par le glisser (45°). Convient-il, ou faut-il tirer seulement dans l'axe du manche ?
 48\. **Textes** (`content/ui.json`, `extraction`) : « bloqué par l'os : dégage l'axe de sortie (ostéotomie) ou change l'axe de traction » ; « bloqué par la 37 : change l'axe de traction ou sectionne davantage » ; « bloqué par un autre fragment : extrais d'abord l'autre fragment » ; « Avulsion terminée : toute la 38 a été extraite ». À relire.
 49\. **Choix du davier** : davier pour dent de sagesse si la 38 n'a pas été sectionnée, davier à racines dès qu'elle l'a été (même pour la couronne). Est-ce la bonne règle ?
+50\. **Séquence de section enseignée** : (a) couronne séparée à la jonction amélo-cémentaire, puis les deux racines (fusionnées) ensemble — c'est le modèle actuel (question 31) ; (b) couronne, puis séparation des racines entre elles, puis chaque racine ; (c) autre ?
+51\. **Racines courbes** : l'extraction est une translation (le fragment glisse en ligne droite). La courbure distale des racines (1,5 mm, validée) fait une contre-dépouille : dans le scénario de validation, le bloc des racines reste retenu par l'os même après une large ostéotomie. Faut-il (a) faire suivre au fragment la courbe de ses racines (rotation distale, comme à l'élévateur) ; (b) garder la translation et exiger la séparation des racines ou une ostéotomie ; (c) autre ?
+
+### Fraise : collision
+
+52\. **La fraise ne traverse plus la matière intacte** (votre demande) : contact toléré de 0,35 mm (la même valeur que l'enfoncement de la fraise, validée), col de la fraise jamais plus large que sa partie travaillante (une petite fraise boule a un col plus fin que sa boule). L'élévateur, le syndesmotome et le davier n'ont pas encore cette collision (ils se posent déjà sur la matière ou dans un trait). Convient-il ?
 
 ## Reste de la liste §14 (pas encore utilisé)
 

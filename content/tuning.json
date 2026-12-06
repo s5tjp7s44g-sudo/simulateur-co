@@ -70,7 +70,7 @@
     },
     "penetrationMm": {
       "value": 0.35,
-      "source": "réglage de jeu : enfoncement de la fraise sous la surface touchée"
+      "source": "réglage de jeu : enfoncement de la fraise sous la surface touchée ; c'est aussi le contact toléré de la fraise dessinée contre la matière intacte (demande de Binya le 6/12/2026)"
     },
     "defaultForce": {
       "value": 0.6,

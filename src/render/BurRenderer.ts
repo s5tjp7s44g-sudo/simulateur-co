@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BurPose, BurShape } from '../sim/bur';
+import { SHANK_RADIUS_MM, shankRadius, type BurPose, type BurShape } from '../sim/bur';
 
 /** Visual bur: working part + shank, oriented along the instrument axis. */
 export class BurRenderer {
@@ -16,7 +16,7 @@ export class BurRenderer {
 
   constructor() {
     // Unit length, scaled to reach the head of the handpiece.
-    const shankGeom = new THREE.CylinderGeometry(0.8, 0.8, 1, 16);
+    const shankGeom = new THREE.CylinderGeometry(SHANK_RADIUS_MM, SHANK_RADIUS_MM, 1, 16);
     shankGeom.translate(0, 0.5, 0);
     this.shank = new THREE.Mesh(shankGeom, this.metal);
     this.root.add(this.shank);
@@ -50,6 +50,9 @@ export class BurRenderer {
         g.translate(0, shape.length / 2, 0);
         this.shank.position.y = shape.length;
       }
+      const r = shankRadius(shape) / SHANK_RADIUS_MM;
+      this.shank.scale.x = r;
+      this.shank.scale.z = r;
       this.head = new THREE.Mesh(g, this.metal);
       this.root.add(this.head);
     }

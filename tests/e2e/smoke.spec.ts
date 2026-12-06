@@ -58,6 +58,11 @@ test('la caméra reste dans le cône d’accès après navigation', async ({ pag
   expect(ok).toBe(true);
 });
 
+type BurPose = { tip: number[]; axis: number[] };
+type BurDebug = {
+  simDebug: { pose: BurPose | null; burOverlap: (p: BurPose) => number[] };
+};
+
 type DrillDebug = { simDebug: { removedMm3: number; errors: { id: string }[] } };
 
 test('fraisage : retire du volume et signale le fraisage sans irrigation', async ({
@@ -85,9 +90,18 @@ test('fraisage : retire du volume et signale le fraisage sans irrigation', async
   await page.mouse.move(cx, cy);
   await page.mouse.down();
   // Keep drilling until the rule fires (simulated time may run slower than wall time on CI).
+  // The drawn bur never goes through intact matter (it only crosses what it has drilled).
+  let maxOverlap = 0;
   for (let i = 0; i < 150; i++) {
     await page.mouse.move(cx + Math.sin(i / 3) * 12, cy + Math.cos(i / 3) * 8);
     await page.waitForTimeout(80);
+    maxOverlap = Math.max(
+      maxOverlap,
+      await page.evaluate(() => {
+        const d = (window as unknown as BurDebug).simDebug;
+        return d.pose ? (d.burOverlap(d.pose)[0] ?? 0) : 0;
+      }),
+    );
     const fired = await page.evaluate(() =>
       (window as unknown as DrillDebug).simDebug.errors.some((e) => e.id === 'NO_IRRIGATION'),
     );
@@ -103,6 +117,7 @@ test('fraisage : retire du volume et signale le fraisage sans irrigation', async
     (window as unknown as DrillDebug).simDebug.errors.map((e) => e.id),
   );
   expect(ids).toContain('NO_IRRIGATION');
+  expect(maxOverlap).toBe(0);
   await expect(page.locator('#error-list li').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
