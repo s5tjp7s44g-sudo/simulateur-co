@@ -52,13 +52,49 @@
     {
       "id": "contra-angle",
       "name": "Contre-angle électrique",
-      "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2)."
+      "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2).",
+      "maxTiltDeg": {
+        "value": 90,
+        "source": "à valider : tête coudée, la fraise peut être presque perpendiculaire à l'axe du regard (angles d'attaque différents, remarque de Binya)"
+      }
     },
     {
       "id": "straight",
       "name": "Pièce à main droite électrique",
-      "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2)."
+      "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2).",
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "à valider : fraise dans l'axe du manche ; Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      }
     }
   ],
-  "defaultHandpiece": "contra-angle"
+  "defaultHandpiece": "contra-angle",
+  "elevators": [
+    {
+      "id": "elevator-straight",
+      "name": "Élévateur droit",
+      "shortcut": "4",
+      "bladeWidthMm": {
+        "value": 3.0,
+        "source": "à valider (dessin de la lame, sans effet sur la simulation en M2a)"
+      },
+      "use": "M2a : engagé dans le trait de section et tourné, il fracture le pont de dent lingual (réponse de Binya le 5/12/2026). Luxation en M2b.",
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      }
+    }
+  ],
+  "forceps": [
+    {
+      "id": "forceps-third-molar",
+      "name": "Davier pour dent de sagesse mandibulaire",
+      "note": "Jalon M2b (réponse de Binya le 5/12/2026)."
+    },
+    {
+      "id": "forceps-roots",
+      "name": "Davier à racines mandibulaires",
+      "note": "Jalon M2b, si la couronne a été fracturée (réponse de Binya le 5/12/2026)."
+    }
+  ]
 }

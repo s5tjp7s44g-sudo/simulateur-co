@@ -51,7 +51,8 @@
       "active": false,
       "name": "Compression du NAI à la luxation",
       "severity": "critique",
-      "sources": ["doi:10.1067/moe.2001.118284"]
+      "sources": ["doi:10.1067/moe.2001.118284"],
+      "note": "Retirée du simulateur à la demande de Binya (5/12/2026)."
     },
     {
       "id": "LINGUAL_NERVE",
@@ -80,10 +81,25 @@
     },
     {
       "id": "LINGUAL_PLATE_PERFORATION",
-      "active": false,
+      "active": true,
       "name": "Perforation ou fracture de la corticale linguale",
       "severity": "majeure",
-      "sources": ["doi:10.1007/s10006-025-01386-8", "doi:10.1007/s12663-022-01835-x"]
+      "sources": ["doi:10.1007/s10006-025-01386-8", "doi:10.1007/s12663-022-01835-x"],
+      "steps": ["ostéotomie", "odontosection", "luxation"],
+      "detection": "M2a : la fraise entame la surface externe de la corticale linguale (perforation). La fracture par force linguale sur une corticale fine viendra en M2b.",
+      "consequence": "Corticale linguale perforée : le nerf lingual, juste en dedans, est exposé, et un fragment peut être poussé vers l'espace sous-mandibulaire.",
+      "explanation": "Pas de fraisage côté lingual : la corticale linguale est fine en regard de la 38 et le nerf lingual est au contact. À valider par Binya."
+    },
+    {
+      "id": "LINGUAL_SECTION_THROUGH",
+      "active": true,
+      "name": "Trait de section mené jusqu'à la face linguale",
+      "steps": ["odontosection"],
+      "severity": "majeure",
+      "detection": "La fraise entame la face linguale de la 38 (le trait traverse la dent au lieu de laisser une fine épaisseur linguale).",
+      "consequence": "La fraise sort de la dent côté lingual : risque pour la corticale linguale et le nerf lingual.",
+      "explanation": "La fraise n'est pas menée jusqu'en lingual : on laisse une petite épaisseur de dent côté lingual et on termine par une fracture contrôlée au levier (règle donnée par Binya le 5/12/2026). Gravité à valider.",
+      "sources": ["validé par Binya le 5/12/2026 (règle) ; Spec §5 étape 4 ; gravité à valider"]
     },
     {
       "id": "DISPLACEMENT_SUBMANDIBULAR",

@@ -1,5 +1,5 @@
 import ui from '../../content/ui.json';
-import { BURS, HANDPIECES, type ToolState } from '../tools/ToolState';
+import { BURS, ELEVATORS, HANDPIECES, type ToolState } from '../tools/ToolState';
 import type { ErrorRecord } from '../sim/events';
 
 export interface TrayCallbacks {
@@ -7,6 +7,9 @@ export interface TrayCallbacks {
   onHandpiece(id: string): void;
   onIrrigation(on: boolean): void;
   onForce(f: number): void;
+  /** Toggle the latched tilt mode (touch: "Incliner" then drag). */
+  onTiltMode(on: boolean): void;
+  onStraighten(): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -28,6 +31,11 @@ export class Tray {
   private forceInput: HTMLInputElement;
   private forceValue: HTMLElement;
   private note: HTMLElement;
+  private tiltBtn: HTMLButtonElement;
+  private tiltValue: HTMLElement;
+  private fragmentsLine: HTMLElement;
+  private elevatorLine: HTMLElement;
+  private tiltLatched = false;
   private errorList: HTMLElement;
   private toasts: HTMLElement;
   readonly removed: HTMLElement;
@@ -54,7 +62,32 @@ export class Tray {
     };
     mk(null, ui.tray.navigation, '0');
     for (const b of BURS) mk(b.id, b.name, b.shortcut);
+    for (const e of ELEVATORS) mk(e.id, e.name, e.shortcut);
     tray.append(burs);
+
+    // Instrument tilt (Spec §7: key A + drag, or "Incliner" button + drag on touch screens).
+    const tilt = el('div', { class: 'group tilt', role: 'group', 'aria-label': ui.tray.tilt });
+    this.tiltBtn = el('button', {
+      class: 'btn tool small',
+      id: 'btn-tilt',
+      'aria-pressed': 'false',
+      title: ui.tray.tiltHint,
+    });
+    this.tiltBtn.append(el('kbd', {}, 'A'), el('span', {}, ui.tray.tilt));
+    this.tiltBtn.addEventListener('click', () => {
+      this.tiltLatched = !this.tiltLatched;
+      cb.onTiltMode(this.tiltLatched);
+      this.refresh();
+    });
+    const straighten = el(
+      'button',
+      { class: 'btn tool small', id: 'btn-straighten' },
+      ui.tray.straighten,
+    );
+    straighten.addEventListener('click', () => cb.onStraighten());
+    tilt.append(this.tiltBtn, straighten);
+    this.tiltValue = el('p', { class: 'removed', id: 'tilt-value' });
+    tray.append(tilt, this.tiltValue);
 
     tray.append(el('h3', {}, ui.tray.handpiece));
     const hp = el('div', { class: 'group', role: 'group', 'aria-label': ui.tray.handpiece });
@@ -87,8 +120,10 @@ export class Tray {
     );
     tray.append(forceLabel, this.forceInput);
     this.removed = el('p', { class: 'removed', 'aria-live': 'off' });
+    this.fragmentsLine = el('p', { class: 'removed', id: 'fragments' });
+    this.elevatorLine = el('p', { class: 'removed', id: 'elevator-turn', hidden: '' });
     this.note = el('p', { class: 'note', hidden: '' }, ui.tray.flapNote);
-    tray.append(this.removed, this.note);
+    tray.append(this.removed, this.fragmentsLine, this.elevatorLine, this.note);
 
     const log = el('section', { class: 'errors', 'aria-label': ui.errorsPanel.title });
     log.append(el('h2', {}, ui.errorsPanel.title));
@@ -105,14 +140,35 @@ export class Tray {
   refresh(): void {
     const s = this.state;
     for (const [id, b] of this.burButtons)
-      b.setAttribute('aria-pressed', String((s.burId ?? 'none') === id));
+      b.setAttribute('aria-pressed', String((s.toolId ?? 'none') === id));
     for (const [id, b] of this.hpButtons)
       b.setAttribute('aria-pressed', String(s.handpieceId === id));
     this.irrigationBtn.textContent = s.irrigation ? ui.tray.irrigationOn : ui.tray.irrigationOff;
     this.irrigationBtn.setAttribute('aria-pressed', String(s.irrigation));
     this.forceInput.value = String(Math.round(s.force * 100));
     this.forceValue.textContent = `${Math.round(s.force * 100)} %`;
-    this.note.hidden = s.burId === null;
+    this.note.hidden = s.toolId === null;
+    this.tiltBtn.setAttribute('aria-pressed', String(this.tiltLatched));
+    this.tiltValue.textContent = `${ui.tray.tiltValue} : ${Math.round((s.tiltAngle * 180) / Math.PI)}°`;
+  }
+
+  setFragments(n: number): void {
+    this.fragmentsLine.textContent = `${ui.tray.fragments} : ${n}`;
+  }
+
+  /** Elevator rotation while engaged (null = hide). */
+  setElevatorTurn(deg: number | null): void {
+    this.elevatorLine.hidden = deg === null;
+    if (deg !== null)
+      this.elevatorLine.textContent = `${ui.tray.elevatorTurn} : ${Math.round(deg)}°`;
+  }
+
+  /** Neutral information (not an error). */
+  info(text: string): void {
+    const toast = el('div', { class: 'toast reminder info' });
+    toast.append(el('strong', {}, text));
+    this.toasts.append(toast);
+    setTimeout(() => toast.remove(), 5000);
   }
 
   setRemoved(mm3: number): void {

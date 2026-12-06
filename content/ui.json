@@ -1,6 +1,6 @@
 {
   "title": "Simulateur — avulsion de 38 incluse",
-  "milestone": "Jalon M1 : fraisage",
+  "milestone": "Jalon M2a : odontosection",
   "loading": "Préparation du cas…",
   "loadingMeshing": "Construction des surfaces…",
   "loadError": "Impossible de charger le cas :",
@@ -11,7 +11,7 @@
     "softTissueTransparent": "Gencive transparente",
     "boneTransparent": "Os transparent",
     "canal": "Canal mandibulaire (transparence)",
-    "landmarks": "Repères (nerf lingual, axes)"
+    "landmarks": "Repères (nerf lingual, axes, plan de section proposé)"
   },
   "resetView": "Recentrer la vue",
   "help": "Commandes",
@@ -29,13 +29,20 @@
   "helpText": [
     [
       "Choisir un instrument",
-      "Plateau à gauche, ou touches 1–3 (0 = navigation)",
+      "Plateau à gauche, ou touches 1–4 (0 = navigation)",
       "Plateau d'instruments"
     ],
     [
       "Fraiser",
-      "Clic gauche maintenu + glisser (l'axe de la fraise suit la vue)",
+      "Clic gauche maintenu + glisser",
       "1 doigt ou stylet (la pression du stylet règle la force)"
+    ],
+    ["Incliner l'instrument", "Touche A maintenue + glisser", "Bouton « Incliner » puis glisser"],
+    ["Redresser l'instrument", "Bouton « Redresser »", "Bouton « Redresser »"],
+    [
+      "Élévateur : fracturer le pont lingual",
+      "Clic maintenu dans le trait de section + glisser à gauche ou à droite (rotation)",
+      "1 doigt dans le trait + glisser (rotation)"
     ],
     ["Force", "Molette pendant le fraisage, ou curseur", "Curseur, ou pression du stylet"],
     ["Irrigation", "Touche I, ou bouton", "Bouton"],
@@ -58,7 +65,13 @@
     "irrigationOff": "Irrigation : arrêt",
     "force": "Force",
     "flapNote": "Lambeau simulé : la gencive est masquée et ignorée par la fraise (incision et lambeau au jalon M3).",
-    "removed": "Volume retiré"
+    "removed": "Volume retiré",
+    "tilt": "Incliner",
+    "tiltHint": "Touche A maintenue + glisser",
+    "straighten": "Redresser",
+    "tiltValue": "Inclinaison",
+    "fragments": "Fragments de la 38",
+    "elevatorTurn": "Rotation de l'élévateur"
   },
   "errorsPanel": {
     "title": "Erreurs détectées",
@@ -73,5 +86,11 @@
   "reminders": {
     "title": "Rappel",
     "wrongBur": "Sûr de ta fraise ?"
+  },
+  "section": {
+    "fractured": "Fracture contrôlée : la 38 est maintenant en {n} fragments.",
+    "tooThick": "Le pont de dent est trop épais pour être fracturé : approfondis le trait.",
+    "noTooth": "Engage l'élévateur dans le trait de section.",
+    "title": "Odontosection"
   }
 }

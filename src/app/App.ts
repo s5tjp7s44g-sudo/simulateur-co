@@ -5,13 +5,14 @@ import errorsJson from '../../content/errors.json';
 import { loadCase, type CaseInfo, type Vec3 } from '../anatomy/caseFormat';
 import { VoxelVolume } from '../anatomy/VoxelVolume';
 import { BONE_TISSUE, HARD_TISSUE, TOOTH38_TISSUE } from '../sim/drilling';
-import { LABEL_TO_GROUP, RENDER_GROUP_COUNT } from '../anatomy/labels';
+import { LABEL_TO_GROUP, RENDER_GROUP_COUNT, RenderGroup } from '../anatomy/labels';
 import { ConstrainedCamera } from '../camera/ConstrainedCamera';
 import { PointerInput } from '../input/PointerInput';
 import { MeshPool } from '../meshing/MeshPool';
 import { VolumeRenderer } from '../render/VolumeRenderer';
 import { buildLandmarks } from '../render/LandmarksRenderer';
 import { BurRenderer } from '../render/BurRenderer';
+import { ElevatorRenderer } from '../render/ElevatorRenderer';
 import { FixedStepLoop } from './FixedStepLoop';
 import { Ui } from './ui';
 import { Tray } from './tray';
@@ -24,12 +25,20 @@ import {
   type DrillParams,
   type VoxelBox,
 } from '../sim/drilling';
-import { raycastVolume, type RayHit } from '../sim/raycast';
+import { axialEntry, raycastVolume, type RayHit } from '../sim/raycast';
 import type { BurPose } from '../sim/bur';
-import { EventBus, type ErrorRecord, type ReminderEvent, type SimEvents } from '../sim/events';
+import {
+  EventBus,
+  type ErrorRecord,
+  type FractureEvent,
+  type ReminderEvent,
+  type SimEvents,
+} from '../sim/events';
+import { fragments, toothBox, tryFracture } from '../sim/fragments';
+import { buildWatchMask } from '../sim/lingualMasks';
 import { RuleEngine, type ErrorDef } from '../rules/RuleEngine';
 import { Reminders } from '../rules/Reminders';
-import { BURS, ToolState } from '../tools/ToolState';
+import { BURS, ELEVATORS, ToolState } from '../tools/ToolState';
 
 const SIM_DT = 1 / 60;
 const ALL_GROUPS = Array.from({ length: RENDER_GROUP_COUNT }, (_, i) => i);
@@ -48,6 +57,15 @@ export interface AppDebug {
   reminders?: ReminderEvent[];
   remeshMs?: number;
   tools?: ToolState;
+  /** Fragments of the 38 (pieces of at least tuning.section.minFragmentMm3). */
+  fragments?: number;
+  fractures?: FractureEvent[];
+  /** Current elevator turn (degrees) while engaged, else null. */
+  elevatorTurnDeg?: number | null;
+  /** Current instrument pose (tip and axis), if any. */
+  pose?: BurPose | null;
+  /** Client-space position of a world point (mm), for tests and screenshots. */
+  project?: (p: Vec3) => [number, number];
   /** Label under a client-space point (soft tissue ignored), or null. */
   pickLabel?: (clientX: number, clientY: number) => number | null;
 }
@@ -63,6 +81,7 @@ export class App {
   private cam!: ConstrainedCamera;
   private volumeRenderer = new VolumeRenderer();
   private burRenderer = new BurRenderer();
+  private elevatorRenderer = new ElevatorRenderer();
   private landmarks: THREE.Group | null = null;
   private ui: Ui;
   private tray: Tray;
@@ -82,6 +101,24 @@ export class App {
   private raycaster = new THREE.Raycaster();
   private frames = 0;
   private fpsT0 = performance.now();
+  /** Bounding box of the 38 (fragments and fracture work inside it). */
+  private tooth: VoxelBox | null = null;
+  private minFragmentVoxels = 1;
+  private fragmentsDirty = false;
+  private fragmentsT = 0;
+  private fractures: FractureEvent[] = [];
+  /** Elevator engaged in the groove: fixed tip and axis, turn from the horizontal drag. */
+  private elevator: {
+    tip: Vec3;
+    axis: Vec3;
+    x0: number;
+    turnDeg: number;
+    attempted: boolean;
+  } | null = null;
+  /** Tilted instrument: depth along the view ray, fixed while the button is held. */
+  private pressDepth: number | null = null;
+  private tiltKey = false;
+  private tiltLatched = false;
 
   constructor(private readonly root: HTMLElement) {
     const canvas = document.createElement('canvas');
@@ -103,7 +140,12 @@ export class App {
     const head = new THREE.DirectionalLight(0xffffff, 1.6);
     head.position.set(0.3, 0.5, 1);
     this.camera3.add(head);
-    this.scene.add(this.camera3, this.volumeRenderer.root, this.burRenderer.root);
+    this.scene.add(
+      this.camera3,
+      this.volumeRenderer.root,
+      this.burRenderer.root,
+      this.elevatorRenderer.root,
+    );
 
     const d = tuning.drilling;
     this.drillParams = {
@@ -137,6 +179,12 @@ export class App {
       return hit ? hit.label : null;
     };
     this.debug.tools = this.tools;
+    this.debug.fractures = this.fractures;
+    this.debug.project = (p) => {
+      const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.camera3);
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      return [rect.left + ((v.x + 1) / 2) * rect.width, rect.top + ((1 - v.y) / 2) * rect.height];
+    };
 
     this.ui = new Ui(root, {
       onSoftTissue: (mode) => {
@@ -157,9 +205,18 @@ export class App {
       onResetView: () => this.cam?.reset(),
     });
     this.tray = new Tray(root, this.tools, {
-      onBur: (id) => this.selectBur(id),
+      onBur: (id) => this.selectTool(id),
       onHandpiece: (id) => {
         this.tools.handpieceId = id;
+        this.tools.clampTilt();
+        this.tray.refresh();
+      },
+      onTiltMode: (on) => {
+        this.tiltLatched = on;
+        this.syncTiltMode();
+      },
+      onStraighten: () => {
+        this.tools.setTilt(0, 0);
         this.tray.refresh();
       },
       onIrrigation: (on) => this.setIrrigation(on),
@@ -173,6 +230,7 @@ export class App {
     this.bus.on('reminder', (r) => this.tray.addReminder(r.id));
 
     const rot = tuning.input.rotateRadPerPx.value;
+    const tiltK = tuning.input.tiltRadPerPx.value;
     this.input = new PointerInput(
       canvas,
       {
@@ -184,6 +242,12 @@ export class App {
           this.cam.pan(dx / h, dy / h, viewH);
         },
         zoom: (f) => this.cam?.zoom(f),
+        tilt: (dx, dy) => {
+          // The handle follows the drag (screen y grows downwards); the tip stays in place.
+          const [tx, ty] = this.tools.tilt;
+          this.tools.setTilt(tx + dx * tiltK, ty - dy * tiltK);
+          this.tray.refresh();
+        },
         twist: (a) => this.cam?.twist(a),
         force: (steps) => {
           this.tools.setForce(this.tools.force + steps * tuning.input.forcePerWheelStep.value);
@@ -200,6 +264,8 @@ export class App {
       tuning.input.zoomPerWheelStep.value,
     );
     canvas.addEventListener('pointermove', (e) => {
+      // While tilting, the tip stays where it was.
+      if (this.input.tilting) return;
       this.pointer.x = e.clientX;
       this.pointer.y = e.clientY;
       this.pointer.inside = true;
@@ -210,10 +276,22 @@ export class App {
       if (e.key === 'r' || e.key === 'R') this.cam?.reset();
       if (e.key === 'Escape') this.ui.showHelp(false);
       if (e.key === 'i' || e.key === 'I') this.setIrrigation(!this.tools.irrigation);
-      if (e.key === '0') this.selectBur(null);
-      const bur = BURS.find((b) => b.shortcut === e.key);
-      if (bur) this.selectBur(bur.id);
+      if ((e.key === 'a' || e.key === 'A') && !e.repeat) {
+        this.tiltKey = true;
+        this.syncTiltMode();
+      }
+      if (e.key === '0') this.selectTool(null);
+      const tool = [...BURS, ...ELEVATORS].find((b) => b.shortcut === e.key);
+      if (tool) this.selectTool(tool.id);
     });
+    const releaseTiltKey = () => {
+      this.tiltKey = false;
+      this.syncTiltMode();
+    };
+    window.addEventListener('keyup', (e: KeyboardEvent) => {
+      if (e.key === 'a' || e.key === 'A') releaseTiltKey();
+    });
+    window.addEventListener('blur', releaseTiltKey);
     window.addEventListener('resize', () => this.resize());
     this.resize();
     this.renderer.setAnimationLoop((t) => this.frame(t));
@@ -236,6 +314,15 @@ export class App {
         panLimit: c.panLimitMm.value,
       });
       this.debug.camera = this.cam;
+
+      // Lingual watch masks and the 38's box, from the intact case (M2a).
+      this.drillParams.watch = buildWatchMask(vol);
+      this.tooth = toothBox(vol);
+      this.minFragmentVoxels = Math.max(
+        1,
+        Math.round(tuning.section.minFragmentMm3.value / vol.spacing ** 3),
+      );
+      this.updateFragments();
 
       this.landmarks = buildLandmarks(info.landmarks);
       this.landmarks.visible = false;
@@ -261,8 +348,11 @@ export class App {
     }
   }
 
-  private selectBur(id: string | null): void {
-    this.tools.burId = id;
+  private selectTool(id: string | null): void {
+    this.tools.toolId = id;
+    this.tools.clampTilt();
+    this.elevator = null;
+    this.pressDepth = null;
     this.input.toolActive = id !== null;
     if (id !== null) {
       // M1: the flap is simulated: hide the gingiva (soft tissue arrives in M3).
@@ -271,28 +361,95 @@ export class App {
     this.tray.refresh();
   }
 
+  private syncTiltMode(): void {
+    this.input.tiltMode = this.tiltKey || this.tiltLatched;
+  }
+
+  private updateFragments(): void {
+    if (!this.vol || !this.tooth) return;
+    const n = fragments(this.vol, this.tooth, this.minFragmentVoxels).length;
+    this.debug.fragments = n;
+    this.tray.setFragments(n);
+    this.fragmentsDirty = false;
+    this.fragmentsT = performance.now();
+  }
+
   private setIrrigation(on: boolean): void {
     this.tools.irrigation = on;
     this.tray.refresh();
   }
 
-  /** Bur pose under the pointer: tip on the first hard surface, axis along the view ray. */
+  /**
+   * Instrument axis (handle → tip): the view ray, tilted by the instrument tilt. The tilt
+   * vector is the direction the handle moves on screen, so the tip direction goes the other way.
+   */
+  private toolAxis(view: Vec3): Vec3 {
+    const [tx, ty] = this.tools.tilt;
+    const a = Math.hypot(tx, ty);
+    if (a < 1e-6) return view;
+    const m = this.camera3.matrixWorld.elements;
+    // Handle direction on screen (camera right/up), made perpendicular to this view ray (off the
+    // screen centre, the ray is not perpendicular to them), so the angle is exactly |tilt|.
+    const side: Vec3 = [0, 0, 0];
+    for (let q = 0; q < 3; q++) side[q] = tx * (m[q] as number) + ty * (m[4 + q] as number);
+    const k = side[0] * view[0] + side[1] * view[1] + side[2] * view[2];
+    for (let q = 0; q < 3; q++) side[q] = (side[q] as number) - k * (view[q] as number);
+    const sn = Math.hypot(side[0], side[1], side[2]);
+    if (sn < 1e-9) return view;
+    const s = Math.sin(a) / sn;
+    const c = Math.cos(a);
+    return [c * view[0] - s * side[0], c * view[1] - s * side[1], c * view[2] - s * side[2]];
+  }
+
+  /**
+   * Instrument pose under the pointer: tip just below the first hard surface, axis along the
+   * (tilted) instrument axis. When tilted, the instrument comes in along its own axis, from
+   * outside the matter (see axialEntry): a wall in the way is met first.
+   */
   private computePose(): BurPose | null {
-    const bur = this.tools.bur;
-    if (!bur || !this.vol || !this.pointer.inside) return null;
-    const hit = this.rayFromClient(this.pointer.x, this.pointer.y);
-    if (!hit) return null;
-    const dir = hit.dir;
+    if (!this.tools.toolId || !this.vol || !this.pointer.inside) return null;
+    const ray = this.viewRay(this.pointer.x, this.pointer.y);
+    const hit = raycastVolume(this.vol, ray.origin, ray.dir);
+    const axis = this.toolAxis(ray.dir);
+    let entry: Vec3 | null;
+    if (axis === ray.dir) {
+      this.pressDepth = null;
+      if (!hit) return null;
+      entry = hit.point;
+    } else {
+      // Tilted: while pressed, the pointer moves the instrument at the depth (along the view
+      // ray) where it was pressed, and the instrument only advances along its own axis. Without
+      // this, the target point sinks along the view ray as matter goes, dragging the whole bur
+      // sideways through the bone.
+      let p: Vec3;
+      if (this.pointer.pressed) {
+        if (this.pressDepth === null) {
+          if (!hit) return null;
+          this.pressDepth = hit.distance;
+        }
+        const d = this.pressDepth;
+        p = [
+          ray.origin[0] + ray.dir[0] * d,
+          ray.origin[1] + ray.dir[1] * d,
+          ray.origin[2] + ray.dir[2] * d,
+        ];
+      } else {
+        this.pressDepth = null;
+        if (!hit) return null;
+        p = hit.point;
+      }
+      entry = axialEntry(this.vol, p, axis, tuning.section.axialBackMm.value);
+    }
+    if (!entry) return null;
     const pen = tuning.drilling.penetrationMm.value;
     return {
-      tip: [hit.point[0] + dir[0] * pen, hit.point[1] + dir[1] * pen, hit.point[2] + dir[2] * pen],
-      axis: dir,
+      tip: [entry[0] + axis[0] * pen, entry[1] + axis[1] * pen, entry[2] + axis[2] * pen],
+      axis,
     };
   }
 
-  /** Ray-march the volume along the view ray through a client-space point. */
-  private rayFromClient(x: number, y: number): (RayHit & { dir: Vec3 }) | null {
-    if (!this.vol) return null;
+  /** View ray through a client-space point. */
+  private viewRay(x: number, y: number): { origin: Vec3; dir: Vec3 } {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(
       ((x - rect.left) / rect.width) * 2 - 1,
@@ -301,9 +458,14 @@ export class App {
     this.raycaster.setFromCamera(ndc, this.camera3);
     const o = this.raycaster.ray.origin;
     const d = this.raycaster.ray.direction;
-    const dir: Vec3 = [d.x, d.y, d.z];
-    const hit = raycastVolume(this.vol, [o.x, o.y, o.z], dir);
-    return hit ? { ...hit, dir } : null;
+    return { origin: [o.x, o.y, o.z], dir: [d.x, d.y, d.z] };
+  }
+
+  /** Ray-march the volume along the view ray through a client-space point. */
+  private rayFromClient(x: number, y: number): RayHit | null {
+    if (!this.vol) return null;
+    const { origin, dir } = this.viewRay(x, y);
+    return raycastVolume(this.vol, origin, dir);
   }
 
   /** One fixed simulation step (deterministic given the inputs of the step). */
@@ -311,11 +473,18 @@ export class App {
     this.simTime += dt;
     const bur = this.tools.bur;
     // No drilling before the initial meshing is done (avoids racing the first full mesh job).
-    if (!bur || !this.vol || !this.cam || !this.debug.ready) {
+    if (!this.tools.toolId || !this.vol || !this.cam || !this.debug.ready) {
       this.pose = null;
+      this.elevator = null;
       this.rules.idle(this.simTime);
       return;
     }
+    if (this.tools.elevator) {
+      this.elevatorStep();
+      this.rules.idle(this.simTime);
+      return;
+    }
+    if (!bur) return;
     this.pose = this.computePose();
     if (!this.pointer.pressed || !this.pose) {
       this.rules.idle(this.simTime);
@@ -352,10 +521,76 @@ export class App {
       burTissue: bur.tissue,
       minDist37: r.minDist37,
       minDistCanal: r.minDistCanal,
+      watchHits: r.watchHits,
     };
+    if (tooth > 0) this.fragmentsDirty = true;
     this.bus.emit('drillStep', ev);
     this.rules.onDrillStep(ev, dt);
     this.reminders.onDrillStep(ev, dt);
+  }
+
+  /**
+   * Elevator (M2a): pressed on the groove, it stays where it was engaged; the horizontal drag
+   * turns it. Past the fracture angle, one attempt per press to break the lingual bridge.
+   */
+  private elevatorStep(): void {
+    if (!this.pointer.pressed) {
+      this.elevator = null;
+      this.pose = this.computePose();
+      return;
+    }
+    if (!this.elevator) {
+      const pose = this.computePose();
+      this.pose = pose;
+      if (!pose) return;
+      this.elevator = {
+        tip: pose.tip,
+        axis: pose.axis,
+        x0: this.pointer.x,
+        turnDeg: 0,
+        attempted: false,
+      };
+    }
+    const e = this.elevator;
+    const S = tuning.section;
+    const turn = (this.pointer.x - e.x0) * S.elevatorTurnDegPerPx.value;
+    e.turnDeg = Math.max(-90, Math.min(90, turn));
+    this.pose = { tip: e.tip, axis: e.axis };
+    if (!e.attempted && Math.abs(e.turnDeg) >= S.fractureTurnDeg.value) {
+      e.attempted = true;
+      this.attemptFracture(e.tip);
+    }
+  }
+
+  private attemptFracture(tip: Vec3): void {
+    if (!this.vol || !this.tooth) return;
+    const S = tuning.section;
+    const r = tryFracture(this.vol, this.tooth, tip, {
+      maxBridgeMm: S.maxBridgeMm.value,
+      reachMm: S.elevatorReachMm.value,
+      minCoreVoxels: this.minFragmentVoxels,
+    });
+    const before = this.debug.fragments ?? 1;
+    if (r.status === 'fractured') {
+      this.dirtyBox = unionBox(this.dirtyBox, r.changed);
+      this.dirtyGroups.add(RenderGroup.Tooth38);
+      this.updateFragments();
+      const n = this.debug.fragments ?? 0;
+      // Safety net: a crack that only chips off debris is not announced as a fracture.
+      this.tray.info(
+        n > before ? ui.section.fractured.replace('{n}', String(n)) : ui.section.tooThick,
+      );
+    } else {
+      this.tray.info(r.status === 'too-thick' ? ui.section.tooThick : ui.section.noTooth);
+    }
+    const ev: FractureEvent = {
+      t: this.simTime,
+      position: tip,
+      status: r.status,
+      fragments: this.debug.fragments ?? 0,
+    };
+    this.fractures.push(ev);
+    this.bus.emit('fracture', ev);
   }
 
   /** Send edited voxels to the workers and remesh the affected chunks (one job at a time). */
@@ -409,7 +644,29 @@ export class App {
     }
     this.loop.advance(tMs / 1000);
     this.flushRemesh();
-    this.burRenderer.update(this.tools.bur?.shape ?? null, this.pose, this.pointer.pressed);
+    // Fragment count after drilling the 38: a full pass over the tooth box, so not every frame
+    // (once a second while drilling, soon after release).
+    if (
+      this.fragmentsDirty &&
+      performance.now() - this.fragmentsT >= (this.pointer.pressed ? 1000 : 200)
+    )
+      this.updateFragments();
+    const elev = this.tools.elevator;
+    this.burRenderer.update(
+      elev ? null : (this.tools.bur?.shape ?? null),
+      this.pose,
+      this.pointer.pressed,
+    );
+    this.elevatorRenderer.update(
+      elev ? elev.bladeWidthMm : null,
+      this.pose?.tip ?? null,
+      this.pose?.axis ?? null,
+      ((this.elevator?.turnDeg ?? 0) * Math.PI) / 180,
+      this.elevator !== null,
+    );
+    this.debug.elevatorTurnDeg = this.elevator ? this.elevator.turnDeg : null;
+    this.debug.pose = this.pose;
+    this.tray.setElevatorTurn(this.elevator ? this.elevator.turnDeg : null);
     this.debug.removedMm3 = this.removedTotal;
     this.tray.setRemoved(this.removedTotal);
     this.renderer.render(this.scene, this.camera3);

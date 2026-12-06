@@ -1,6 +1,6 @@
 # Questions cliniques pour Binya
 
-Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les valeurs vivent dans `content/*.json` (champ `source`). Captures : `docs/validation/m0/` et `docs/validation/m1/`.
+Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les valeurs vivent dans `content/*.json` (champ `source`). Captures : `docs/validation/m0/`, `docs/validation/m1/` et `docs/validation/m2a/`.
 
 ## Réponses reçues le 5/12/2026 et suites données
 
@@ -32,6 +32,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 | 30          | Turbine à air                                   | Ne pas proposer l'option du tout.                                                                                                                            | Retirée du plateau ; l'erreur `AIR_TURBINE` est désactivée (elle reste dans le catalogue de la Spec §9).                                                                                                                                                                                                                             |
 | 15 (M2)     | Fin de l'odontosection, instruments de luxation | Fracture contrôlée au levier ; élévateur droit ; davier pour dent de sagesse mandibulaire, ou davier à racines mandibulaires si la couronne a été fracturée. | Pris en compte pour M2 (`content/tools.json`). Point d'appui de l'élévateur : **os de la crête mésio-vestibulaire ou os vestibulaire dégagé, les deux acceptés** (réponse c). Appui sur la 37 = erreur (Spec §5, étape 5 : « jamais sur la 37 »).                                                                                    |
 | 15 bis (M2) | Pourquoi une fracture contrôlée                 | La fraise n'est pas menée jusqu'en lingual : on laisse une petite partie de dent côté lingual et on termine au levier.                                       | M2 : le trait de section laisse un pont de dent lingual ; l'élévateur engagé dans le trait le fracture si le pont est assez fin (épaisseur limite à valider). Fraiser jusqu'à la face linguale sera signalé (risque pour la corticale et le nerf lingual).                                                                           |
+| M2a         | Compression du NAI                              | Enlever cette erreur.                                                                                                                                        | Fait : `IAN_COMPRESSION` désactivée.                                                                                                                                                                                                                                                                                                 |
 
 ## Questions ouvertes
 
@@ -40,6 +41,15 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 ### Jalon M1 (fraisage)
 
 26\. **Textes des erreurs** (`content/errors.json`) : nom, conséquence, explication et gravité (critique / majeure) des 3 erreurs actives (nerf alvéolaire inférieur, lésion de la 37, absence d'irrigation). À relire et corriger.
+
+### Jalon M2a (odontosection)
+
+31\. **Plan de section** : le disque violet (option « Repères ») passe par la ligne cervicale de la 38, perpendiculaire à son grand axe (couronne d'un côté, racines de l'autre). Est-ce le trait que tu enseignes pour une 38 mésio-angulée à 45° ? Sinon : hauteur, orientation, ou section de la couronne en deux ?
+32\. **Épaisseur du pont lingual** que l'élévateur peut fracturer : 2 mm proposés. Au-delà, message « Le pont de dent est trop épais pour être fracturé : approfondis le trait. »
+33\. **Inclinaison maximale** de l'instrument par rapport à la ligne de vue : contre-angle 90°, pièce à main droite 30°, élévateur 30°. Réalistes dans le cône d'accès ?
+34\. **« Trait de section mené jusqu'à la face linguale »** : nouvelle erreur, gravité « majeure » proposée. Erreur, ou simple rappel comme « Sûr de ta fraise ? » ?
+35\. **« Perforation de la corticale linguale »** : détectée dès que la fraise entame la surface externe de la corticale linguale. Textes à relire (`content/errors.json`).
+36\. **Élévateur droit** : lame de 3 mm de large, rotation de 20° pour tenter la fracture. Ça te va ?
 
 ## Reste de la liste §14 (pas encore utilisé)
 

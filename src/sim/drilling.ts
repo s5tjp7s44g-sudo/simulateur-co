@@ -13,6 +13,8 @@ export interface DrillParams {
   speedByLabel: Float32Array;
   /** Distance (mm) around the bur within which protected structures are reported. */
   watchMargin: number;
+  /** Optional per-voxel flags (see lingualMasks.ts): OR-ed into `watchHits` when cut. */
+  watch?: Uint8Array;
 }
 
 export interface VoxelBox {
@@ -39,6 +41,8 @@ export interface DrillResult {
   minDistCanal: number;
   /** Labels of the voxels that were modified (to remesh only the affected render groups). */
   labelsTouched: Set<number>;
+  /** OR of the `watch` flags of the voxels that lost matter. */
+  watchHits: number;
 }
 
 const SOLID = 127.5;
@@ -110,6 +114,8 @@ export function applyDrill(
   let ck1 = -Infinity;
   const amount = p.baseRate * force * dt;
   const labelsTouched = new Set<number>();
+  const watch = p.watch;
+  let watchHits = 0;
 
   for (let k = k0; k < k1; k++) {
     const z = oz + k * h;
@@ -138,6 +144,7 @@ export function applyDrill(
         if (nextByte === 0) vol.labels[idx] = Label.Air;
         removedMm3[label] = (removedMm3[label] as number) + ((dens - nextByte) / 255) * voxMm3;
         labelsTouched.add(label);
+        if (watch) watchHits |= watch[idx] as number;
         if (i < ci0) ci0 = i;
         if (j < cj0) cj0 = j;
         if (k < ck0) ck0 = k;
@@ -156,6 +163,7 @@ export function applyDrill(
     minDist37: minDist37 - half,
     minDistCanal: minDistCanal - half,
     labelsTouched,
+    watchHits,
   };
 }
 

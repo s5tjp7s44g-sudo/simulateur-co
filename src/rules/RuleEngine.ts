@@ -1,11 +1,14 @@
 /**
- * Error rules (Spec §9). M1 covers IAN_CONTACT, ADJACENT_TOOTH, NO_IRRIGATION.
+ * Error rules (Spec §9). M1 covers IAN_CONTACT, ADJACENT_TOOTH, NO_IRRIGATION; M2a adds
+ * LINGUAL_PLATE_PERFORATION and LINGUAL_SECTION_THROUGH (lingual watch masks).
+ * (IAN_COMPRESSION is not checked: removed by Binya.)
  * (AIR_TURBINE is not checked: the air turbine is not offered, Binya's choice.)
  * Texts and severities come from content/errors.json; thresholds from content/tuning.json.
  * An error is recorded once per "episode": the condition must be absent for `cooldown`
  * seconds before the same error can be recorded again.
  */
 import type { DrillStepEvent, ErrorRecord } from '../sim/events';
+import { WATCH_LINGUAL_CORTEX, WATCH_LINGUAL_TOOTH_FACE } from '../sim/lingualMasks';
 
 export interface ErrorDef {
   id: string;
@@ -53,6 +56,8 @@ export class RuleEngine {
       this.lastDryT = e.t;
     }
     this.check('NO_IRRIGATION', dry && this.dryDrillingSeconds >= this.p.noIrrigationSeconds, e);
+    this.check('LINGUAL_PLATE_PERFORATION', (e.watchHits & WATCH_LINGUAL_CORTEX) !== 0, e);
+    this.check('LINGUAL_SECTION_THROUGH', (e.watchHits & WATCH_LINGUAL_TOOTH_FACE) !== 0, e);
   }
 
   /** Time passes without drilling: lets episodes end. */

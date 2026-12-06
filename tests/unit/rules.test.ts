@@ -17,6 +17,7 @@ const base: DrillStepEvent = {
   burTissue: 'os',
   minDist37: 5,
   minDistCanal: 5,
+  watchHits: 0,
 };
 const make = () =>
   new RuleEngine(errors.errors as ErrorDef[], {
@@ -64,6 +65,20 @@ describe('RuleEngine (M1 errors)', () => {
     expect(ids(eng)).not.toContain('NO_IRRIGATION');
     run(eng, { irrigation: false }, 1.2, 10);
     expect(ids(eng)).toContain('NO_IRRIGATION');
+  });
+  it('LINGUAL_PLATE_PERFORATION when the bur cuts the outer lingual cortex', () => {
+    const eng = make();
+    run(eng, { watchHits: 1 }, 0.1);
+    expect(ids(eng)).toEqual(['LINGUAL_PLATE_PERFORATION']);
+  });
+  it('LINGUAL_SECTION_THROUGH when the section reaches the lingual face of the 38', () => {
+    const eng = make();
+    run(eng, { watchHits: 2 }, 0.1);
+    expect(ids(eng)).toEqual(['LINGUAL_SECTION_THROUGH']);
+  });
+  it('IAN_COMPRESSION is not an error any more (removed by Binya)', () => {
+    const def = (errors.errors as ErrorDef[]).find((d) => d.id === 'IAN_COMPRESSION');
+    expect(def?.active).toBe(false);
   });
   it('drilling the wrong tissue is never recorded as an error', () => {
     const eng = make();

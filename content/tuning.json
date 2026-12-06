@@ -38,6 +38,10 @@
     "forcePerWheelStep": {
       "value": 0.1,
       "source": "ergonomie (non clinique)"
+    },
+    "tiltRadPerPx": {
+      "value": 0.006,
+      "source": "réglage : sensibilité de l'inclinaison de l'instrument (touche A + glisser)"
     }
   },
   "drilling": {
@@ -96,6 +100,33 @@
     "wrongBurRepeatSeconds": {
       "value": 30,
       "source": "réglage : délai minimal entre deux rappels identiques"
+    }
+  },
+  "section": {
+    "_comment": "Odontosection et fracture contrôlée (jalon M2a).",
+    "maxBridgeMm": {
+      "value": 2.0,
+      "source": "à valider : épaisseur maximale du pont de dent que l'élévateur peut fracturer"
+    },
+    "fractureTurnDeg": {
+      "value": 20,
+      "source": "réglage : rotation de l'élévateur (en degrés) qui déclenche la tentative de fracture"
+    },
+    "elevatorTurnDegPerPx": {
+      "value": 0.25,
+      "source": "réglage : sensibilité de la rotation de l'élévateur au glisser"
+    },
+    "elevatorReachMm": {
+      "value": 2.5,
+      "source": "réglage : rayon autour de la pointe de l'élévateur où l'on cherche les deux parties de dent de part et d'autre du trait"
+    },
+    "minFragmentMm3": {
+      "value": 1.0,
+      "source": "réglage : volume minimal pour compter un fragment (en dessous : débris)"
+    },
+    "axialBackMm": {
+      "value": 3.0,
+      "source": "réglage : recul le long de l'axe de l'instrument pour trouver le point d'entrée quand il est incliné"
     }
   }
 }

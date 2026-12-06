@@ -18,6 +18,17 @@ export interface DrillStepEvent {
   burTissue: 'os' | 'dent';
   minDist37: number;
   minDistCanal: number;
+  /** OR of the lingual watch flags (lingualMasks.ts) of the voxels cut during this step. */
+  watchHits: number;
+}
+
+/** Result of turning the elevator in the section groove (M2a). */
+export interface FractureEvent {
+  t: number;
+  position: Vec3;
+  status: 'fractured' | 'too-thick' | 'no-tooth';
+  /** Fragments of the 38 after the attempt. */
+  fragments: number;
 }
 
 export interface ErrorRecord {
@@ -40,6 +51,7 @@ export interface SimEvents {
   drillStep: DrillStepEvent;
   error: ErrorRecord;
   reminder: ReminderEvent;
+  fracture: FractureEvent;
 }
 
 type Handler<T> = (e: T) => void;

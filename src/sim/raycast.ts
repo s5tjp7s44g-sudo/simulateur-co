@@ -46,6 +46,39 @@ export const IGNORE_SOFT_TISSUE: Uint8Array = (() => {
   return t;
 })();
 
+/** True when the point (mm) is inside hard matter (soft tissue ignored). */
+export function isSolidAt(
+  vol: VoxelVolume,
+  p: Vec3,
+  ignore: Uint8Array = IGNORE_SOFT_TISSUE,
+): boolean {
+  return sampleDensity(vol, p[0], p[1], p[2], ignore) > ISO;
+}
+
+/**
+ * Where an instrument moving along `axis` meets matter, on the line through `p`: back off from
+ * `p` (against the axis) until outside matter, at least `minBackMm`, then march forward. The
+ * instrument comes from outside, so a wall in the way is met first. Null if no free space is
+ * found within `maxBackMm`.
+ */
+export function axialEntry(
+  vol: VoxelVolume,
+  p: Vec3,
+  axis: Vec3,
+  minBackMm: number,
+  maxBackMm = 40,
+): Vec3 | null {
+  const at = (d: number): Vec3 => [p[0] - axis[0] * d, p[1] - axis[1] * d, p[2] - axis[2] * d];
+  let back = minBackMm;
+  while (isSolidAt(vol, at(back))) {
+    back += vol.spacing;
+    if (back > maxBackMm) return null;
+  }
+  // March well past p: while the button is held, p stays put and the cut goes deeper.
+  const hit = raycastVolume(vol, at(back), axis, back + maxBackMm);
+  return hit ? hit.point : p;
+}
+
 export interface RayHit {
   point: Vec3;
   distance: number;

@@ -98,3 +98,67 @@ test('fraisage : retire du volume et signale le fraisage sans irrigation', async
   await expect(page.locator('#error-list li').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+type M2Debug = {
+  simDebug: {
+    fragments: number;
+    fractures: { status: string }[];
+    tools: { tiltAngle: number; maxTilt: number };
+  };
+};
+
+test('M2a : inclinaison limitée par l’instrument, élévateur tourné dans le champ', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
+    null,
+    { timeout: 60_000 },
+  );
+  expect(await page.evaluate(() => (window as unknown as M2Debug).simDebug.fragments)).toBe(1);
+  await page.locator('[data-tool="elevator-straight"]').click();
+  await expect(page.locator('[data-tool="elevator-straight"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const box = (await page.locator('#viewport').boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  // Key A + drag: tilt, clamped to the elevator's limit.
+  await page.mouse.move(cx, cy);
+  await page.keyboard.down('a');
+  await page.mouse.down();
+  await page.mouse.move(cx + 300, cy, { steps: 10 });
+  await page.mouse.up();
+  await page.keyboard.up('a');
+  const t = await page.evaluate(() => {
+    const s = (window as unknown as M2Debug).simDebug.tools;
+    return { a: s.tiltAngle, max: s.maxTilt };
+  });
+  expect(t.a).toBeGreaterThan(0);
+  expect(t.a).toBeLessThanOrEqual(t.max + 1e-9);
+  await expect(page.locator('#tilt-value')).not.toHaveText(/: 0°/);
+  await page.locator('#btn-straighten').click();
+  await expect(page.locator('#tilt-value')).toHaveText(/: 0°/);
+  // Elevator turned on the intact crown: no fracture, a message tells why.
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 150, cy, { steps: 10 });
+  await page.waitForFunction(
+    () => (window as unknown as M2Debug).simDebug.fractures.length > 0,
+    null,
+    { timeout: 10_000 },
+  );
+  await page.mouse.up();
+  const status = await page.evaluate(
+    () => (window as unknown as M2Debug).simDebug.fractures[0]!.status,
+  );
+  expect(['too-thick', 'no-tooth']).toContain(status);
+  expect(await page.evaluate(() => (window as unknown as M2Debug).simDebug.fragments)).toBe(1);
+  expect(errors).toEqual([]);
+});

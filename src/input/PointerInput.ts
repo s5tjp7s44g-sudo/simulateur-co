@@ -12,17 +12,21 @@ export interface InputHandlers {
   pan(dxPx: number, dyPx: number): void;
   zoom(factor: number): void;
   twist(angle: number): void;
+  /** Primary pointer drag in tilt mode: tilt the instrument (pixels). */
+  tilt?(dxPx: number, dyPx: number): void;
   /** Wheel while using an instrument: change the force (steps, positive = more). */
   force?(steps: number): void;
   /** Tool usage with the primary pointer; pressure in [0,1] when available. */
   tool?(phase: 'down' | 'move' | 'up', x: number, y: number, pressure: number): void;
 }
 
-type Mode = 'none' | 'tool' | 'orbit' | 'pan';
+type Mode = 'none' | 'tool' | 'orbit' | 'pan' | 'tilt';
 
 export class PointerInput {
   /** When false, the primary pointer orbits instead of using an instrument. */
   toolActive = false;
+  /** When true (key A held, or the tray "Incliner" button), the primary pointer tilts the instrument. */
+  tiltMode = false;
   private pointers = new Map<number, Pt & { type: string }>();
   private mode: Mode = 'none';
 
@@ -46,9 +50,9 @@ export class PointerInput {
     if (e.pointerType === 'mouse') {
       if (e.button === 1 || (e.button === 2 && e.shiftKey)) this.mode = 'pan';
       else if (e.button === 2) this.mode = 'orbit';
-      else if (e.button === 0) this.mode = this.toolActive ? 'tool' : 'orbit';
+      else if (e.button === 0) this.mode = this.primaryMode();
     } else if (this.pointers.size === 1) {
-      this.mode = this.toolActive ? 'tool' : 'orbit';
+      this.mode = this.primaryMode();
     } else {
       // A second finger cancels any one-finger action.
       if (this.mode === 'tool') this.h.tool?.('up', e.clientX, e.clientY, 0);
@@ -78,11 +82,23 @@ export class PointerInput {
       this.h.orbit(cur.x - prev.x, cur.y - prev.y);
     } else if (this.mode === 'pan') {
       this.h.pan(cur.x - prev.x, cur.y - prev.y);
+    } else if (this.mode === 'tilt') {
+      this.h.tilt?.(cur.x - prev.x, cur.y - prev.y);
     } else if (this.mode === 'tool') {
       this.h.tool?.('move', cur.x, cur.y, pressureOf(e));
     }
     this.pointers.set(e.pointerId, cur);
   };
+
+  private primaryMode(): Mode {
+    if (!this.toolActive) return 'orbit';
+    return this.tiltMode ? 'tilt' : 'tool';
+  }
+
+  /** A tilt drag is in progress (decided at press, even if key A is released meanwhile). */
+  get tilting(): boolean {
+    return this.mode === 'tilt';
+  }
 
   private onUp = (e: PointerEvent): void => {
     if (!this.pointers.has(e.pointerId)) return;
