@@ -63,3 +63,10 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
 ## Aperçu privé — 6 décembre 2026
 
 - **Build autonome** (`npm run build:standalone`) : le cas procédural est généré dans le navigateur (environ 3 s) au lieu de charger `volume.bin`, et les chemins sont relatifs. Raison : Binya voulait voir et essayer le simulateur avant la fin de sa limite d'utilisation, et la page d'aperçu de Claude (privée, visible par Binya seul) ne sert pas les fichiers binaires. Ce n'est pas un déploiement public ; le build normal ne change pas.
+
+## M2b — luxation simplifiée — 6 décembre 2026
+
+- **Luxation = un bouton « Luxer »**, sans erreur ni piège (décision de Binya : trop compliquée à reproduire en virtuel). Les erreurs de luxation de la Spec §9 (appui sur la 37, fracture radiculaire, déplacement d'un fragment, fracture de la corticale linguale par la force, compression du NAI) ne sont pas détectées ; elles sont marquées comme telles dans `content/errors.json`.
+- **Rappel des erreurs possibles** (demande de Binya) : à la luxation, un rappel bleu (pas une erreur, rien dans la liste des erreurs) les énumère pendant 15 s. Texte dans `content/ui.json` (`luxation.reminderItems`), à relire.
+- **État** : toutes les parties de la 38 présentes au moment du clic sont luxées (prêtes pour le davier en M2c). Si une nouvelle fracture (ou un trait de fraise) crée ensuite une partie de plus, le bouton redevient disponible ; une partie supprimée à la fraise ne le rend pas disponible. Les parties ne sont pas suivies une à une : si, entre deux comptages (0,2 à 1 s), une partie est supprimée et une autre créée, le changement n'est pas vu. Le bouton est grisé tant que le cas n'est pas prêt. Disponible à tout moment, même sans odontosection (question 38).
+- **Inclinaisons (question 33)** : planche de captures dans `docs/validation/m2a-inclinaisons/`. Le dessin montre la fraise, pas la tête de la pièce à main : contre-angle et pièce droite ne diffèrent que par la limite.

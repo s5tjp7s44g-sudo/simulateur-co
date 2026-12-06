@@ -78,8 +78,12 @@ body {
   font: inherit;
   cursor: pointer;
 }
-.btn:hover {
+.btn:hover:not(:disabled) {
   background: #34425a;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .btn:focus-visible,
 .toggle input:focus-visible {
@@ -341,6 +345,10 @@ body {
 .toast.sev-mineure {
   background: rgba(40, 40, 18, 0.95);
   border-color: #998f3a;
+}
+.toast ul {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
 }
 /* Teaching reminder: neutral, not an error. */
 .toast.reminder {

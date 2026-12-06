@@ -1,6 +1,6 @@
 {
   "title": "Simulateur — avulsion de 38 incluse",
-  "milestone": "Jalon M2a : odontosection",
+  "milestone": "Jalon M2b : luxation",
   "loading": "Préparation du cas…",
   "loadingMeshing": "Construction des surfaces…",
   "loadError": "Impossible de charger le cas :",
@@ -44,6 +44,7 @@
       "Clic maintenu dans le trait de section + glisser à gauche ou à droite (rotation)",
       "1 doigt dans le trait + glisser (rotation)"
     ],
+    ["Luxer", "Bouton « Luxer »", "Bouton « Luxer »"],
     ["Force", "Molette pendant le fraisage, ou curseur", "Curseur, ou pression du stylet"],
     ["Irrigation", "Touche I, ou bouton", "Bouton"],
     [
@@ -92,5 +93,19 @@
     "tooThick": "Le pont de dent est trop épais pour être fracturé : approfondis le trait.",
     "noTooth": "Engage l'élévateur dans le trait de section.",
     "title": "Odontosection"
+  },
+  "luxation": {
+    "button": "Luxer",
+    "hint": "Luxer la 38, ou ses fragments, à l'élévateur (geste simplifié)",
+    "already": "Déjà luxée",
+    "reminderTitle": "Rappel — luxation : erreurs possibles",
+    "reminderItems": [
+      "prendre appui sur la 37 (le point d'appui se prend sur l'os de la crête mésio-vestibulaire ou sur l'os vestibulaire dégagé) ;",
+      "fracturer une racine ;",
+      "déplacer un fragment vers le canal mandibulaire, ou vers l'espace sous-mandibulaire à travers la corticale linguale ;",
+      "fracturer la corticale linguale par une force mal dirigée."
+    ],
+    "doneOne": "Luxation faite : la 38 est mobile, prête pour l'extraction au davier.",
+    "doneMany": "Luxation faite : les {n} parties de la 38 sont mobiles, prêtes pour l'extraction au davier."
   }
 }

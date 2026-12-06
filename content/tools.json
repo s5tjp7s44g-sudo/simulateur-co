@@ -76,9 +76,9 @@
       "shortcut": "4",
       "bladeWidthMm": {
         "value": 3.0,
-        "source": "à valider (dessin de la lame, sans effet sur la simulation en M2a)"
+        "source": "validé par Binya le 6/12/2026 (question 36) ; dessin de la lame, sans effet sur la simulation en M2a"
       },
-      "use": "M2a : engagé dans le trait de section et tourné, il fracture le pont de dent lingual (réponse de Binya le 5/12/2026). Luxation en M2b.",
+      "use": "M2a : engagé dans le trait de section et tourné, il fracture le pont de dent lingual (réponse de Binya le 5/12/2026). La luxation est un simple bouton « Luxer » (décision de Binya le 6/12/2026).",
       "maxTiltDeg": {
         "value": 30,
         "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
@@ -89,12 +89,12 @@
     {
       "id": "forceps-third-molar",
       "name": "Davier pour dent de sagesse mandibulaire",
-      "note": "Jalon M2b (réponse de Binya le 5/12/2026)."
+      "note": "Jalon M2c (réponse de Binya le 5/12/2026)."
     },
     {
       "id": "forceps-roots",
       "name": "Davier à racines mandibulaires",
-      "note": "Jalon M2b, si la couronne a été fracturée (réponse de Binya le 5/12/2026)."
+      "note": "Jalon M2c, si la couronne a été fracturée (réponse de Binya le 5/12/2026)."
     }
   ]
 }

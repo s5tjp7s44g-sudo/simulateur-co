@@ -125,3 +125,21 @@ describe('Reminders (wrong bur: reminder, not an error)', () => {
     expect(r.records).toHaveLength(2);
   });
 });
+
+describe('Luxation reminder (M2b)', () => {
+  it('is recorded as a reminder, never as an error', () => {
+    const seen: string[] = [];
+    const rem = new Reminders(
+      { wrongBurSeconds: 10, repeatSeconds: 30, resetAfterSeconds: 2 },
+      (r) => seen.push(r.id),
+    );
+    rem.record('LUXATION_RISKS', 12, [0, 0, 0]);
+    expect(seen).toEqual(['LUXATION_RISKS']);
+    expect(rem.records[0]).toMatchObject({ id: 'LUXATION_RISKS', t: 12 });
+  });
+  it('the luxation errors are not detected (simplified luxation, Binya)', () => {
+    for (const id of ['DISPLACEMENT_SUBMANDIBULAR', 'ROOT_FRACTURE', 'IAN_COMPRESSION']) {
+      expect((errors.errors as ErrorDef[]).find((d) => d.id === id)?.active).toBe(false);
+    }
+  });
+});

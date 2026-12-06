@@ -162,3 +162,33 @@ test('M2a : inclinaison limitée par l’instrument, élévateur tourné dans le
   expect(await page.evaluate(() => (window as unknown as M2Debug).simDebug.fragments)).toBe(1);
   expect(errors).toEqual([]);
 });
+
+type LuxDebug = {
+  simDebug: { luxations: { fragments: number }[]; errors: unknown[]; reminders: { id: string }[] };
+};
+
+test('M2b : bouton « Luxer » avec le rappel des erreurs possibles, sans erreur', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
+    null,
+    { timeout: 60_000 },
+  );
+  const btn = page.locator('#btn-luxate');
+  await expect(btn).toBeEnabled();
+  await btn.click();
+  await expect(page.locator('[data-reminder="LUXATION_RISKS"] li')).toHaveCount(4);
+  await expect(btn).toBeDisabled();
+  const d = await page.evaluate(() => {
+    const s = (window as unknown as LuxDebug).simDebug;
+    return { lux: s.luxations, errors: s.errors.length, rem: s.reminders.map((r) => r.id) };
+  });
+  expect(d.lux).toEqual([expect.objectContaining({ fragments: 1 })]);
+  expect(d.errors).toBe(0);
+  expect(d.rem).toContain('LUXATION_RISKS');
+  expect(errors).toEqual([]);
+});

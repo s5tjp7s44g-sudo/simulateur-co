@@ -31,6 +31,7 @@ import {
   EventBus,
   type ErrorRecord,
   type FractureEvent,
+  type LuxationEvent,
   type ReminderEvent,
   type SimEvents,
 } from '../sim/events';
@@ -60,6 +61,7 @@ export interface AppDebug {
   /** Fragments of the 38 (pieces of at least tuning.section.minFragmentMm3). */
   fragments?: number;
   fractures?: FractureEvent[];
+  luxations?: LuxationEvent[];
   /** Current elevator turn (degrees) while engaged, else null. */
   elevatorTurnDeg?: number | null;
   /** Current instrument pose (tip and axis), if any. */
@@ -107,6 +109,14 @@ export class App {
   private fragmentsDirty = false;
   private fragmentsT = 0;
   private fractures: FractureEvent[] = [];
+  private luxations: LuxationEvent[] = [];
+  /**
+   * Every part of the 38 present has been luxated. Cleared when a new part appears (fracture or
+   * cut), kept when a part is drilled away: the luxated parts are not tracked one by one.
+   */
+  private luxated = false;
+  /** Fragment count at the last update, to detect a new part. */
+  private partsSeen = 0;
   /** Elevator engaged in the groove: fixed tip and axis, turn from the horizontal drag. */
   private elevator: {
     tip: Vec3;
@@ -180,6 +190,7 @@ export class App {
     };
     this.debug.tools = this.tools;
     this.debug.fractures = this.fractures;
+    this.debug.luxations = this.luxations;
     this.debug.project = (p) => {
       const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.camera3);
       const rect = this.renderer.domElement.getBoundingClientRect();
@@ -219,6 +230,7 @@ export class App {
         this.tools.setTilt(0, 0);
         this.tray.refresh();
       },
+      onLuxate: () => this.luxate(),
       onIrrigation: (on) => this.setIrrigation(on),
       onForce: (f) => {
         this.tools.setForce(f);
@@ -347,6 +359,7 @@ export class App {
       this.debug.triangles = s.triangles;
       this.ui.setStatus(null);
       this.debug.ready = true;
+      this.tray.setLuxation(this.luxated, this.debug.fragments ?? 0, true);
     } catch (err) {
       console.error(err);
       this.ui.setStatus(`${ui.loadError} ${(err as Error).message}`, true);
@@ -375,8 +388,34 @@ export class App {
     const n = fragments(this.vol, this.tooth, this.minFragmentVoxels).length;
     this.debug.fragments = n;
     this.tray.setFragments(n);
+    if (n > this.partsSeen) this.luxated = false;
+    this.partsSeen = n;
+    this.tray.setLuxation(this.luxated, n, this.debug.ready === true);
     this.fragmentsDirty = false;
     this.fragmentsT = performance.now();
+  }
+
+  /**
+   * Luxation (M2b): simplified to one button, with no error or trap (Binya's decision). All the
+   * parts of the 38 present are luxated; a reminder lists the possible errors of this step.
+   * Parts split off later (new fracture) are not luxated: the button comes back.
+   */
+  private luxate(): void {
+    if (!this.debug.ready || !this.debug.caseInfo) return;
+    if (this.fragmentsDirty) this.updateFragments();
+    const n = this.debug.fragments ?? 0;
+    if (n === 0 || this.luxated) return;
+    this.luxated = true;
+    this.tray.setLuxation(true, n, true);
+    this.reminders.record(
+      'LUXATION_RISKS',
+      this.simTime,
+      this.debug.caseInfo.landmarks.axis38.point,
+    );
+    this.tray.info(n === 1 ? ui.luxation.doneOne : ui.luxation.doneMany.replace('{n}', String(n)));
+    const ev: LuxationEvent = { t: this.simTime, fragments: n };
+    this.luxations.push(ev);
+    this.bus.emit('luxation', ev);
   }
 
   private setIrrigation(on: boolean): void {
@@ -570,12 +609,14 @@ export class App {
   private attemptFracture(tip: Vec3): void {
     if (!this.vol || !this.tooth) return;
     const S = tuning.section;
+    // Count before the attempt, refreshed if drilling changed the tooth since the last count.
+    if (this.fragmentsDirty) this.updateFragments();
+    const before = this.debug.fragments ?? 1;
     const r = tryFracture(this.vol, this.tooth, tip, {
       maxBridgeMm: S.maxBridgeMm.value,
       reachMm: S.elevatorReachMm.value,
       minCoreVoxels: this.minFragmentVoxels,
     });
-    const before = this.debug.fragments ?? 1;
     if (r.status === 'fractured') {
       this.dirtyBox = unionBox(this.dirtyBox, r.changed);
       this.dirtyGroups.add(RenderGroup.Tooth38);

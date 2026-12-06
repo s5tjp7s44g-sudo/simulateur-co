@@ -47,11 +47,19 @@ export interface ReminderEvent {
   position: Vec3;
 }
 
+/** Luxation (M2b, simplified gesture: one button, no error detected). */
+export interface LuxationEvent {
+  t: number;
+  /** Parts of the 38 luxated (fragments present at that moment). */
+  fragments: number;
+}
+
 export interface SimEvents {
   drillStep: DrillStepEvent;
   error: ErrorRecord;
   reminder: ReminderEvent;
   fracture: FractureEvent;
+  luxation: LuxationEvent;
 }
 
 type Handler<T> = (e: T) => void;

@@ -18,7 +18,7 @@
       "name": "Lésion de la 37",
       "steps": ["ostéotomie", "odontosection", "luxation"],
       "severity": "majeure",
-      "detection": "La fraise touche la 37.",
+      "detection": "La fraise touche la 37. L'appui de l'élévateur sur la 37 pendant la luxation n'est pas détecté (luxation simplifiée, décision de Binya le 6/12/2026 ; rappelé à la luxation).",
       "consequence": "Lésion de la face distale de la 37 (émail ou cément entamé).",
       "explanation": "La 38 mésio-angulée est en contact avec la face distale de la 37 : l'odontosection et le dégagement se font à distance de la 37. À valider par Binya.",
       "sources": ["doi:10.18295/squmj.2019.19.03.009", "doi:10.1016/j.coms.2006.11.013"]
@@ -86,9 +86,9 @@
       "severity": "majeure",
       "sources": ["doi:10.1007/s10006-025-01386-8", "doi:10.1007/s12663-022-01835-x"],
       "steps": ["ostéotomie", "odontosection", "luxation"],
-      "detection": "M2a : la fraise entame la surface externe de la corticale linguale (perforation). La fracture par force linguale sur une corticale fine viendra en M2b.",
+      "detection": "La fraise entame la surface externe de la corticale linguale (perforation). La fracture par force pendant la luxation n'est pas détectée (luxation simplifiée, décision de Binya le 6/12/2026).",
       "consequence": "Corticale linguale perforée : le nerf lingual, juste en dedans, est exposé, et un fragment peut être poussé vers l'espace sous-mandibulaire.",
-      "explanation": "Pas de fraisage côté lingual : la corticale linguale est fine en regard de la 38 et le nerf lingual est au contact. À valider par Binya."
+      "explanation": "Pas de fraisage côté lingual : la corticale linguale est fine en regard de la 38 et le nerf lingual est au contact. Textes validés par Binya le 6/12/2026 (question 35)."
     },
     {
       "id": "LINGUAL_SECTION_THROUGH",
@@ -98,14 +98,17 @@
       "severity": "majeure",
       "detection": "La fraise entame la face linguale de la 38 (le trait traverse la dent au lieu de laisser une fine épaisseur linguale).",
       "consequence": "La fraise sort de la dent côté lingual : risque pour la corticale linguale et le nerf lingual.",
-      "explanation": "La fraise n'est pas menée jusqu'en lingual : on laisse une petite épaisseur de dent côté lingual et on termine par une fracture contrôlée au levier (règle donnée par Binya le 5/12/2026). Gravité à valider.",
-      "sources": ["validé par Binya le 5/12/2026 (règle) ; Spec §5 étape 4 ; gravité à valider"]
+      "explanation": "La fraise n'est pas menée jusqu'en lingual : on laisse une petite épaisseur de dent côté lingual et on termine par une fracture contrôlée au levier (règle donnée par Binya le 5/12/2026).",
+      "sources": [
+        "validé par Binya le 5/12/2026 (règle) ; Spec §5 étape 4 ; gravité « majeure » validée par Binya le 6/12/2026 (question 34)"
+      ]
     },
     {
       "id": "DISPLACEMENT_SUBMANDIBULAR",
       "active": false,
       "name": "Déplacement d'un fragment dans l'espace sous-mandibulaire",
       "severity": "critique",
+      "note": "Non détectée : la luxation est un simple bouton « Luxer », sans erreur ni piège (décision de Binya le 6/12/2026) ; l'erreur est rappelée dans le rappel affiché à la luxation.",
       "sources": ["doi:10.1007/s12663-023-02038-8"]
     },
     {
@@ -113,6 +116,7 @@
       "active": false,
       "name": "Fracture radiculaire",
       "severity": "mineure",
+      "note": "Non détectée : la luxation est un simple bouton « Luxer », sans erreur ni piège (décision de Binya le 6/12/2026) ; l'erreur est rappelée dans le rappel affiché à la luxation.",
       "sources": ["doi:10.18295/squmj.2019.19.03.009"]
     },
     {

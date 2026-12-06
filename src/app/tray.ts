@@ -10,6 +10,7 @@ export interface TrayCallbacks {
   /** Toggle the latched tilt mode (touch: "Incliner" then drag). */
   onTiltMode(on: boolean): void;
   onStraighten(): void;
+  onLuxate(): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -36,6 +37,7 @@ export class Tray {
   private fragmentsLine: HTMLElement;
   private elevatorLine: HTMLElement;
   private tiltLatched = false;
+  private luxateBtn: HTMLButtonElement;
   private errorList: HTMLElement;
   private toasts: HTMLElement;
   readonly removed: HTMLElement;
@@ -123,7 +125,14 @@ export class Tray {
     this.fragmentsLine = el('p', { class: 'removed', id: 'fragments' });
     this.elevatorLine = el('p', { class: 'removed', id: 'elevator-turn', hidden: '' });
     this.note = el('p', { class: 'note', hidden: '' }, ui.tray.flapNote);
-    tray.append(this.removed, this.fragmentsLine, this.elevatorLine, this.note);
+    // Luxation (M2b): one button, simplified gesture.
+    this.luxateBtn = el(
+      'button',
+      { class: 'btn tool', id: 'btn-luxate', title: ui.luxation.hint, disabled: '' },
+      ui.luxation.button,
+    );
+    this.luxateBtn.addEventListener('click', () => cb.onLuxate());
+    tray.append(this.removed, this.fragmentsLine, this.luxateBtn, this.elevatorLine, this.note);
 
     const log = el('section', { class: 'errors', 'aria-label': ui.errorsPanel.title });
     log.append(el('h2', {}, ui.errorsPanel.title));
@@ -175,8 +184,25 @@ export class Tray {
     this.removed.textContent = `${ui.tray.removed} : ${mm3.toFixed(1)} mm³`;
   }
 
+  /** Luxation button: enabled once the case is ready, until every part present is luxated. */
+  setLuxation(luxated: boolean, parts: number, ready: boolean): void {
+    const done = luxated && parts > 0;
+    this.luxateBtn.disabled = done || parts === 0 || !ready;
+    this.luxateBtn.textContent = done ? ui.luxation.already : ui.luxation.button;
+  }
+
   /** Teaching reminder: a toast only, not listed with the errors. */
   addReminder(id: string): void {
+    if (id === 'LUXATION_RISKS') {
+      // Longer list: kept on screen longer.
+      const toast = el('div', { class: 'toast reminder', 'data-reminder': id });
+      const list = el('ul', {});
+      for (const item of ui.luxation.reminderItems) list.append(el('li', {}, item));
+      toast.append(el('strong', {}, ui.luxation.reminderTitle), list);
+      this.toasts.append(toast);
+      setTimeout(() => toast.remove(), 15000);
+      return;
+    }
     const text = (ui.reminders as Record<string, string>)[id === 'WRONG_BUR' ? 'wrongBur' : id];
     if (!text) return;
     const toast = el('div', { class: 'toast reminder', 'data-reminder': id });

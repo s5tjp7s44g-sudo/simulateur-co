@@ -106,11 +106,11 @@
     "_comment": "Odontosection et fracture contrôlée (jalon M2a).",
     "maxBridgeMm": {
       "value": 2.0,
-      "source": "à valider : épaisseur maximale du pont de dent que l'élévateur peut fracturer"
+      "source": "validé par Binya le 6/12/2026 (question 32) : épaisseur maximale du pont de dent que l'élévateur peut fracturer"
     },
     "fractureTurnDeg": {
       "value": 20,
-      "source": "réglage : rotation de l'élévateur (en degrés) qui déclenche la tentative de fracture"
+      "source": "validé par Binya le 6/12/2026 (question 36) : rotation de l'élévateur (en degrés) qui déclenche la tentative de fracture"
     },
     "elevatorTurnDegPerPx": {
       "value": 0.25,

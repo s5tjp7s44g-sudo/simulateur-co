@@ -26,6 +26,13 @@ export class Reminders {
     private readonly onReminder: (r: ReminderEvent) => void = () => {},
   ) {}
 
+  /** Record and show a reminder raised by a step of the procedure (e.g. at the luxation). */
+  record(id: string, t: number, position: ReminderEvent['position']): void {
+    const r: ReminderEvent = { id, t, position };
+    this.records.push(r);
+    this.onReminder(r);
+  }
+
   onDrillStep(e: DrillStepEvent, dt: number): void {
     const wrong = e.burTissue === 'os' ? e.toothRemovedMm3 : e.boneRemovedMm3;
     const right = e.burTissue === 'os' ? e.boneRemovedMm3 : e.toothRemovedMm3;
