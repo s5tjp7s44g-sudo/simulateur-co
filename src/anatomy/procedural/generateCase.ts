@@ -192,15 +192,17 @@ export function generateProceduralCase(
   };
   const sdBone = (x: number, y: number, z: number): number =>
     smoothMin(sdBody(y, z), sdRamus(x, y, z), 3);
+  /** Bone of the case: the mandible, plus the bone over the crown once the 38 is placed. */
+  let caseBone = sdBone;
   /** z of the lingual bone surface at (x, y), marching from the lingual side. */
   const lingualSurfaceZ = (x: number, y: number): number => {
     let z = 0;
-    while (z < cz && sdBone(x, y, z) > 0) z += 0.02;
+    while (z < cz && caseBone(x, y, z) > 0) z += 0.02;
     return z;
   };
   const buccalSurfaceZ = (x: number, y: number): number => {
     let z = size[2];
-    while (z > cz && sdBone(x, y, z) > 0) z -= 0.02;
+    while (z > cz && caseBone(x, y, z) > 0) z -= 0.02;
     return z;
   };
 
@@ -308,12 +310,23 @@ export function generateProceduralCase(
   const pulpU = num(T8, 'pulpChamberAboveCejMm');
   const canalR38 = num(T8, 'rootCanalRadiusMm');
   const follicleT = num(T8, 'follicleSpaceMm');
+  const crownCover = num(T8, 'crownBoneCoverMm');
   const pdlT = num(T8, 'pdlThicknessMm');
   const ST = P.softTissue;
   const softT = num(ST, 'thicknessMm');
   const softBottom = crest - num(ST, 'extentBelowCrestMm');
   const softTopAt37 = t37.cej[1] + num(ST, 'marginAboveCej37Mm');
   const apices38 = t38.roots.map((p) => apexOf(t38, p));
+
+  // Bone around the crown below the crest (Binya, 6/12/2026): at least `crownCover` mm of bone
+  // over the crown, lingual side included, where the mandible contour alone would leave it bare.
+  const boxCover = toothBox(t38, crownCover + 1);
+  caseBone = (x: number, y: number, z: number): number => {
+    const d = sdBone(x, y, z);
+    if (crownCover <= 0 || !inBox(boxCover, x, y, z)) return d;
+    const shell = Math.max(sdCrown(t38, toLocal(t38, x, y, z)) - crownCover, y - crest);
+    return Math.min(d, shell);
+  };
 
   // ---- Mandibular canal: shape from params, height adjusted to the apex distance -------------
   const C = P.canal;
@@ -370,7 +383,7 @@ export function generateProceduralCase(
       const y = origin[1] + j * h;
       for (let i = 0; i < nx; i++) {
         const x = origin[0] + i * h;
-        const dBone = sdBone(x, y, z);
+        const dBone = caseBone(x, y, z);
         let d37 = Infinity;
         if (inBox(box37, x, y, z)) d37 = sdTooth(t37, toLocal(t37, x, y, z));
         let d38 = Infinity;

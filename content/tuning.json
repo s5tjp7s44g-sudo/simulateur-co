@@ -46,8 +46,8 @@
   },
   "drilling": {
     "baseRemovalPerSecond": {
-      "value": 1500,
-      "source": "réglage de jeu : densité (0–255) retirée par seconde au centre de la fraise, à force 100 %"
+      "value": 2250,
+      "source": "réglage de jeu : densité (0–255) retirée par seconde au centre de la fraise, à force 100 %. Augmenté de 1500 à 2250 (× 1,5) à la demande de Binya le 6/12/2026 (« un peu plus vite »)"
     },
     "relativeSpeed": {
       "value": {

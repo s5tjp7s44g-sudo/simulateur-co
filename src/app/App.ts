@@ -246,7 +246,8 @@ export class App {
     this.input = new PointerInput(
       canvas,
       {
-        orbit: (dx, dy) => this.cam?.orbit(dx * rot, dy * rot),
+        // Both directions reversed at Binya's request (6/12/2026).
+        orbit: (dx, dy) => this.cam?.orbit(-dx * rot, -dy * rot),
         pan: (dx, dy) => {
           if (!this.cam) return;
           const h = canvas.clientHeight || 1;

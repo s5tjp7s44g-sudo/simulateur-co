@@ -22,8 +22,40 @@ describe('procedural case', () => {
     const h = vol.histogram();
     for (const l of Object.values(Label)) {
       if (l === Label.Air) continue;
+      // No follicular space any more (Binya, 6/12/2026): the bone is in contact with the tooth.
+      if (l === Label.Follicle) continue;
       expect(h[l], `label ${l}`).toBeGreaterThan(0);
     }
+  });
+
+  it('has the bone in contact with the crown below the crest, lingual side included', () => {
+    const crest = value('mandible', 'crestY');
+    const tooth = new Set<number>([Label.Enamel38, Label.Dentin38, Label.Pulp38]);
+    const empty = new Set<number>([Label.Air, Label.SoftTissue, Label.Follicle]);
+    let exposed = 0;
+    let lingualContacts = 0;
+    for (let k = 1; k < vol.nz - 1; k++)
+      for (let j = 1; j < vol.ny - 1; j++) {
+        // Half a voxel below the crest, so the crest line itself is not counted.
+        if (vol.origin[1] + j * vol.spacing > crest - 1) continue;
+        for (let i = 1; i < vol.nx - 1; i++) {
+          if (!tooth.has(vol.labelAt(i, j, k))) continue;
+          for (const [di, dj, dk] of [
+            [1, 0, 0],
+            [-1, 0, 0],
+            [0, 1, 0],
+            [0, -1, 0],
+            [0, 0, 1],
+            [0, 0, -1],
+          ] as const) {
+            const l = vol.labelAt(i + di, j + dj, k + dk);
+            if (empty.has(l)) exposed++;
+            if (dk === -1 && l === Label.Cortical) lingualContacts++;
+          }
+        }
+      }
+    expect(exposed).toBe(0);
+    expect(lingualContacts).toBeGreaterThan(0);
   });
 
   it('matches the case parameters (angulation, apex–canal distance)', () => {
