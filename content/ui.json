@@ -14,10 +14,13 @@
   "joypad": {
     "move": "Position",
     "aim": "Angulation",
-    "depth": "Profondeur",
+    "depth": "Profondeur de fraisage",
     "drill": "Fraiser",
     "engage": "Engager",
-    "grasp": "Saisir"
+    "grasp": "Saisir",
+    "depthHint": "0 = fraise posée sur la surface ; pousse vers la droite pour fraiser plus profond",
+    "tilt": "Inclinaison : {deg}°",
+    "tiltBlocked": "(butée : le contre-angle toucherait l'os ou une dent)"
   },
   "toggles": {
     "softTissue": "Gencive / muqueuse",

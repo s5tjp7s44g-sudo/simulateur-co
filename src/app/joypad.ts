@@ -29,6 +29,9 @@ export class Joypad {
   private readonly depthInput: HTMLInputElement;
   private readonly depthOut: HTMLOutputElement;
   private readonly depthBox: HTMLElement;
+  private readonly info: HTMLElement;
+  private tiltShown = -1;
+  private blockedShown = false;
 
   constructor(parent: HTMLElement, stick: StickParams, depth: { max: number; initial: number }) {
     this.root = el('div', { class: 'joypad', id: 'joypad', hidden: '' });
@@ -113,11 +116,18 @@ export class Joypad {
     });
     this.depthInput.value = String(depth.initial);
     this.depthInput.addEventListener('input', () => this.showDepth());
-    this.depthBox.append(el('span', {}, ui.joypad.depth), this.depthInput, this.depthOut);
+    const depthHead = el('span', { class: 'joy-depth-head' });
+    depthHead.append(el('span', {}, ui.joypad.depth), this.depthOut);
+    this.depthBox.append(
+      depthHead,
+      this.depthInput,
+      el('span', { class: 'joy-hint' }, ui.joypad.depthHint),
+    );
+    this.info = el('div', { class: 'joy-info', id: 'joy-info', 'aria-live': 'off' });
     this.showDepth();
 
     const right = el('div', { class: 'joy-right' });
-    right.append(this.depthBox, this.actionBtn, mkStick('aim', ui.joypad.aim));
+    right.append(this.info, this.depthBox, this.actionBtn, mkStick('aim', ui.joypad.aim));
     this.root.append(mkStick('move', ui.joypad.move), right);
     parent.append(this.root);
   }
@@ -143,6 +153,17 @@ export class Joypad {
     this.actionBtn.textContent =
       kind === 'bur' ? ui.joypad.drill : kind === 'blade' ? ui.joypad.engage : ui.joypad.grasp;
     this.depthBox.hidden = kind !== 'bur';
+  }
+
+  /** Show the tilt of the instrument (degrees from the line of sight). */
+  setTiltDeg(deg: number, blocked = false): void {
+    const d = Math.round(deg);
+    if (d === this.tiltShown && blocked === this.blockedShown) return;
+    this.tiltShown = d;
+    this.blockedShown = blocked;
+    this.info.textContent =
+      ui.joypad.tilt.replace('{deg}', String(d)) + (blocked ? ` ${ui.joypad.tiltBlocked}` : '');
+    this.info.classList.toggle('blocked', blocked);
   }
 
   private showDepth(): void {

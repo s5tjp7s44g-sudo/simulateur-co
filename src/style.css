@@ -397,6 +397,8 @@ body {
   display: none;
 }
 .joy-right {
+  min-width: 0;
+  max-width: 230px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -411,6 +413,7 @@ body {
   -webkit-user-select: none;
 }
 .stick {
+  flex-shrink: 0;
   position: relative;
   width: 120px;
   height: 120px;
@@ -450,8 +453,10 @@ body {
 }
 .joy-depth {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  max-width: 220px;
   padding: 6px 10px;
   border-radius: 10px;
   background: var(--panel);
@@ -462,7 +467,27 @@ body {
   display: none;
 }
 .joy-depth input {
-  width: 110px;
+  width: 100%;
+}
+.joy-depth-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+.joy-hint {
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+.joy-info {
+  max-width: 220px;
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 .joy-depth output {
   min-width: 4.2em;
@@ -481,4 +506,7 @@ body {
   .tray:not([hidden]) ~ .joypad {
     display: none;
   }
+}
+.joy-info.blocked {
+  color: var(--warn);
 }

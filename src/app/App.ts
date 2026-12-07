@@ -157,6 +157,10 @@ export class App {
   private joyOn = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   /** Action of the joypad at the last step (its press and release drive the pointer's). */
   private joyAction = false;
+  /** Tip about which the right stick tilts the instrument, during one push of the stick. */
+  private joyPivot: Vec3 | null = null;
+  /** Tip of the drawn instrument at the start of that push. */
+  private joyPivotDrawn: Vec3 | null = null;
   /** The reminder to take a finger rest is shown once, at the first drilling (question 59). */
   private restReminded = false;
   private vol: VoxelVolume | null = null;
@@ -609,8 +613,13 @@ export class App {
   private joystickStep(dt: number): void {
     if (!this.joyOn || !this.joypad.visible) return;
     const j = this.joypad;
+    j.setTiltDeg((this.tools.tiltAngle * 180) / Math.PI);
     const moving = j.move[0] !== 0 || j.move[1] !== 0;
     const aiming = j.aim[0] !== 0 || j.aim[1] !== 0;
+    if (!aiming) {
+      this.joyPivot = null;
+      this.joyPivotDrawn = null;
+    }
     if (!moving && !aiming && j.action === this.joyAction) return;
     const I = tuning.input;
     const r = joystickStep(
@@ -635,10 +644,42 @@ export class App {
     }
     this.pointer.inside = true;
     if (aiming) {
+      // The instrument pivots about its tip (Binya, 7/12/2026: with the handle held, the tip
+      // jumped across the screen when tilting): the hand moves so that the tip stays put.
       const before = this.tools.tilt;
+      // The pivot is taken once per push of the stick (re-reading it every step would let the
+      // small errors of each step add up).
+      if (!free) {
+        this.joyPivot ??= this.hoverTip(this.pointer.x, this.pointer.y)?.tip ?? null;
+        this.joyPivotDrawn ??= this.drawnTip();
+      }
+      const tip0 = free ? null : this.joyPivot;
       this.tools.setTilt(r.tilt[0], r.tilt[1]);
-      if (!free && !this.hoverTip(this.pointer.x, this.pointer.y))
-        this.tools.setTilt(before[0], before[1]);
+      let ok = free;
+      if (tip0 && this.debug.pointerForTip) {
+        const q = this.debug.pointerForTip(tip0);
+        const h = this.hoverTip(q[0], q[1]);
+        // Matter along the new axis (bone, the 37) would push the bur up onto it: the tilt
+        // stops there, as against a stop, rather than letting the tip jump away.
+        const tol = tuning.input.joystickPivotToleranceMm.value;
+        const near = (a: Vec3 | null, b: Vec3 | null) =>
+          !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= tol;
+        if (h && near(h.tip, tip0)) {
+          const px = this.pointer.x;
+          const py = this.pointer.y;
+          this.pointer.x = q[0];
+          this.pointer.y = q[1];
+          // The drawn instrument too: the bur's head, neck or the handpiece against the walls of
+          // a pit hold it up along its axis, away from the tip.
+          ok = near(this.drawnTip(), this.joyPivotDrawn);
+          if (!ok) {
+            this.pointer.x = px;
+            this.pointer.y = py;
+          }
+        }
+      }
+      if (!ok) this.tools.setTilt(before[0], before[1]);
+      j.setTiltDeg((this.tools.tiltAngle * 180) / Math.PI, !ok);
       this.tray.refresh();
     }
     if (j.action !== this.joyAction) {
@@ -646,6 +687,14 @@ export class App {
       this.pointer.pressed = j.action;
       this.pointer.pressure = 0.5;
     }
+  }
+
+  /** Tip of the instrument as it would be drawn now, hovering (a bur rests on the matter). */
+  private drawnTip(): Vec3 | null {
+    const t = this.computePose();
+    if (!t) return null;
+    const bur = this.tools.bur;
+    return bur && this.vol ? settleBur(this.vol, bur.shape, t, this.burBody()).tip : t.tip;
   }
 
   private toggleTray(): void {

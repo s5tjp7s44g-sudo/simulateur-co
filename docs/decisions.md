@@ -138,3 +138,11 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
   - le doigt sur l'écran garde ses gestes (vue, instrument).
 - **Point d'appui (question 59)** : simple rappel, une fois, au premier fraisage.
 - Les vitesses et la course du curseur sont des réglages d'ergonomie (`tuning.input.joystick*`), sans valeur clinique.
+
+## Joysticks : angulation autour de la pointe — 7 décembre 2026
+
+- **Retour de Binya** : pas de contrôle sur la direction du contre-angle ; la barre « profondeur d'infiltration » n'était pas claire.
+- **Angulation** : le joystick droit fait pivoter l'instrument autour de sa pointe. La pointe reste là où elle est posée (point fixé au début de chaque poussée, tolérance 0,75 mm, `tuning.input.joystickPivotToleranceMm`) ; seul le manche bouge. Avant, la pointe glissait sur la matière quand on inclinait.
+- **Butée** : si l'inclinaison ferait toucher l'os ou une dent par le contre-angle (la pointe dessinée bougerait), elle n'est pas faite et le message « butée : le contre-angle toucherait l'os ou une dent » s'affiche.
+- **Lecture de l'angle** : « Inclinaison : X° » au-dessus du curseur (angle par rapport à la position de départ).
+- **Curseur** : renommé « Profondeur de fraisage », avec l'aide « 0 = fraise posée sur la surface ; pousse vers la droite pour fraiser plus profond ».

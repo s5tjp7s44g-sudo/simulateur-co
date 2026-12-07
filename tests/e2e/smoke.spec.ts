@@ -251,10 +251,24 @@ test('joysticks tactiles : position, angulation, profondeur et fraisage', async 
   const b = await dbg();
   expect(b.x).toBeGreaterThan(a.x + 10);
   expect(Math.abs(b.y - a.y)).toBeLessThan(2);
-  await hold('#joy-aim', 0, -60, 250); // right stick up: the handle tilts up
+  const tipOnScreen = () =>
+    page.evaluate(() => {
+      const d = (
+        window as unknown as {
+          simDebug: { pose: { tip: number[] } | null; project: (p: number[]) => number[] };
+        }
+      ).simDebug;
+      return d.pose ? d.project(d.pose.tip) : null;
+    });
+  const t0 = (await tipOnScreen())!;
+  await hold('#joy-aim', 0, -60, 600); // right stick up: the handle tilts up
   const c = await dbg();
-  expect(c.tilt[1]!).toBeGreaterThan(b.tilt[1]!);
-  expect(c.x).toBe(b.x);
+  expect(c.tilt[1]!).toBeGreaterThan(b.tilt[1]! + 0.1);
+  // The instrument pivots about its tip: the tip stays where it is on screen.
+  const t1 = (await tipOnScreen())!;
+  expect(Math.hypot(t1[0]! - t0[0]!, t1[1]! - t0[1]!)).toBeLessThan(6);
+  // The tilt reached is shown on the pad.
+  await expect(page.locator('#joy-info')).toContainText('°');
   expect(
     await page.evaluate(
       () => (window as unknown as { simDebug: { pose: unknown } }).simDebug.pose !== null,

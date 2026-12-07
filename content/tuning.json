@@ -70,6 +70,10 @@
     "joystickDepthInitialMm": {
       "value": 1,
       "source": "réglage de jeu : profondeur proposée au départ"
+    },
+    "joystickPivotToleranceMm": {
+      "value": 0.75,
+      "source": "ergonomie (non clinique) : déplacement de la pointe toléré quand on incline au joystick ; au-delà, de la matière est sur l'axe et l'inclinaison s'arrête (butée)"
     }
   },
   "drilling": {
