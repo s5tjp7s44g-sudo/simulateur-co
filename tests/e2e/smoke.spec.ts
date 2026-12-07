@@ -719,3 +719,25 @@ test('démo : sur téléphone, la légende laisse voir le champ opératoire', as
   // The demo holds the controls: the depth help (« Tiens Fraiser… ») would only hide the field.
   await expect(page.locator('#joypad .joy-hint')).toBeHidden();
 });
+
+test('démo : clavier et volet des instruments ne changent pas l’instrument de la démo', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'keyboard and tray on the desktop');
+  await page.goto('/?demo=1');
+  await demoReady(page);
+  type T = { tools: { toolId: string | null; irrigation: boolean; handpieceId: string } };
+  const read = () =>
+    page.evaluate(() => {
+      const t = (window as unknown as { simDebug: T }).simDebug.tools;
+      return { tool: t.toolId, irrigation: t.irrigation, handpiece: t.handpieceId };
+    });
+  await expect.poll(async () => (await read()).tool).not.toBeNull();
+  const before = await read();
+  for (const k of ['0', 'i', '2', 'a']) await page.keyboard.press(k);
+  await page.locator('#tray [data-tool="none"]').click({ force: true });
+  await page.locator('#btn-irrigation').click({ force: true });
+  expect(await read()).toEqual(before);
+  await expect(page.locator('#btn-tilt')).not.toHaveAttribute('aria-pressed', 'true');
+});

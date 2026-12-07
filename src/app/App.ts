@@ -455,23 +455,34 @@ export class App {
       },
       { joysticks: this.joyOn },
     );
+    // While the demo is open the instrument is the demo's: the tray only shows it.
     this.tray = new Tray(root, this.tools, {
-      onBur: (id) => this.selectTool(id),
+      onBur: (id) => {
+        if (this.demo) return this.tray.refresh();
+        this.selectTool(id);
+      },
       onHandpiece: (id) => {
+        if (this.demo) return this.tray.refresh();
         this.tools.handpieceId = id;
         this.tools.clampTilt();
         this.tray.refresh();
       },
       onTiltMode: (on) => {
+        if (this.demo) return this.tray.refresh();
         this.tiltLatched = on;
         this.syncTiltMode();
       },
       onStraighten: () => {
+        if (this.demo) return;
         this.tools.resetTilt();
         this.tray.refresh();
       },
-      onIrrigation: (on) => this.setIrrigation(on),
+      onIrrigation: (on) => {
+        if (this.demo) return this.tray.refresh();
+        this.setIrrigation(on);
+      },
       onForce: (f) => {
+        if (this.demo) return this.tray.refresh();
         this.tools.setForce(f);
         this.tray.refresh();
       },
@@ -538,8 +549,11 @@ export class App {
       if (e.target instanceof HTMLInputElement) return;
       if (e.key === 'r' || e.key === 'R') this.cam?.reset();
       if (e.key === 'Escape') this.ui.showHelp(false);
-      if (e.key === 'i' || e.key === 'I') this.setIrrigation(!this.tools.irrigation);
       if (e.key === 'm' || e.key === 'M') this.toggleTray();
+      if (!this.demo && (e.key === 'i' || e.key === 'I'))
+        this.setIrrigation(!this.tools.irrigation);
+      // While the demo is open, the keys below would change the demo's instrument.
+      if (this.demo) return;
       if ((e.key === 'a' || e.key === 'A') && !e.repeat) {
         this.tiltKey = true;
         this.syncTiltMode();
