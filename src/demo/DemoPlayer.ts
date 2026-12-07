@@ -41,8 +41,14 @@ export interface DemoHost {
   /** Tip of the instrument as drawn (where the bur cuts). */
   drawnTip(): Vec3 | null;
   axis(): Vec3 | null;
+  /** Axis the instrument in hand has when held over `p` (its tilt unchanged). */
+  toolAxisAt(p: Vec3): Vec3;
+  /** The instrument in hand can work at `p` (its head clear of the teeth and bone). */
+  reachable(p: PathPoint): boolean;
   /** While pressed: the tip at depth 0 of the slider. */
   depthZero(): Vec3 | null;
+  /** Where the instrument posed as `p` would rest on the matter (hovering): its entry. */
+  restTip(p: PathPoint): Vec3 | null;
   /** Pointer (client px), for when no instrument is over the matter. */
   pointer(): [number, number];
   project(p: Vec3): [number, number];
@@ -51,6 +57,8 @@ export interface DemoHost {
   selectTool(id: string): void;
   setIrrigation(on: boolean): void;
   setView(v: 'access' | 'axis38'): void;
+  /** Turn the view to look along `axis` (direction of advance), within the access cone. */
+  lookAlong(axis: Vec3): void;
   fragments(): number;
   luxated(): number;
   /** Centre of the first luxated part not extracted. */
@@ -84,6 +92,12 @@ export type DemoState = {
   why?: string;
   /** Tooth left lingually in the crown plane as the fracture step starts (mm). */
   bridgeMm?: number;
+  /** Pose the instrument is being brought to (debugging, screenshots). */
+  target?: PathPoint;
+  /** Hand and drawn tips when the step stalled (diagnosis). */
+  stallAt?: { hand: Vec3 | null; drawn: Vec3 | null };
+  /** Approach: where the instrument is brought to tilt, the walls stopping it elsewhere. */
+  entry?: Vec3 | null;
 };
 
 type Action =
@@ -101,13 +115,19 @@ type Action =
       done: (before: number) => boolean;
       count: () => number;
     }
-  | { kind: 'pull'; widen: boolean };
+  | { kind: 'pull'; widen: boolean }
+  /** The step cannot be finished with the controls: stop there and say why. */
+  | { kind: 'stop'; why: string };
 
 /** Reach tolerances of the approach: 0.25 mm sideways, 2° of tilt. */
 const REACH_MM = 0.25;
 const REACH_RAD = (2 * Math.PI) / 180;
+/** Aiming without progress for this long (s): the walls stop the tilt here. */
+const AIM_STUCK_S = 0.5;
 /** The drawn bur is at a point of the sweep within this distance (mm). */
-const AT_POINT_MM = 0.35;
+const AT_POINT_MM = 0.25;
+/** A pass that starts this close to where the last one ended is swept on, the bur kept down. */
+const CHAIN_MM = 4;
 /** Smallest change counted as progress (mm). */
 const PROGRESS_MM = 0.02;
 /** Most distal widenings of the trough when the crown is blocked by bone (Binya, 7/12/2026). */
@@ -115,6 +135,18 @@ const MAX_WIDEN = 3;
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const len = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
+/**
+ * How far the drawn tip `d` is from the point `p` (mm): sideways, plus what it is short of it
+ * along the axis. Deeper than `p` counts as there: above the bone (in the hidden gingiva) there
+ * is nothing to cut and the bur rests on the bone just below.
+ */
+function shortOf(d: Vec3, p: Vec3, axis: Vec3 | null): number {
+  const e = sub(p, d);
+  if (!axis) return len(e);
+  const along = dot(e, axis);
+  const side = Math.sqrt(Math.max(0, dot(e, e) - along * along));
+  return Math.hypot(side, Math.max(0, along));
+}
 
 export class DemoPlayer {
   private stepIdx = 0;
@@ -123,6 +155,8 @@ export class DemoPlayer {
   private status: DemoState['status'] = 'playing';
   private why: string | undefined;
   private bridgeMm: number | undefined;
+  private target: PathPoint | undefined;
+  private stallAt: DemoState['stallAt'];
   /** Index of the point targeted in the current pass. */
   private idx = 0;
   private depth = 0;
@@ -148,6 +182,9 @@ export class DemoPlayer {
     const s: DemoState = { step: this.stepIdx, phase: this.phase, status: this.status };
     if (this.why) s.why = this.why;
     if (this.bridgeMm !== undefined) s.bridgeMm = this.bridgeMm;
+    if (this.target) s.target = this.target;
+    if (this.stallAt) s.stallAt = this.stallAt;
+    if (this.moveFirst) s.entry = this.entry;
     return s;
   }
 
@@ -187,6 +224,8 @@ export class DemoPlayer {
         return this.doLever(a, dt);
       case 'pull':
         return this.doPull(a, dt);
+      case 'stop':
+        return this.stall(a.why);
     }
   }
 
@@ -200,6 +239,9 @@ export class DemoPlayer {
 
   private go(phase: string): void {
     this.phase = phase;
+    this.aimBest = Infinity;
+    this.aimStuckS = 0;
+    this.moveFirst = false;
     this.best = Infinity;
     this.stillS = 0;
   }
@@ -213,14 +255,14 @@ export class DemoPlayer {
     }
     this.stillS += dt;
     if (this.stillS < this.content.stallSeconds.value) return false;
-    this.status = 'stalled';
-    this.why = why();
+    this.stall(why());
     return true;
   }
 
   private stall(why: string): DemoInputs {
     this.status = 'stalled';
     this.why = why;
+    this.stallAt = { hand: this.host.handTip(), drawn: this.host.drawnTip() };
     return this.idle();
   }
 
@@ -246,7 +288,10 @@ export class DemoPlayer {
                 arc: s.arc ?? 'buccal',
                 ballRadiusMm: r(),
                 passDepthMm: s.passDepthMm?.value ?? 1,
-                accessAxis: h.accessAxis,
+                // A ball works with any axis: the hand keeps its own.
+                accessAxis: h.toolAxisAt(h.landmarks.focus),
+                reachable: (p) => h.reachable(p),
+                axisAt: (p) => h.toolAxisAt(p),
               })
               .map((pass): Action => ({ kind: 'pass', pass })),
           ),
@@ -254,16 +299,30 @@ export class DemoPlayer {
         break;
       case 'section':
         this.queue = [
-          setup(() =>
-            this.paths
-              .section(h.vol, h.landmarks, {
-                plane: s.plane ?? 'crown',
-                burRadiusMm: r(),
-                ...(s.lingualMarginMm ? { lingualMarginMm: s.lingualMarginMm.value } : {}),
-                accessAxis: h.accessAxis,
-              })
-              .map((pass): Action => ({ kind: 'pass', pass })),
-          ),
+          setup(() => {
+            let short = 0;
+            const passes = this.paths.section(h.vol, h.landmarks, {
+              plane: s.plane ?? 'crown',
+              burRadiusMm: r(),
+              ...(s.lingualMarginMm ? { lingualMarginMm: s.lingualMarginMm.value } : {}),
+              accessAxis: h.accessAxis,
+              reachable: (p) => h.reachable(p),
+              onShort: (mm) => (short = mm),
+            });
+            // The bur lies in the plane, far from the access axis: seen from the access view it
+            // would rest on surfaces met at a grazing angle. Look along it, as far as the mouth
+            // opening allows (a user may orbit there too).
+            const a = passes[0]?.points[0]?.axis;
+            if (a) h.lookAlong(a);
+            const out = passes.map((pass): Action => ({ kind: 'pass', pass }));
+            // Cut what is within reach, then say how much the head of the contra-angle left.
+            if (short > 0.5)
+              out.push({
+                kind: 'stop',
+                why: ui.demo.whyShortReach.replace('{mm}', short.toFixed(1).replace('.', ',')),
+              });
+            return out;
+          }),
         ];
         break;
       case 'fracture':
@@ -324,13 +383,26 @@ export class DemoPlayer {
     return 2.3 / 2;
   }
 
+  /** Approach: best tilt error so far, time without aim progress, and moving before aiming. */
+  private aimBest = Infinity;
+  private aimStuckS = 0;
+  private moveFirst = false;
+  private entry: Vec3 | null = null;
+
+  /** Passes planned for the current step (diagnosis, screenshots). */
+  plan: Pass[] = [];
+
   private doSetup(a: Extract<Action, { kind: 'setup' }>): void {
     this.go('setup');
     this.host.selectTool(a.tool);
     this.host.setIrrigation(a.irrigation);
     this.host.setView(a.view);
     this.queue.shift();
-    if (a.then) this.queue.unshift(...a.then());
+    if (a.then) {
+      const next = a.then();
+      this.plan = next.flatMap((x) => (x.kind === 'pass' ? [x.pass] : []));
+      this.queue.unshift(...next);
+    }
     this.idx = 0;
     this.pending = 'approach';
   }
@@ -343,32 +415,66 @@ export class DemoPlayer {
     }
   }
 
+  /** A ball bur's point taken with the instrument's own axis (only the centre matters). */
+  private resolve(t: PathPoint): PathPoint {
+    const axis = this.host.axis();
+    if (!t.ball || !axis) return t;
+    const r = t.ball;
+    const c: Vec3 = [0, 1, 2].map((q) => t.tip[q]! - t.axis[q]! * r) as Vec3;
+    return { tip: [0, 1, 2].map((q) => c[q]! + axis[q]! * r) as Vec3, axis, ball: r };
+  }
+
   /** Bring the instrument over `t`: its axis through the tip, tilted as `t.axis`. */
-  private approach(t: PathPoint, dt: number): DemoInputs | 'reached' {
+  private approach(t0: PathPoint, dt: number): DemoInputs | 'reached' {
+    const t = this.resolve(t0);
+    this.target = t;
     const h = this.host;
     const hand = h.handTip();
     const axis = h.axis();
+    // Walled in where it is, the instrument tilts where it will rest once tilted: go there first.
+    const goal = this.moveFirst ? (this.entry ?? t.tip) : t.tip;
     let err: [number, number];
     let side = Infinity;
     if (hand && axis) {
       const q: Vec3 = [0, 1, 2].map(
-        (i) => hand[i]! + axis[i]! * dot(sub(t.tip, hand), axis),
+        (i) => hand[i]! + axis[i]! * dot(sub(goal, hand), axis),
       ) as Vec3;
-      const pt = h.project(t.tip);
+      const pt = h.project(goal);
       const pq = h.project(q);
       err = [pt[0] - pq[0], pt[1] - pq[1]];
-      side = len(sub(t.tip, q));
+      side = len(sub(goal, q));
     } else {
-      const pt = h.project(t.tip);
+      const pt = h.project(goal);
       const p = h.pointer();
       err = [pt[0] - p[0], pt[1] - p[1]];
     }
     const tilt = h.tiltError(t.axis);
     const tiltErr = Math.hypot(tilt[0], tilt[1]);
-    if (side <= REACH_MM && tiltErr <= REACH_RAD) return 'reached';
+    if (!this.moveFirst && side <= REACH_MM && tiltErr <= REACH_RAD) return 'reached';
     const T = this.tuning;
-    const move = moveStick(err, { movePxPerS: T.movePxPerS, dt, deadZone: T.deadZone });
-    const aim = aimStick(tilt, { tiltRadPerS: T.tiltRadPerS, dt, deadZone: T.deadZone });
+    // Aim first, then move: while the aim stick is pushed the App pivots the instrument about
+    // its tip and holds the tip in place (a move at the same time would be undone). Where the
+    // walls stop the tilt, move over the point first and aim there.
+    if (tiltErr < this.aimBest - 1e-3) {
+      this.aimBest = tiltErr;
+      this.aimStuckS = 0;
+    } else this.aimStuckS += dt;
+    if (this.moveFirst && side <= REACH_MM) {
+      this.moveFirst = false;
+      this.aimStuckS = 0;
+    } else if (!this.moveFirst && this.aimStuckS > AIM_STUCK_S) {
+      this.entry = h.restTip(t);
+      const there = this.entry && hand && axis ? len(sub(this.entry, hand)) : 0;
+      this.moveFirst = there > REACH_MM || side > REACH_MM;
+    }
+    if (!this.moveFirst && this.aimStuckS > AIM_STUCK_S) this.aimStuckS = AIM_STUCK_S / 2;
+    const aiming = tiltErr > REACH_RAD / 2 && !this.moveFirst;
+    const move: [number, number] = aiming
+      ? [0, 0]
+      : moveStick(err, { movePxPerS: T.movePxPerS, dt, deadZone: T.deadZone });
+    const aim: [number, number] = aiming
+      ? aimStick(tilt, { tiltRadPerS: T.tiltRadPerS, dt, deadZone: T.deadZone })
+      : [0, 0];
     // Progress: sideways distance (mm) and tilt; off the matter, the distance on screen.
     const metric = Number.isFinite(side)
       ? side + tiltErr * 10
@@ -397,7 +503,7 @@ export class DemoPlayer {
   private doPass(a: Extract<Action, { kind: 'pass' }>, dt: number): DemoInputs {
     this.takePending();
     const pts = a.pass.points;
-    const t = pts[Math.min(this.idx, pts.length - 1)] as PathPoint;
+    const t = this.resolve(pts[Math.min(this.idx, pts.length - 1)] as PathPoint);
     const h = this.host;
     switch (this.phase) {
       case 'approach': {
@@ -410,7 +516,7 @@ export class DemoPlayer {
       case 'press': {
         this.depth = this.depthFor(t.tip);
         const d = h.drawnTip();
-        const e = d ? len(sub(d, t.tip)) : Infinity;
+        const e = d ? shortOf(d, t.tip, h.axis()) : Infinity;
         if (e <= REACH_MM) {
           this.idx++;
           this.go(this.idx < pts.length ? 'sweep' : 'release');
@@ -422,7 +528,16 @@ export class DemoPlayer {
         const d = h.drawnTip();
         if (!hand || !d) return this.stall(ui.demo.whyNoProgress);
         this.depth = this.depthFor(t.tip);
-        const e = len(sub(d, t.tip));
+        this.target = t;
+        // Higher than where the press began: the depth cannot go below 0, so lift and put the bur
+        // down again at the point (its new depth zero).
+        const z = h.depthZero();
+        if (z && dot(sub(t.tip, z), h.axis() ?? t.axis) < -AT_POINT_MM) {
+          this.pending = 'approach';
+          this.depth = 0;
+          return this.idle();
+        }
+        const e = shortOf(d, t.tip, h.axis());
         if (e <= AT_POINT_MM) {
           this.idx++;
           this.best = Infinity;
@@ -431,8 +546,11 @@ export class DemoPlayer {
           return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
         }
         if (this.watch(e, dt, () => this.whyShort(t.tip))) return this.idle();
+        // The hand's axis through the point (the depth slider does the rest).
+        const ax = h.axis() ?? t.axis;
+        const q: Vec3 = [0, 1, 2].map((i) => hand[i]! + ax[i]! * dot(sub(t.tip, hand), ax)) as Vec3;
         const pt = h.project(t.tip);
-        const ph = h.project(hand);
+        const ph = h.project(q);
         const T = this.tuning;
         const move = moveStick([pt[0] - ph[0], pt[1] - ph[1]], {
           movePxPerS: T.movePxPerS,
@@ -445,6 +563,18 @@ export class DemoPlayer {
         // release
         this.queue.shift();
         this.idx = 0;
+        // Section: the next pass starts where this one ended (back and forth along the lines, one
+        // step deeper): the bur stays down and sweeps on, rather than being lifted and put down
+        // again (in the trough, a new run needs a new depth zero).
+        const next = this.queue[0];
+        const d = h.drawnTip();
+        if (this.step.kind === 'section' && next?.kind === 'pass' && d && next.pass.points[0]) {
+          const p0 = this.resolve(next.pass.points[0]).tip;
+          if (len(sub(p0, d)) <= CHAIN_MM) {
+            this.pending = 'sweep';
+            return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
+          }
+        }
         this.pending = 'approach';
         return this.idle();
       }
@@ -529,7 +659,9 @@ export class DemoPlayer {
                     ballRadiusMm: h.burRadiusMm() ?? this.troughRadius(),
                     passDepthMm:
                       this.content.steps.find((x) => x.kind === 'trough')?.passDepthMm?.value ?? 1,
-                    accessAxis: h.accessAxis,
+                    accessAxis: h.toolAxisAt(h.landmarks.focus),
+                    reachable: (p) => h.reachable(p),
+                    axisAt: (p) => h.toolAxisAt(p),
                     // Each try moves the ball one diameter further out (Binya: widen distally).
                     widenMm: 2 * (h.burRadiusMm() ?? this.troughRadius()) * w,
                   })

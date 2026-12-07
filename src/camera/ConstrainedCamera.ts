@@ -68,6 +68,11 @@ export class ConstrainedCamera {
     this.distance = this.home.distance;
   }
 
+  /** Look at the target from the direction `dir` (camera side), as far as the access cone allows. */
+  look(dir: Vec3): void {
+    this.dir = clampToCone(norm(dir), this.limits.accessAxis, this.limits.accessConeRad);
+  }
+
   position(): Vec3 {
     return [
       this.target[0] + this.dir[0] * this.distance,

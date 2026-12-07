@@ -538,3 +538,97 @@ test('M2c : davier sur la couronne non luxée : rien n’est extrait, pas d’er
   expect(d.errors).toBe(0);
   expect(errors).toEqual([]);
 });
+
+type SimDemo = {
+  ready: boolean;
+  demo?: { step: number; status: string } | null;
+  demoControl?: { pause(): void; play(): void };
+  pointer: { x: number; y: number };
+};
+const demoReady = (page: import('@playwright/test').Page) =>
+  page.waitForFunction(
+    () => {
+      const d = (window as unknown as { simDebug?: SimDemo }).simDebug;
+      return d?.ready === true && !!d.demo;
+    },
+    null,
+    { timeout: 60_000 },
+  );
+
+test('démo : bouton, légende, commandes', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug?: SimDemo }).simDebug?.ready === true,
+    null,
+    { timeout: 60_000 },
+  );
+  const open = page.locator('.panel-toggle');
+  if (await open.isVisible()) await open.click();
+  await page.locator('#btn-demo').click();
+  await expect(page).toHaveURL(/demo=1/);
+  await demoReady(page);
+  const bar = page.locator('#demo-bar');
+  await expect(bar).toBeVisible();
+  await expect(page.locator('#demo-title')).toContainText('Gouttière vestibulaire');
+  await expect(page.locator('#demo-source')).not.toBeEmpty();
+  // The demo drives the joysticks, even on desktop with the option unchecked.
+  await expect(page.locator('#joypad')).toBeVisible();
+  await expect(page.locator('#demo-prev')).toBeDisabled();
+  await expect(page.locator('#demo-next')).toBeEnabled();
+  await page.locator('#demo-play').click();
+  await expect(page.locator('#demo-play')).toHaveText('Lecture');
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { simDebug: SimDemo }).simDebug.demo?.status),
+    )
+    .toBe('paused');
+  await page.locator('#demo-speed').click();
+  await expect(page.locator('#demo-speed')).toHaveAttribute('aria-pressed', 'true');
+  // Last step (0-based 6): « Étape suivante » is disabled, at once (before the replay ends).
+  await page.goto('/?demo=1&step=6');
+  await expect(page.locator('#demo-next')).toBeDisabled({ timeout: 60_000 });
+  await expect(page.locator('#demo-prev')).toBeEnabled();
+});
+
+test('démo : le doigt de l’utilisateur ne bouge pas l’instrument pendant la lecture', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'gestures on the phone');
+  await page.goto('/?demo=1');
+  await demoReady(page);
+  await expect(page.locator('#joypad')).toHaveClass(/driven/);
+  await page.evaluate(() =>
+    (window as unknown as { simDebug: SimDemo }).simDebug.demoControl!.pause(),
+  );
+  const at = () =>
+    page.evaluate(() => {
+      const p = (window as unknown as { simDebug: SimDemo }).simDebug.pointer;
+      return [p.x, p.y];
+    });
+  const before = await at();
+  const b = (await page.locator('#joy-move').boundingBox())!;
+  const xy = { clientX: b.x + b.width / 2 + 60, clientY: b.y + b.height / 2 };
+  const init = { pointerId: 11, pointerType: 'touch', isPrimary: true, bubbles: true };
+  await page.locator('#joy-move').dispatchEvent('pointerdown', { ...init, ...xy });
+  await page.waitForTimeout(800);
+  await page.locator('#joy-move').dispatchEvent('pointerup', { ...init, ...xy });
+  const after = await at();
+  expect(Math.hypot(after[0]! - before[0]!, after[1]! - before[1]!)).toBeLessThan(1);
+});
+
+test('démo : quitter rend la main et l’option inchangée', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'desktop: the joystick option is off by default');
+  await page.goto('/?demo=1');
+  await demoReady(page);
+  const joy = page.locator('#tg-joysticks');
+  const was = await joy.isChecked();
+  await expect(page.locator('#joypad')).toBeVisible();
+  await page.locator('#demo-quit').click();
+  await expect(page.locator('#demo-bar')).toBeHidden();
+  await expect(page.locator('#joypad')).toBeHidden();
+  expect(await joy.isChecked()).toBe(was);
+  expect(
+    await page.evaluate(() => (window as unknown as { simDebug: SimDemo }).simDebug.demo ?? null),
+  ).toBeNull();
+});

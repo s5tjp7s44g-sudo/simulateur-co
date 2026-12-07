@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { joystickStep, stickValue } from '../../src/input/joysticks';
+import { joystickStep, stickValue, pivotHolds } from '../../src/input/joysticks';
 
 const stick = { radiusPx: 50, deadZone: 0.15 };
 
@@ -49,5 +49,20 @@ describe('joystickStep', () => {
     const r = joystickStep({ x: 395, y: 5 }, [0, 0], [1, -1], [0, 0], 1, p, bounds);
     expect(r.x).toBe(400);
     expect(r.y).toBe(0);
+  });
+});
+
+describe('pivotHolds', () => {
+  const tip: [number, number, number] = [0, 0, 0];
+  it('lets the drawn bur come down onto the pivot', () => {
+    // Held 1.5 mm up at the start of the push, now 0.5 mm: the tilt is made.
+    expect(pivotHolds(tip, [0, 0, 0.05], [0, 0, 1.5], [0.1, 0, 0.5], 0.3)).toBe(true);
+  });
+  it('stops the tilt when the walls push the drawn bur away from the pivot', () => {
+    expect(pivotHolds(tip, [0, 0, 0], [0, 0, 0.2], [0, 0, 1.2], 0.3)).toBe(false);
+  });
+  it('stops the tilt when the hovering tip would land elsewhere', () => {
+    expect(pivotHolds(tip, [2, 0, 0], [0, 0, 0], [0, 0, 0], 0.3)).toBe(false);
+    expect(pivotHolds(tip, null, [0, 0, 0], [0, 0, 0], 0.3)).toBe(false);
   });
 });

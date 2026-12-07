@@ -19,7 +19,7 @@ import { FixedStepLoop } from './FixedStepLoop';
 import { Ui } from './ui';
 import { Tray } from './tray';
 import { Joypad } from './joypad';
-import { joystickStep } from '../input/joysticks';
+import { joystickStep, pivotHolds } from '../input/joysticks';
 import {
   applyDrill,
   chunksAffected,
@@ -42,7 +42,7 @@ import {
   type SimEvents,
 } from '../sim/events';
 import { fragments, toothBox, tryFracture } from '../sim/fragments';
-import { buildWatchMask } from '../sim/lingualMasks';
+import { buildWatchMask, crownOnly } from '../sim/lingualMasks';
 import { luxate, type LuxatedPart } from '../sim/luxation';
 import { exitPath, partArc, partNear, toothNear, type PartArc } from '../sim/extraction';
 import { meshChunk, MesherScratch } from '../meshing/mesher';
@@ -51,6 +51,10 @@ import { RuleEngine, type ErrorDef } from '../rules/RuleEngine';
 import { Reminders } from '../rules/Reminders';
 import { BURS, ELEVATORS, FORCEPS, ToolState } from '../tools/ToolState';
 import { bladeFit, headStop, instrumentFrame } from '../tools/instrumentPose';
+import demoJson from '../../content/demo.json';
+import { DemoBar } from './demoBar';
+import { type DemoInputs, DemoPlayer, type DemoHost, type DemoState } from '../demo/DemoPlayer';
+import type { DemoContent } from '../demo/types';
 
 const SIM_DT = 1 / 60;
 const ALL_GROUPS = Array.from({ length: RENDER_GROUP_COUNT }, (_, i) => i);
@@ -122,6 +126,25 @@ export interface AppDebug {
   sample?: (p: Vec3) => { label: number; density: number } | null;
   /** Label under a client-space point (soft tissue ignored), or null. */
   pickLabel?: (clientX: number, clientY: number) => number | null;
+  /** State of the « Démo du geste », while it runs. */
+  demo?: DemoState | null;
+  /** Inputs the demo gave at the last simulation step (diagnosis). */
+  demoInputs?: DemoInputs;
+  /** Where the instrument would rest with the pointer at (x, y) (diagnosis). */
+  hoverAt?: (x: number, y: number) => Vec3 | null;
+  /** Last tilt about the tip while hovering (diagnosis). */
+  pivot?: { tip0: Vec3; hover: Vec3 | null; drawnStart: Vec3 | null; ok: boolean };
+  /** Where the instrument posed as `p` would rest (demo diagnosis). */
+  demoRest?: (p: { tip: Vec3; axis: Vec3 }) => Vec3 | null;
+  /** Controls of the demo (as its bar's buttons), for tests. */
+  demoControl?: {
+    pause(): void;
+    play(): void;
+    quit(): void;
+    speed(x: number): void;
+    /** Passes planned for the current step. */
+    plan(): { points: { tip: Vec3; axis: Vec3 }[] }[];
+  };
 }
 
 /** A luxated part of the 38, out of the volume and drawn on its own. */
@@ -160,6 +183,16 @@ export class App {
   /** Tip about which the right stick tilts the instrument, during one push of the stick. */
   /** Joysticks: the point of the bur's axis at depth 0 while drilling (where it was put down). */
   private joyDepthZero: Vec3 | null = null;
+  /** « Démo du geste » (design 2026-12-07): the player drives the joypad. */
+  private demo: DemoPlayer | null = null;
+  /** Simulation steps per frame during the demo (×1 or ×4). */
+  private demoSpeed = 1;
+  /** Joystick option before the demo, given back on exit. */
+  private demoJoyWas = false;
+  /** Fast-forward in progress: no rendering. */
+  private demoFast = false;
+  /** Caption banner and controls of the demo. */
+  private demoBar: DemoBar | null = null;
   private joyPivot: Vec3 | null = null;
   /** Tip of the drawn instrument at the start of that push. */
   private joyPivotDrawn: Vec3 | null = null;
@@ -304,6 +337,7 @@ export class App {
       const hit = this.rayFromClient(x, y);
       return hit ? hit.label : null;
     };
+    this.debug.hoverAt = (x, y) => this.hoverTip(x, y)?.tip ?? null;
     this.debug.tools = this.tools;
     this.debug.pointer = this.pointer;
     this.debug.fractures = this.fractures;
@@ -396,6 +430,7 @@ export class App {
     this.ui = new Ui(
       root,
       {
+        onDemo: () => App.goDemo(0),
         onSoftTissue: (mode) => {
           this.volumeRenderer.setSoftTissue(mode);
           this.volumeRenderer.syncRenderOrder();
@@ -458,26 +493,28 @@ export class App {
       {
         // Up-down reversed at Binya's request (6/12/2026); left-right back to the first sense
         // after trying it (Binya, 6/12/2026).
-        orbit: (dx, dy) => this.cam?.orbit(dx * rot, -dy * rot),
+        orbit: (dx, dy) => !this.demoPlaying && this.cam?.orbit(dx * rot, -dy * rot),
         pan: (dx, dy) => {
-          if (!this.cam) return;
+          if (!this.cam || this.demoPlaying) return;
           const h = canvas.clientHeight || 1;
           const viewH = 2 * this.cam.distance * Math.tan((this.camera3.fov * Math.PI) / 360);
           this.cam.pan(dx / h, dy / h, viewH);
         },
-        zoom: (f) => this.cam?.zoom(f),
+        zoom: (f) => !this.demoPlaying && this.cam?.zoom(f),
         tilt: (dx, dy) => {
+          if (this.demo) return;
           // The handle follows the drag (screen y grows downwards); the tip stays in place.
           const [tx, ty] = this.tools.tilt;
           this.tools.setTilt(tx + dx * tiltK, ty - dy * tiltK);
           this.tray.refresh();
         },
-        twist: (a) => this.cam?.twist(a),
+        twist: (a) => !this.demoPlaying && this.cam?.twist(a),
         force: (steps) => {
           this.tools.setForce(this.tools.force + steps * tuning.input.forcePerWheelStep.value);
           this.tray.refresh();
         },
         tool: (phase, x, y, pressure) => {
+          if (this.demo) return;
           this.pointer.x = x;
           this.pointer.y = y;
           this.pointer.pressure = pressure;
@@ -488,13 +525,15 @@ export class App {
       tuning.input.zoomPerWheelStep.value,
     );
     canvas.addEventListener('pointermove', (e) => {
-      // While tilting, the tip stays where it was.
-      if (this.input.tilting) return;
+      // While tilting, the tip stays where it was. The demo holds the instrument.
+      if (this.input.tilting || this.demo) return;
       this.pointer.x = e.clientX;
       this.pointer.y = e.clientY;
       this.pointer.inside = true;
     });
-    canvas.addEventListener('pointerleave', () => (this.pointer.inside = false));
+    canvas.addEventListener('pointerleave', () => {
+      if (!this.demo) this.pointer.inside = false;
+    });
     window.addEventListener('keydown', (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
       if (e.key === 'r' || e.key === 'R') this.cam?.reset();
@@ -546,7 +585,7 @@ export class App {
       this.debug.camera = this.cam;
 
       // Lingual watch masks and the 38's box, from the intact case (M2a).
-      this.drillParams.watch = buildWatchMask(vol);
+      this.drillParams.watch = buildWatchMask(vol, 60, crownOnly(info.landmarks));
       this.tooth = toothBox(vol);
       this.minFragmentVoxels = Math.max(
         1,
@@ -572,10 +611,257 @@ export class App {
       this.debug.triangles = s.triangles;
       this.ui.setStatus(null);
       this.debug.ready = true;
+      const q = new URLSearchParams(location.search);
+      if (q.get('demo') === '1') await this.startDemo(Number(q.get('step')) || 0);
     } catch (err) {
       console.error(err);
       this.ui.setStatus(`${ui.loadError} ${(err as Error).message}`, true);
     }
+  }
+
+  /** The demo is playing: the user's hands are off the instrument and the camera. */
+  private get demoPlaying(): boolean {
+    return this.demo?.state.status === 'playing';
+  }
+
+  /**
+   * Start the « Démo du geste » at step `step` (0-based). Earlier steps are replayed first,
+   * fast, without drawing, so the volume is as the demo leaves it (« Étape précédente »).
+   */
+  private async startDemo(step: number): Promise<void> {
+    if (!this.vol || !this.debug.caseInfo) return;
+    this.demoJoyWas = this.joyOn;
+    this.joyOn = true;
+    this.joypad.setLocked(true);
+    const I = tuning.input;
+    const host = this.demoHost();
+    this.debug.demoRest = (p) => host.restTip(p);
+    this.demo = new DemoPlayer(host, demoJson as DemoContent, {
+      movePxPerS: I.joystickMovePxPerS.value,
+      tiltRadPerS: (I.joystickTiltDegPerS.value * Math.PI) / 180,
+      deadZone: I.joystickDeadZone.value,
+      depthMaxMm: I.joystickDepthMaxMm.value,
+    });
+    this.debug.demo = this.demo.state;
+    const steps = (demoJson as DemoContent).steps;
+    this.demoBar = new DemoBar(this.root, steps, Math.min(step, steps.length - 1), {
+      onPlayPause: () => {
+        if (!this.demo) return;
+        if (this.demo.state.status === 'playing') this.demo.pause();
+        else this.demo.play();
+      },
+      onStep: (k) => App.goDemo(k),
+      onSpeed: (fast) => (this.demoSpeed = fast ? 4 : 1),
+      onQuit: () => this.stopDemo(),
+    });
+    this.debug.demoControl = {
+      pause: () => this.demo?.pause(),
+      play: () => this.demo?.play(),
+      quit: () => this.stopDemo(),
+      speed: (x) => (this.demoSpeed = x),
+      plan: () => this.demo?.plan ?? [],
+    };
+    if (step > 0) await this.demoFastForward(step);
+  }
+
+  /** Run the simulation without drawing until the demo reaches `step`. */
+  private async demoFastForward(step: number): Promise<void> {
+    const demo = this.demo;
+    if (!demo) return;
+    this.demoFast = true;
+    this.ui.setStatus(ui.demo.preparing);
+    while (demo.state.step < step && demo.state.status === 'playing') {
+      const t0 = performance.now();
+      // Slices of simulation, so the page stays responsive.
+      while (
+        performance.now() - t0 < 40 &&
+        demo.state.step < step &&
+        demo.state.status === 'playing'
+      )
+        this.simStep(SIM_DT);
+      if (this.fragmentsDirty) this.updateFragments();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    // Stop at the start of the step: instrument lifted.
+    if (demo.state.status === 'playing') demo.pause();
+    this.joypad.drive({ move: [0, 0], aim: [0, 0], action: false, depthMm: this.joypad.depthMm });
+    this.pointer.pressed = false;
+    this.joyAction = false;
+    this.ui.setStatus(null);
+    this.demoFast = false;
+    if (demo.state.status === 'paused') demo.play();
+  }
+
+  /** Leave the demo: the hands and the joystick option go back to the user. */
+  private stopDemo(): void {
+    if (!this.demo) return;
+    this.demo = null;
+    this.debug.demo = null;
+    this.joypad.setLocked(false);
+    this.pointer.pressed = false;
+    this.joyAction = false;
+    this.joyOn = this.demoJoyWas;
+    this.demoSpeed = 1;
+    this.updateJoypad();
+    this.demoBar?.remove();
+    this.demoBar = null;
+    // A reload now opens the simulator, not the demo.
+    const q = new URLSearchParams(location.search);
+    q.delete('demo');
+    q.delete('step');
+    const qs = q.toString();
+    history.replaceState(null, '', location.pathname + (qs ? `?${qs}` : '') + location.hash);
+  }
+
+  /** Open the demo at step `k` (0-based): a reload, so the volume starts from the case. */
+  private static goDemo(k: number): void {
+    const q = new URLSearchParams(location.search);
+    q.set('demo', '1');
+    if (k > 0) q.set('step', String(k));
+    else q.delete('step');
+    location.search = q.toString();
+  }
+
+  /** Place the camera as the UI's view buttons do. */
+  private setView(v: 'access' | 'axis38'): void {
+    void v;
+    // Both demo views start from the access view (the only preset view so far).
+    this.cam?.reset();
+    this.syncCamera();
+  }
+
+  private syncCamera(): void {
+    if (!this.cam) return;
+    const p = this.cam.position();
+    const { up } = this.cam.basis();
+    this.camera3.position.set(p[0], p[1], p[2]);
+    this.camera3.up.set(up[0], up[1], up[2]);
+    this.camera3.lookAt(this.cam.target[0], this.cam.target[1], this.cam.target[2]);
+    this.camera3.updateMatrixWorld();
+  }
+
+  /**
+   * Tilt (joystick frame: the handle's direction on screen, its length the angle) that gives the
+   * instrument the axis `want` at the current pointer.
+   */
+  private tiltFor(want: Vec3): [number, number] {
+    const ray = this.viewRay(this.pointer.x, this.pointer.y);
+    const v = ray.dir;
+    const c = Math.max(-1, Math.min(1, want[0] * v[0] + want[1] * v[1] + want[2] * v[2]));
+    const a = Math.acos(c);
+    if (a < 1e-6) return [0, 0];
+    // toolAxis: axis = cos(a) v - sin(a) side, side the handle's direction off the ray.
+    const side: Vec3 = [0, 1, 2].map((q) => -((want[q] as number) - c * (v[q] as number))) as Vec3;
+    const m = this.camera3.matrixWorld.elements;
+    const R: Vec3 = [m[0] as number, m[1] as number, m[2] as number];
+    const U: Vec3 = [m[4] as number, m[5] as number, m[6] as number];
+    const perp = (w: Vec3): Vec3 => {
+      const k = w[0] * v[0] + w[1] * v[1] + w[2] * v[2];
+      return [w[0] - k * v[0], w[1] - k * v[1], w[2] - k * v[2]];
+    };
+    const r = perp(R);
+    const u = perp(U);
+    const d = (p: Vec3, q: Vec3) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    const a11 = d(r, r);
+    const a12 = d(r, u);
+    const a22 = d(u, u);
+    const b1 = d(side, r);
+    const b2 = d(side, u);
+    const det = a11 * a22 - a12 * a12 || 1;
+    const tx = (b1 * a22 - b2 * a12) / det;
+    const ty = (a11 * b2 - a12 * b1) / det;
+    const l = Math.hypot(tx, ty) || 1;
+    return [(tx / l) * a, (ty / l) * a];
+  }
+
+  /** What the demo player reads from the App, and the set-up it changes as the UI buttons do. */
+  private demoHost(): DemoHost {
+    const vol = this.vol as VoxelVolume;
+    const landmarks = (this.debug.caseInfo as CaseInfo).landmarks;
+    const acc = tuning.camera.accessAxis.value;
+    const al = Math.hypot(acc[0] as number, acc[1] as number, acc[2] as number);
+    const project = (p: Vec3) => (this.debug.project as (p: Vec3) => [number, number])(p);
+    /**
+     * Axis of the instrument in hand with its tip over `p`: the pointer holds the handle, so the
+     * line of sight is taken where the pointer would be.
+     */
+    const axisAt = (p: Vec3): Vec3 => {
+      const q = (this.debug.pointerForTip as (p: Vec3) => [number, number])(p);
+      return this.toolAxis(this.viewRay(q[0], q[1]).dir);
+    };
+    /** Centre of the first luxated part not extracted, where it lies now. */
+    const partCentre = (): Vec3 | null => {
+      const lp = this.luxatedParts.find((o) => !o.extracting);
+      if (!lp) return null;
+      const { origin: o, dims, spacing, offset } = lp.part;
+      return [0, 1, 2].map(
+        (q) => (o[q] as number) + ((dims[q] as number) * spacing) / 2 + (offset[q] as number),
+      ) as Vec3;
+    };
+    return {
+      vol,
+      landmarks,
+      // The camera's access axis points out of the mouth; the instruments go the other way.
+      accessAxis: acc.map((x) => -x / al) as Vec3,
+      burRadiusMm: () => this.tools.bur?.shape.radius ?? null,
+      handTip: () => (this.tools.bur ? this.debug.burTarget?.tip : this.pose?.tip) ?? null,
+      drawnTip: () => this.pose?.tip ?? null,
+      axis: () => this.pose?.axis ?? null,
+      toolAxisAt: (p) => axisAt(p),
+      reachable: (p) => {
+        const geo = this.tools.geometry;
+        if (!geo || !this.tools.bur) return true;
+        // 1 mm of margin (the head is ~10 mm back, the hand's axis varies a little).
+        return headStop(vol, p.tip, p.axis, geo, tuning.section.axialBackMm.value, 2) >= 1;
+      },
+      depthZero: () => (this.pointer.pressed ? this.joyDepthZero : null),
+      lookAlong: (axis) => {
+        this.cam?.look([-axis[0], -axis[1], -axis[2]]);
+        this.syncCamera();
+      },
+      restTip: (p) => {
+        const bur = this.tools.bur;
+        if (!bur || !this.vol) return p.tip;
+        const pose = { tip: p.tip, axis: p.axis };
+        const r = settleBur(this.vol, bur.shape, pose, this.burBody(), 20);
+        return r === pose ? null : r.tip;
+      },
+      pointer: () => [this.pointer.x, this.pointer.y],
+      project,
+      tiltError: (want) => {
+        const t = this.tiltFor(want);
+        const [x, y] = this.tools.tilt;
+        return [t[0] - x, t[1] - y];
+      },
+      selectTool: (id) => this.selectTool(id),
+      setIrrigation: (on) => this.setIrrigation(on),
+      setView: (v) => this.setView(v),
+      fragments: () => {
+        if (this.fragmentsDirty) this.updateFragments();
+        return this.debug.fragments ?? 0;
+      },
+      luxated: () => this.luxatedParts.filter((lp) => !lp.extracting).length,
+      partCentre: () => partCentre(),
+      bestPullPx: () => {
+        const c = partCentre();
+        const exit = this.debug.partExits?.()[0];
+        if (!c) return null;
+        // Out along the roots' curve, else straight out along the handle.
+        const dir = exit ?? (this.pose ? (this.pose.axis.map((x) => -x) as Vec3) : null);
+        if (!dir) return null;
+        const a = project(c);
+        const b = project([c[0] + dir[0] * 5, c[1] + dir[1] * 5, c[2] + dir[2] * 5]);
+        return [b[0] - a[0], b[1] - a[1]];
+      },
+      extractions: () => {
+        const last = this.extractions[this.extractions.length - 1];
+        return {
+          count: this.extractions.length,
+          last: last ? (last.status === 'blocked' ? (last.by ?? 'blocked') : last.status) : null,
+        };
+      },
+      errors: () => this.rules.records.length,
+    };
   }
 
   /** Hide or show the instrument tray (the keyboard shortcuts keep working). */
@@ -684,8 +970,8 @@ export class App {
           this.pointer.x = q[0];
           this.pointer.y = q[1];
           // The drawn instrument too: the bur's head, neck or the handpiece against the walls of
-          // a pit hold it up along its axis, away from the tip.
-          ok = near(this.drawnTip(), this.joyPivotDrawn);
+          // a pit hold it up along its axis, away from the tip (coming back down is fine).
+          ok = pivotHolds(tip0, h.tip, this.joyPivotDrawn, this.drawnTip(), tol);
           if (!ok) {
             this.pointer.x = px;
             this.pointer.y = py;
@@ -693,6 +979,15 @@ export class App {
         }
       }
       if (!ok) this.tools.setTilt(before[0], before[1]);
+      if (tip0)
+        this.debug.pivot = {
+          tip0,
+          hover: this.debug.pointerForTip
+            ? (this.hoverTip(...this.debug.pointerForTip(tip0))?.tip ?? null)
+            : null,
+          drawnStart: this.joyPivotDrawn,
+          ok,
+        };
       j.setTiltDeg((this.tools.tiltAngle * 180) / Math.PI, !ok);
       this.tray.refresh();
     }
@@ -1060,6 +1355,12 @@ export class App {
   /** One fixed simulation step (deterministic given the inputs of the step). */
   private simStep(dt: number): void {
     this.simTime += dt;
+    if (this.demo && this.debug.ready) {
+      const i = this.demo.update(dt);
+      this.joypad.drive(i);
+      this.debug.demo = this.demo.state;
+      this.debug.demoInputs = i;
+    }
     this.joystickStep(dt);
     const bur = this.tools.bur;
     // No drilling before the initial meshing is done (avoids racing the first full mesh job).
@@ -1396,15 +1697,11 @@ export class App {
   }
 
   private frame(tMs: number): void {
-    if (this.cam) {
-      const p = this.cam.position();
-      const { up } = this.cam.basis();
-      this.camera3.position.set(p[0], p[1], p[2]);
-      this.camera3.up.set(up[0], up[1], up[2]);
-      this.camera3.lookAt(this.cam.target[0], this.cam.target[1], this.cam.target[2]);
-      this.camera3.updateMatrixWorld();
-    }
-    this.loop.advance(tMs / 1000);
+    // Fast-forward of the demo: the simulation runs on its own, nothing is drawn.
+    if (this.demoFast) return;
+    this.syncCamera();
+    this.loop.advance(tMs / 1000, this.demo ? this.demoSpeed : 1);
+    if (this.demo) this.demoBar?.update(this.demo.state);
     this.flushRemesh();
     // Fragment count after drilling the 38: a full pass over the tooth box, so not every frame
     // (once a second while drilling, soon after release).

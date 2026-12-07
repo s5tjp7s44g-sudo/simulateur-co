@@ -53,3 +53,24 @@ export function joystickStep(
     tilt: [tilt[0] + aim[0] * p.tiltRadPerS * dt, tilt[1] - aim[1] * p.tiltRadPerS * dt],
   };
 }
+
+type P3 = [number, number, number];
+const dist3 = (a: P3, b: P3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/**
+ * A tilt about the tip `pivot` (hovering, the action released) holds when the instrument, tilted,
+ * still rests at the pivot (`hover`), and the drawn instrument is no farther from the pivot than
+ * at the start of the push (`drawnStart`): walls that hold the bur up along its axis stop the
+ * tilt, but a bur that comes back down onto the pivot as it turns does not. Within `tolMm`.
+ */
+export function pivotHolds(
+  pivot: P3,
+  hover: P3 | null,
+  drawnStart: P3 | null,
+  drawnNow: P3 | null,
+  tolMm: number,
+): boolean {
+  if (!hover || dist3(hover, pivot) > tolMm) return false;
+  if (!drawnStart || !drawnNow) return false;
+  return dist3(drawnNow, pivot) <= Math.max(tolMm, dist3(drawnStart, pivot) + tolMm / 2);
+}

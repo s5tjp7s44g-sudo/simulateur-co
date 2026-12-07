@@ -16,6 +16,7 @@
  */
 import { Label } from '../anatomy/labels';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
+import type { CaseLandmarks, Vec3 } from '../anatomy/caseFormat';
 import { TOOTH38_LABELS } from './fragments';
 
 export const WATCH_LINGUAL_CORTEX = 1;
@@ -24,7 +25,24 @@ export const WATCH_LINGUAL_TOOTH_FACE = 2;
 const SOLID = 127.5;
 const isExterior = (l: number) => l === Label.Air || l === Label.SoftTissue;
 
-export function buildWatchMask(vol: VoxelVolume, maxAngleDeg = 60): Uint8Array {
+/**
+ * The crown of the 38 (and 0.5 mm below its section plane): where the lingual face is watched.
+ * Binya 7/12/2026: the roots are split lengthwise and may be cut through; the lingual nerve is
+ * not at stake there.
+ */
+export function crownOnly(l: CaseLandmarks): (p: Vec3) => boolean {
+  const c = l.axis38.point;
+  const a = l.axis38.direction;
+  const n = Math.hypot(a[0], a[1], a[2]) || 1;
+  return (p) => ((p[0] - c[0]) * a[0] + (p[1] - c[1]) * a[1] + (p[2] - c[2]) * a[2]) / n >= -0.5;
+}
+
+/** `toothFaceWhere`: where the lingual face of the 38 is watched (default: everywhere). */
+export function buildWatchMask(
+  vol: VoxelVolume,
+  maxAngleDeg = 60,
+  toothFaceWhere?: (p: Vec3) => boolean,
+): Uint8Array {
   const watch = new Uint8Array(vol.labels.length);
   const { nx, ny, nz } = vol;
   const stride = nx * ny;
@@ -77,10 +95,15 @@ export function buildWatchMask(vol: VoxelVolume, maxAngleDeg = 60): Uint8Array {
     return gx * gx + gy * gy <= tan2;
   };
 
-  const mark = (base: number, k: number, bit: number, belongs: (l: number) => boolean): void => {
+  const mark = (
+    base: number,
+    k: number,
+    bit: number,
+    belongs: (l: number, k: number) => boolean,
+  ): void => {
     for (; k < nz; k++) {
       const idx = base + k * stride;
-      if (!belongs(vol.labels[idx] as number)) break;
+      if (!belongs(vol.labels[idx] as number, k)) break;
       watch[idx] = (watch[idx] as number) | bit;
       if ((vol.density[idx] as number) > SOLID) break;
     }
@@ -93,7 +116,14 @@ export function buildWatchMask(vol: VoxelVolume, maxAngleDeg = 60): Uint8Array {
         mark(base, c, WATCH_LINGUAL_CORTEX, (l) => l === Label.Cortical);
       const t = toothK[i + nx * j] as number;
       if (t >= 0 && faces(toothK, i, j))
-        mark(base, t, WATCH_LINGUAL_TOOTH_FACE, (l) => TOOTH38_LABELS[l] === 1);
+        mark(
+          base,
+          t,
+          WATCH_LINGUAL_TOOTH_FACE,
+          (l, k) =>
+            TOOTH38_LABELS[l] === 1 &&
+            (!toothFaceWhere || toothFaceWhere(vol.voxelToWorld(i, j, k))),
+        );
     }
   return watch;
 }

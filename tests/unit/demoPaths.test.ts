@@ -108,6 +108,161 @@ describe('trough', () => {
     }
   });
 
+  it('keeps the ball clear of the 37 along its plunge, 4 mm back along the axis', () => {
+    const l = info.landmarks;
+    const passes = troughPasses(base, l, {
+      arc: 'buccal',
+      ballRadiusMm: BALL_R,
+      passDepthMm: 1,
+      accessAxis: into,
+    });
+    const reach = BALL_R + 0.25;
+    for (const c0 of centres(passes))
+      for (let u = 0; u <= 4; u += 0.5) {
+        const c = c0.map((v, q) => v - into[q]! * u) as Vec3;
+        for (let x = -reach; x <= reach; x += 0.25)
+          for (let y = -reach; y <= reach; y += 0.25)
+            for (let z = -reach; z <= reach; z += 0.25) {
+              if (Math.hypot(x, y, z) > reach) continue;
+              const [i, j, k] = base.worldToVoxel([c[0] + x, c[1] + y, c[2] + z]);
+              if (base.inBounds(i, j, k)) expect(base.labelAt(i, j, k)).not.toBe(Label.Tooth37);
+            }
+      }
+  });
+
+  it('leaves out the points the instrument cannot reach', () => {
+    const l = info.landmarks;
+    const f = crownFrame(l);
+    const all = troughPasses(base, l, {
+      arc: 'buccal',
+      ballRadiusMm: BALL_R,
+      passDepthMm: 1,
+      accessAxis: into,
+    });
+    // Say the head of the handpiece stops the bur on the mesial half of the crown.
+    const reachable = (p: { tip: Vec3 }) => dot(sub(p.tip, f.centre), f.distal) > 0;
+    const some = troughPasses(base, l, {
+      arc: 'buccal',
+      ballRadiusMm: BALL_R,
+      passDepthMm: 1,
+      accessAxis: into,
+      reachable,
+    });
+    const n = (ps: Pass[]) => ps.reduce((k, p) => k + p.points.length, 0);
+    expect(n(some)).toBeGreaterThan(0);
+    expect(n(some)).toBeLessThan(n(all));
+    for (const p of some) for (const q of p.points) expect(reachable(q)).toBe(true);
+  });
+
+  const shankRoom = (axisAt?: (p: Vec3) => Vec3) => {
+    const l = info.landmarks;
+    const passes = troughPasses(base, l, {
+      arc: 'buccal',
+      ballRadiusMm: BALL_R,
+      passDepthMm: 1,
+      accessAxis: into,
+      ...(axisAt ? { axisAt } : {}),
+    });
+    const polylines = passes.map((p) =>
+      p.points.map((q) => sub(q.tip, q.axis.map((v) => v * BALL_R) as Vec3) as Vec3),
+    );
+    const axes = passes.map((p) => p.points.map((q) => q.axis));
+    const segDist = (q: Vec3, a: Vec3, b: Vec3) => {
+      const ab = sub(b, a);
+      const t = Math.max(0, Math.min(1, dot(sub(q, a), ab) / (dot(ab, ab) || 1)));
+      return Math.hypot(...sub(q, a.map((v, i) => v + ab[i]! * t) as Vec3));
+    };
+    // Cross-section of the shank (radius 0.8 mm) inside the balls swept by the passes.
+    const e1 = norm([into[1], -into[0], 0]);
+    const e2 = norm([
+      into[1] * e1[2] - into[2] * e1[1],
+      into[2] * e1[0] - into[0] * e1[2],
+      into[0] * e1[1] - into[1] * e1[0],
+    ]);
+    const inBalls = (q: Vec3) =>
+      polylines.some((pl) =>
+        pl.some((a, i) => segDist(q, a, pl[Math.min(i + 1, pl.length - 1)]!) <= BALL_R + 0.02),
+      );
+    const cut = (q: Vec3) =>
+      [0, 1, 2, 3, 4, 5, 6, 7].every((k) => {
+        const al = (k / 8) * 2 * Math.PI;
+        return inBalls(
+          q.map((v, i) => v + 0.8 * (Math.cos(al) * e1[i]! + Math.sin(al) * e2[i]!)) as Vec3,
+        );
+      });
+    const hardNear = (q: Vec3) => {
+      for (let x = -0.75; x <= 0.75; x += 0.25)
+        for (let y = -0.75; y <= 0.75; y += 0.25)
+          for (let z = -0.75; z <= 0.75; z += 0.25) {
+            if (Math.hypot(x, y, z) > 0.8) continue;
+            const [i, j, k] = base.worldToVoxel([q[0] + x, q[1] + y, q[2] + z]);
+            const lab = base.labelAt(i, j, k);
+            if (
+              lab !== Label.Air &&
+              lab !== Label.SoftTissue &&
+              base.density[base.index(i, j, k)]! > 127
+            )
+              return true;
+          }
+      return false;
+    };
+    let bad = 0;
+    const where: Record<string, number> = {};
+    polylines.forEach((pl, k) => {
+      pl.forEach((c, n) => {
+        const ax = axes[k]![n]!;
+        for (const sMm of [1, 2, 3]) {
+          const q = c.map((v, i) => v - ax[i]! * sMm) as Vec3;
+          if (!cut(q) && hardNear(q)) {
+            bad++;
+            const key = `pass ${k}/${polylines.length} s=${sMm}`;
+            where[key] = (where[key] ?? 0) + 1;
+          }
+        }
+      });
+    });
+    if (bad) console.log('SHANK', JSON.stringify(where));
+    return bad;
+  };
+
+  it('leaves room for the shank: up the bur axis, each ball is under cut gutter or free space', () => {
+    expect(shankRoom()).toBe(0);
+  });
+
+  it("leaves room for the shank when the hand's axis varies across the trough", () => {
+    const f = crownFrame(info.landmarks);
+    // Perspective: the axis turns by 1° per mm across the field (pointer on the handle).
+    const axisAt = (p: Vec3): Vec3 => {
+      const a = (dot(sub(p, f.centre), f.distal) * Math.PI) / 180;
+      const b = f.buccal;
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      const k = dot(b, into);
+      const x: Vec3 = [
+        b[1] * into[2] - b[2] * into[1],
+        b[2] * into[0] - b[0] * into[2],
+        b[0] * into[1] - b[1] * into[0],
+      ];
+      return norm(into.map((v, i) => v * c + x[i]! * sn + b[i]! * k * (1 - c)) as Vec3);
+    };
+    expect(shankRoom(axisAt)).toBe(0);
+    // Each column is cut with the axis the hand has there (read once per column: this synthetic
+    // field varies along a column too, by ~1°; on screen a column barely moves).
+    const l = info.landmarks;
+    const ps = troughPasses(base, l, {
+      arc: 'buccal',
+      ballRadiusMm: BALL_R,
+      passDepthMm: 1,
+      accessAxis: into,
+      axisAt,
+    });
+    for (const p of ps)
+      for (const q of p.points) {
+        const c = sub(q.tip, q.axis.map((v) => v * BALL_R) as Vec3);
+        expect(Math.acos(Math.min(1, dot(q.axis, axisAt(c))))).toBeLessThan((2 * Math.PI) / 180);
+      }
+  });
+
   it('reaches the cervical plane and not past it', () => {
     const l = info.landmarks;
     const f = crownFrame(l);
@@ -157,6 +312,73 @@ describe('sections', () => {
     const r = lingualRemainderMm(vol, l, 'crown', into);
     expect(r).toBeGreaterThan(0.5);
     expect(r).toBeLessThan(1.5);
+  });
+
+  it('the fissure neck runs in the slot already cut: passes start at the bone, ≤ 6 mm each', () => {
+    const l = info.landmarks;
+    for (const plane of ['crown', 'roots'] as const) {
+      const passes = sectionPasses(base, l, {
+        plane,
+        burRadiusMm: 0.8,
+        accessAxis: into,
+        ...(plane === 'crown' ? { lingualMarginMm: 1 } : {}),
+      });
+      const hard = (q: Vec3) => {
+        const lab = base.labelAt(...base.worldToVoxel(q));
+        return lab !== Label.Air && lab !== Label.SoftTissue;
+      };
+      // Depth of a point under the outermost hard surface met along its axis (mm).
+      const depth = (tip: Vec3, axis: Vec3) => {
+        let d = 0;
+        for (let t = 0; t <= 20; t += 0.25)
+          if (hard(tip.map((v, i) => v - axis[i]! * t) as Vec3)) d = t;
+        return d;
+      };
+      // The shank, 10 mm up the bur, keeps clear of the 37.
+      for (const p of passes)
+        for (const q of p.points)
+          for (let t = 6; t <= 10; t += 0.5) {
+            const c = q.tip.map((v, i) => v - q.axis[i]! * t) as Vec3;
+            expect(base.labelAt(...base.worldToVoxel(c))).not.toBe(Label.Tooth37);
+          }
+      const lines = passes.map((p, k) => (k % 2 ? [...p.points].reverse() : p.points));
+      for (let n = 0; n < lines[0]!.length; n++) {
+        let prev = 0;
+        for (const line of lines) {
+          const q = line[n]!;
+          const d = depth(q.tip, q.axis);
+          expect(d - prev).toBeLessThanOrEqual(FISSURE.length + 0.25);
+          prev = d;
+        }
+      }
+    }
+  });
+
+  it('shortens the lines the head of the contra-angle cannot reach, and says by how much', () => {
+    const l = info.landmarks;
+    const hard = (q: Vec3) => {
+      const lab = base.labelAt(...base.worldToVoxel(q));
+      return lab !== Label.Air && lab !== Label.SoftTissue;
+    };
+    const depth = (tip: Vec3, axis: Vec3) => {
+      let d = 0;
+      for (let t = 0; t <= 20; t += 0.25)
+        if (hard(tip.map((v, i) => v - axis[i]! * t) as Vec3)) d = t;
+      return d;
+    };
+    let short = 0;
+    const passes = sectionPasses(base, l, {
+      plane: 'crown',
+      burRadiusMm: 0.8,
+      accessAxis: into,
+      lingualMarginMm: 1,
+      reachable: (p) => depth(p.tip, p.axis) <= 7,
+      onShort: (mm) => (short = mm),
+    });
+    expect(passes[0]!.points.length).toBeGreaterThan(15);
+    for (const p of passes)
+      for (const q of p.points) expect(depth(q.tip, q.axis)).toBeLessThanOrEqual(7.25);
+    expect(short).toBeGreaterThan(1);
   });
 
   it('roots section cuts through', () => {

@@ -18,6 +18,7 @@ import {
   buildWatchMask,
   WATCH_LINGUAL_CORTEX,
   WATCH_LINGUAL_TOOTH_FACE,
+  crownOnly,
 } from '../../src/sim/lingualMasks';
 import type { VoxelBox } from '../../src/sim/drilling';
 
@@ -79,6 +80,25 @@ describe('odontosection of the procedural 38', () => {
     }
     expect(face).toBeGreaterThan(500);
     expect(cortex).toBeGreaterThan(5000);
+  });
+
+  it('watches the lingual face of the crown only, so the roots can be cut through', () => {
+    // Binya 7/12/2026: the roots are split lengthwise, the lingual nerve is not at stake there.
+    const { point: c, direction: a } = info.landmarks.axis38;
+    const along = (p: Vec3) => (p[0] - c[0]) * a[0] + (p[1] - c[1]) * a[1] + (p[2] - c[2]) * a[2];
+    const w = buildWatchMask(vol, 60, crownOnly(info.landmarks));
+    let crown = 0;
+    let root = 0;
+    for (let n = 0; n < w.length; n++) {
+      if (!((w[n] as number) & WATCH_LINGUAL_TOOTH_FACE)) continue;
+      const k = Math.floor(n / (vol.nx * vol.ny));
+      const j = Math.floor((n - k * vol.nx * vol.ny) / vol.nx);
+      const i = n - k * vol.nx * vol.ny - j * vol.nx;
+      if (along(vol.voxelToWorld(i, j, k)) < -0.5) root++;
+      else crown++;
+    }
+    expect(root).toBe(0);
+    expect(crown).toBeGreaterThan(200);
   });
 
   it('a cervical section leaving 1 mm lingually keeps one piece; the elevator splits it', () => {

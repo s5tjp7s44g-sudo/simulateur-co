@@ -44,7 +44,7 @@ const pass = (...tips: Vec3[]): Pass => ({ points: tips.map((tip) => ({ tip, axi
 /** Fake App: pointer on the x/y plane, depth along z, the drawn bur follows the hand at 1 mm/s. */
 class FakeHost implements DemoHost {
   vol = null as never;
-  landmarks = null as never;
+  landmarks = { focus: [0, 0, 0] } as never;
   accessAxis = AX;
   px = 10;
   py = 10;
@@ -53,6 +53,16 @@ class FakeHost implements DemoHost {
   /** Head stop: the hand cannot go deeper than this (mm). */
   stopMm = Infinity;
   drawn: Vec3 = [10, 10, 0];
+  /** Height where the bur rests when not pressed (the matter's surface under the pointer). */
+  surface: (x: number, y: number) => number = () => 0;
+  /** Where the depth counts from: the rest height when the press began. */
+  private z0 = 0;
+  /** Joystick tilt, the tilt the step wants, and where tilting is possible (walls elsewhere). */
+  tilt: [number, number] = [0, 0];
+  wantTilt: [number, number] = [0, 0];
+  canTilt: (x: number, y: number) => boolean = () => true;
+  /** Where the instrument posed as `p` would rest on the matter (its entry). */
+  restTip = (p: { tip: Vec3 }): Vec3 | null => p.tip;
   tools: string[] = [];
   extractCount = 0;
   extractResults: ('extracted' | 'bone')[] = [];
@@ -60,18 +70,26 @@ class FakeHost implements DemoHost {
   private y0 = 0;
   burRadiusMm = () => 1;
   hand(): Vec3 {
-    return [this.px, this.py, this.pressed ? Math.min(this.depth, this.stopMm) : 0];
+    const rest = this.surface(this.px, this.py);
+    return [this.px, this.py, this.pressed ? this.z0 + Math.min(this.depth, this.stopMm) : rest];
   }
   handTip = () => this.hand();
   drawnTip = () => this.drawn;
   axis = () => AX;
-  depthZero = (): Vec3 | null => (this.pressed ? [this.px, this.py, 0] : null);
+  toolAxisAt = () => AX;
+  reachable = () => true;
+  depthZero = (): Vec3 | null => (this.pressed ? [this.px, this.py, this.z0] : null);
   pointer = (): [number, number] => [this.px, this.py];
   project = (p: Vec3): [number, number] => [p[0], p[1]];
-  tiltError = (): [number, number] => [0, 0];
+  tiltError = (): [number, number] => [
+    this.wantTilt[0] - this.tilt[0],
+    this.wantTilt[1] - this.tilt[1],
+  ];
   selectTool = (id: string) => void this.tools.push(id);
   setIrrigation = () => {};
   setView = () => {};
+  looks: Vec3[] = [];
+  lookAlong = (a: Vec3) => void this.looks.push(a);
   fragments = () => 1;
   luxated = () => 0;
   partCentre = (): Vec3 | null => [0, 0, 0];
@@ -85,7 +103,7 @@ class FakeHost implements DemoHost {
   apply(i: DemoInputs, dt: number): void {
     const r = joystickStep(
       { x: this.px, y: this.py },
-      [0, 0],
+      this.tilt,
       pad(i.move),
       pad(i.aim),
       dt,
@@ -95,9 +113,11 @@ class FakeHost implements DemoHost {
     if (i.action && !this.pressed) {
       this.x0 = r.x;
       this.y0 = r.y;
+      this.z0 = this.surface(r.x, r.y);
     }
     this.px = r.x;
     this.py = r.y;
+    if (this.canTilt(r.x, r.y)) this.tilt = r.tilt;
     this.pressed = i.action;
     this.depth = i.depthMm;
     if (
@@ -146,6 +166,103 @@ describe('demo player', () => {
     run(host, p, 20, 1 / 60, log);
     expect(log).toEqual(['approach', 'press', 'sweep', 'release', 'done']);
     expect(p.state.status).toBe('done');
+  });
+
+  it('takes a point above the surface as reached when the bur rests below it', () => {
+    const host = new FakeHost();
+    // Bur put down at z = 0; the point is 1 mm above (in the gingiva hidden by the flap).
+    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, -1], [3, 0, -1])]));
+    run(host, p, 20, 1 / 60);
+    expect(p.state.status).toBe('done');
+  });
+
+  it('lifts and puts the bur down again for a point higher than where the press began', () => {
+    const host = new FakeHost();
+    // A pit 2 mm deep at x < 10.5; the next point is 1 mm up, beside it.
+    host.surface = (x) => (x < 10.5 ? 2 : 0);
+    const B: Vec3 = [11, 10, 1];
+    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([10, 10, 3], B)]));
+    let closest = Infinity;
+    for (let t = 0; t < 30; t += 1 / 60) {
+      host.apply(p.update(1 / 60), 1 / 60);
+      if (host.pressed)
+        closest = Math.min(closest, Math.hypot(...host.drawn.map((v, q) => v - B[q]!)));
+    }
+    expect(p.state.status).toBe('done');
+    expect(closest).toBeLessThanOrEqual(0.3);
+  });
+
+  it('moves over the point first when the tilt is blocked where the bur is', () => {
+    const host = new FakeHost();
+    // Tilt 0.5 rad wanted; walls stop any tilt away from the point (x = 0).
+    host.wantTilt = [0.5, 0];
+    host.canTilt = (x) => Math.abs(x) < 1;
+    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, 2], [3, 0, 2])]));
+    const log: string[] = [];
+    run(host, p, 30, 1 / 60, log);
+    expect(log).toContain('press');
+    expect(p.state.status).toBe('done');
+  });
+
+  it('tilts where the instrument will rest when the point itself is walled in', () => {
+    const host = new FakeHost();
+    // The point is in a groove (no tilt there); the instrument tilted as wanted rests at x = 5.
+    host.wantTilt = [0.5, 0];
+    host.canTilt = (x) => Math.abs(x - 5) < 1;
+    host.restTip = () => [5, 0, 0];
+    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, 2], [3, 0, 2])]));
+    const log: string[] = [];
+    run(host, p, 40, 1 / 60, log);
+    expect(log).toContain('press');
+    expect(p.state.status).toBe('done');
+  });
+
+  it('looks along the section bur, the view turned as far as the mouth allows', () => {
+    const host = new FakeHost();
+    const tilted: Vec3 = [0, Math.sin(1.2), Math.cos(1.2)];
+    const ps: DemoPaths = {
+      ...paths([]),
+      section: () => [{ points: [{ tip: [0, 0, 2], axis: tilted }] }],
+    };
+    const p = new DemoPlayer(host, content([step({ kind: 'section', tool: 'fissure' })]), T, ps);
+    p.update(1 / 60);
+    expect(host.looks).toEqual([tilted]);
+  });
+
+  it('cuts what it can reach, then stops on the head of the contra-angle and says how much is left', () => {
+    const host = new FakeHost();
+    const ps: DemoPaths = {
+      ...paths([]),
+      section: (_v, _l, o) => {
+        o.onShort?.(3);
+        return [pass([0, 0, 2], [3, 0, 2])];
+      },
+    };
+    const p = new DemoPlayer(host, content([step({ kind: 'section', tool: 'fissure' })]), T, ps);
+    const log: string[] = [];
+    run(host, p, 20, 1 / 60, log);
+    expect(log).toContain('sweep');
+    expect(p.state.status).toBe('stalled');
+    expect(p.state.why).toContain('question 60');
+    expect(p.state.why).toContain('3,0 mm');
+  });
+
+  it('section: goes on to the next pass without lifting when it starts where the last one ended', () => {
+    const host = new FakeHost();
+    const three = [pass([0, 0, 1], [3, 0, 1]), pass([3, 0, 2], [0, 0, 2]), pass([30, 0, 1])];
+    const p = new DemoPlayer(host, content([step({ kind: 'section', tool: 'fissure' })]), T, {
+      ...paths([]),
+      section: () => three,
+    });
+    let downs = 0;
+    for (let t = 0; t < 60; t += 1 / 60) {
+      const was = host.pressed;
+      host.apply(p.update(1 / 60), 1 / 60);
+      if (host.pressed && !was) downs++;
+    }
+    expect(p.state.status).toBe('done');
+    // Second pass chained (the bur stays down), third far away (put down again).
+    expect(downs).toBe(2);
   });
 
   it('stalls with the head-stop reason when the bur cannot reach the depth', () => {
