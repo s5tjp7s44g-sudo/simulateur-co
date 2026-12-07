@@ -632,3 +632,90 @@ test('démo : quitter rend la main et l’option inchangée', async ({ page, isM
     await page.evaluate(() => (window as unknown as { simDebug: SimDemo }).simDebug.demo ?? null),
   ).toBeNull();
 });
+
+type SimRun = {
+  demo?: { step: number; status: string; why?: string; bridgeMm?: number } | null;
+  demoControl: { speed(x: number): void };
+  errors: { id: string }[];
+  removedMm3?: number;
+  fragments?: unknown;
+  extracted?: number;
+};
+const runDemo = async (page: import('@playwright/test').Page) => {
+  await page.goto('/?demo=1');
+  await demoReady(page);
+  await page.evaluate(() => {
+    const d = (window as unknown as { simDebug: SimRun }).simDebug;
+    d.demoControl.speed(4);
+    (window as unknown as { steps: number[] }).steps = [];
+    setInterval(() => {
+      const s = (window as unknown as { steps: number[] }).steps;
+      const k = d.demo?.step ?? -1;
+      if (s[s.length - 1] !== k) s.push(k);
+    }, 250);
+  });
+  await page.waitForFunction(
+    () => {
+      const s = (window as unknown as { simDebug: SimRun }).simDebug.demo?.status;
+      return s === 'stalled' || s === 'done';
+    },
+    null,
+    { timeout: 280_000, polling: 1000 },
+  );
+  return page.evaluate(() => ({
+    d: JSON.parse(JSON.stringify((window as unknown as { simDebug: SimRun }).simDebug)) as SimRun,
+    steps: (window as unknown as { steps: number[] }).steps,
+  }));
+};
+
+// The whole reference gesture cannot finish yet: with 10 mm of bur out of the head (questions
+// 39–40), the contra-angle head meets the bone before the end of the crown section (question 60).
+// The plan's rule: record the shortfall and stop there; do not change the clinical values.
+test.fixme('démo complète : geste de référence sans erreur', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'the demo is checked on the phone, where Binya tests');
+  test.setTimeout(300_000);
+  const { d } = await runDemo(page);
+  expect(d.demo?.status).toBe('done');
+  expect(d.errors).toEqual([]);
+  expect(d.extracted ?? 0).toBeGreaterThanOrEqual(1);
+  expect(d.demo?.bridgeMm ?? -1).toBeGreaterThanOrEqual(0.5);
+  expect(d.demo?.bridgeMm ?? 99).toBeLessThanOrEqual(1.5);
+});
+
+test('démo : gouttière complète, puis arrêt motivé à la section de couronne (question 60)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'the demo is checked on the phone, where Binya tests');
+  test.setTimeout(300_000);
+  const { d, steps } = await runDemo(page);
+  expect(steps.slice(0, 3)).toEqual([0, 1, 2]);
+  expect(d.demo?.step).toBe(2);
+  expect(d.demo?.status).toBe('stalled');
+  expect(d.demo?.why).toContain('question 60');
+  expect(d.demo?.why).toMatch(/il manque \d+,\d mm de fraise/);
+  expect(d.errors).toEqual([]);
+  expect(d.removedMm3 ?? 0).toBeGreaterThan(0);
+  await expect(page.locator('#demo-note')).toContainText('question 60');
+});
+
+test('démo : sur téléphone, la légende laisse voir le champ opératoire', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'phone layout');
+  await page.goto('/?demo=1');
+  await demoReady(page);
+  const vh = page.viewportSize()!.height;
+  const box = (await page.locator('#demo-bar').boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(0.3 * vh);
+  // The five controls stay on one row, each a full touch target, with their full name for screen readers.
+  const tops = await page
+    .locator('.demo-controls .btn')
+    .evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  await expect(page.locator('#demo-prev')).toHaveAccessibleName('Étape précédente');
+  await expect(page.locator('#demo-quit')).toHaveAccessibleName('Quitter la démo');
+  // The demo holds the controls: the depth help (« Tiens Fraiser… ») would only hide the field.
+  await expect(page.locator('#joypad .joy-hint')).toBeHidden();
+});

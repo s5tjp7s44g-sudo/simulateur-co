@@ -174,3 +174,14 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
 - **Os (Binya)** : gouttière vestibulaire à la fraise boule, prolongée en distal jusqu'au milieu de la face distale de la couronne, sans atteindre le disto-lingual. Profondeur jusqu'à la ligne cervicale de la 38 (proposition d'après Ahmed 2026, acceptée). Si la couronne sectionnée reste bloquée : élargir la gouttière en distal.
 - **Dent (Binya)** : section de la couronne au collet en laissant environ 1 mm de dent côté lingual, puis fracture contrôlée à l'élévateur ; séparation des racines coupée sur toute l'épaisseur (trait dans la longueur, nerf lingual non concerné).
 - **Littérature consultée** : consensus d'experts Sun 2026 (doi:10.1038/s41368-025-00413-4) ; Ahmed 2026 (gouttière en trois points) ; Yadav 2014 (doi:10.1016/j.ijom.2014.01.013 : gouttière vestibulaire et section, facteurs prédictifs de lésion du nerf lingual). Aucune ne donne de mesure de profondeur ou d'étendue de la gouttière.
+
+## Démo du geste de référence : déroulé validé — 7 décembre 2026
+
+- **Bouton « Démo du geste »** dans le volet d'options. La démo pilote les mêmes joysticks que l'utilisateur ; une légende indique l'étape, le geste, la source et le motif d'un arrêt. Commandes : étape précédente / suivante, lecture / pause, vitesse ×4, quitter (sur téléphone : libellés courts, nom complet lu par les lecteurs d'écran).
+- **Volume retiré, mesuré sur téléphone (os et dent, cumul)** — c'est la référence de la démo :
+  - étape 1, gouttière vestibulaire (fraise boule) : 46,1 mm³ ;
+  - étape 2, prolongement distal : 70,3 mm³ de plus (cumul 116,4 mm³) ;
+  - étape 3, section de la couronne (fraise fissure), jusqu'à l'arrêt : 116,3 mm³ de plus (cumul 232,7 mm³).
+- **Arrêt à l'étape 3** : la tête du contre-angle bute sur l'os avant la fin du trait le plus long ; **il manque 3,8 mm de fraise** (10 mm hors de la tête, questions 39–40). La démo s'arrête avec ce message, sans erreur de règle ; les étapes 4 à 7 (fracture, luxation, extraction, racines) ne sont pas jouées. Aucune valeur clinique n'a été changée. Questions 60 (longueur de fraise), 61 (règle linguale limitée à la couronne), 62 (entrée de la fraise fissure à travers la corticale vestibulaire) et 63 (direction du trait des racines, écartée de la 37).
+- Essai technique non retenu : avec 14 mm de fraise, la tête bute encore pendant la section ; allonger la fraise ne suffit pas à lui seul.
+- Captures : `docs/validation/demo/`.

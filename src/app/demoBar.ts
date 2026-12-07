@@ -50,12 +50,18 @@ export class DemoBar {
     this.source = el('p', { class: 'demo-source', id: 'demo-source' });
     this.note = el('p', { class: 'demo-note', id: 'demo-note', hidden: '' });
     const row = el('div', { class: 'demo-controls' });
-    this.prev = el('button', { class: 'btn', id: 'demo-prev' }, ui.demo.previous);
+    // On phones the buttons show a short label (CSS), so that the field stays visible.
+    const btn = (id: string, long: string, short: string) => {
+      const b = el('button', { class: 'btn', id, 'aria-label': long, title: long });
+      b.append(el('span', { class: 'long' }, long), el('span', { class: 'short' }, short));
+      return b;
+    };
+    this.prev = btn('demo-prev', ui.demo.previous, ui.demo.short.previous);
     this.play = el('button', { class: 'btn', id: 'demo-play' }, ui.demo.pause);
-    this.next = el('button', { class: 'btn', id: 'demo-next' }, ui.demo.next);
-    this.speed = el('button', { class: 'btn', id: 'demo-speed', 'aria-pressed': 'false' });
-    this.speed.textContent = ui.demo.speed;
-    const quit = el('button', { class: 'btn', id: 'demo-quit' }, ui.demo.quit);
+    this.next = btn('demo-next', ui.demo.next, ui.demo.short.next);
+    this.speed = btn('demo-speed', ui.demo.speed, ui.demo.short.speed);
+    this.speed.setAttribute('aria-pressed', 'false');
+    const quit = btn('demo-quit', ui.demo.quit, ui.demo.short.quit);
     this.prev.addEventListener('click', () => cb.onStep(this.start - 1));
     this.next.addEventListener('click', () => cb.onStep(this.start + 1));
     this.play.addEventListener('click', cb.onPlayPause);

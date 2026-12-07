@@ -540,7 +540,8 @@ body {
   width: min(640px, calc(100% - 24px));
   padding: 10px 14px;
   border-radius: 10px;
-  background: var(--panel);
+  /* Opaque: the hint banner behind it must not show through the caption. */
+  background: rgb(20, 26, 36);
   border: 1px solid var(--accent);
   z-index: 6;
 }
@@ -577,12 +578,44 @@ body {
 .joypad.driven {
   opacity: 0.85;
 }
+/* The demo holds the controls: the depth help would only hide the field. */
+.joypad.driven .joy-hint {
+  display: none;
+}
+.demo-controls .short {
+  display: none;
+}
 @media (max-width: 640px) {
   .demo-bar {
     top: 48px;
-    padding: 8px 10px;
+    padding: 6px 10px;
+  }
+  .demo-bar h2 {
+    font-size: 0.9rem;
   }
   .demo-bar p {
-    font-size: 0.8rem;
+    margin-bottom: 2px;
+    font-size: 0.78rem;
+    line-height: 1.25;
+  }
+  .demo-bar .demo-source {
+    font-size: 0.68rem;
+  }
+  .demo-controls {
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .demo-controls .btn {
+    flex: 1 1 0;
+    padding: 0 4px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+  .demo-controls .long {
+    display: none;
+  }
+  .demo-controls .short {
+    display: inline;
   }
 }

@@ -19,6 +19,7 @@
     "previous": "Étape précédente",
     "quit": "Quitter la démo",
     "speed": "Vitesse ×4",
+    "short": { "previous": "◀ Préc.", "next": "Suiv. ▶", "quit": "Quitter", "speed": "×4" },
     "preparing": "Préparation de l'étape…",
     "stalled": "Étape impossible avec les commandes : {why}",
     "done": "Démo terminée : racines séparées, prêtes à extraire.",
