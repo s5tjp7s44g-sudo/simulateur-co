@@ -66,6 +66,13 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 54\. **Sortie des racines** : dans le cas (38 à 45°), une racine tirée dans l'axe de la dent bute sur la 37 ; la racine distale sort dans l'axe (environ 6 mm³ d'os à retirer), la racine mésiale demande une traction inclinée d'environ 20° vers le distal et environ 45 mm³ d'os retiré (145 mm³ à 30°). Est-ce conforme à ce que tu enseignes ?
 55\. **Traction vers le lingual** : le simulateur accepte une traction au davier inclinée vers le lingual (dans la validation, les deux racines sont sorties avec environ 20° de lingual). Faut-il la signaler (risque de fracture de la corticale linguale, nerf lingual), et à partir de quel angle ?
 
+### Pilotage du contre-angle (ergonomie, demande de Binya du 7/12/2026)
+
+56\. **Matériel de test** : ordinateur (clavier + souris), tablette, manette de jeu (Xbox, PlayStation) ? Plusieurs réponses possibles.
+57\. **Commande** : a) souris + clavier (souris = position, Z/Q/S/D = angulation, molette = hauteur) ; b) manette (stick gauche = position, stick droit = angulation, gâchettes = hauteur et fraisage, vibration au contact) ; c) joysticks tactiles à l'écran ; d) a et b ; e) a, b et c.
+58\. **Aides à l'écran** : affichage de l'angulation (°) et de la profondeur (mm), deux petites vues (de profil et de face) autour de la fraise, axe idéal en fantôme qui passe au vert quand l'angulation est bonne. Lesquelles ? Toujours, ou seulement en mode entraînement ?
+59\. **Point d'appui** : faut-il un point d'appui (doigt posé sur la 37 ou le rebord), autour duquel l'angulation fait pivoter le contre-angle, comme au fauteuil ?
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).
