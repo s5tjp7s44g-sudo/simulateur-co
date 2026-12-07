@@ -10,8 +10,6 @@ export interface UiCallbacks {
   onResetView(): void;
   onToggleTray(): void;
   onJoysticks(on: boolean): void;
-  /** « Démo du geste »: the reference gesture played with the joysticks. */
-  onDemo(): void;
 }
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -94,9 +92,8 @@ export class Ui {
     const reset = el('button', { class: 'btn', id: 'btn-reset' }, ui.resetView);
     reset.addEventListener('click', cb.onResetView);
     const helpBtn = el('button', { class: 'btn', id: 'btn-help' }, ui.help);
-    const demoBtn = el('button', { class: 'btn', id: 'btn-demo' }, ui.demo.button);
-    demoBtn.addEventListener('click', cb.onDemo);
-    panel.append(reset, helpBtn, demoBtn);
+    // « Démo du geste » on hold (Binya, 7/12/2026): no button; the demo opens only with ?demo=1.
+    panel.append(reset, helpBtn);
 
     const legend = el('div', { class: 'legend' });
     legend.append(el('h2', {}, ui.legend.title));

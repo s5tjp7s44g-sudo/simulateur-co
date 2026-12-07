@@ -555,17 +555,22 @@ const demoReady = (page: import('@playwright/test').Page) =>
     { timeout: 60_000 },
   );
 
-test('démo : bouton, légende, commandes', async ({ page }) => {
+test('démo : bouton, légende, commandes', async ({ page, isMobile }) => {
   await page.goto('/');
   await page.waitForFunction(
     () => (window as unknown as { simDebug?: SimDemo }).simDebug?.ready === true,
     null,
     { timeout: 60_000 },
   );
+  // Demo on hold (Binya, 7/12/2026): no button in the panel; it opens only with ?demo=1.
   const open = page.locator('.panel-toggle');
   if (await open.isVisible()) await open.click();
-  await page.locator('#btn-demo').click();
-  await expect(page).toHaveURL(/demo=1/);
+  await expect(page.locator('#panel')).toBeVisible();
+  await expect(page.locator('#btn-demo')).toHaveCount(0);
+  // Above the tray on phones: opaque, or the tray's labels show through the legend.
+  const bg = await page.locator('#panel').evaluate((e) => getComputedStyle(e).backgroundColor);
+  if (isMobile) expect(bg).toMatch(/^rgb\(/);
+  await page.goto('/?demo=1');
   await demoReady(page);
   const bar = page.locator('#demo-bar');
   await expect(bar).toBeVisible();

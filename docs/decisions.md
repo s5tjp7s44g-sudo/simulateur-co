@@ -185,3 +185,10 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
 - **Arrêt à l'étape 3** : la tête du contre-angle bute sur l'os avant la fin du trait le plus long ; **il manque 3,8 mm de fraise** (10 mm hors de la tête, questions 39–40). La démo s'arrête avec ce message, sans erreur de règle ; les étapes 4 à 7 (fracture, luxation, extraction, racines) ne sont pas jouées. Aucune valeur clinique n'a été changée. Questions 60 (longueur de fraise), 61 (règle linguale limitée à la couronne), 62 (entrée de la fraise fissure à travers la corticale vestibulaire) et 63 (direction du trait des racines, écartée de la 37).
 - Essai technique non retenu : avec 14 mm de fraise, la tête bute encore pendant la section ; allonger la fraise ne suffit pas à lui seul.
 - Captures : `docs/validation/demo/`.
+
+## Démo du geste mise en attente — 7 décembre 2026
+
+- **Décision (Binya)** : « on annule la démo pour l'instant ».
+- Le bouton « Démo du geste » est retiré du volet d'options : l'utilisateur ne voit plus la démo. Le code, les textes et les tests restent dans le dépôt ; la démo ne s'ouvre plus qu'en ajoutant `?demo=1` à l'adresse, pour les tests.
+- Les corrections faites en chemin et utiles à tous restent actives : inclinaison autour de la pointe acceptée quand la fraise revient vers le point d'appui, volet d'options au-dessus des instruments sur téléphone.
+- Pour reprendre la démo : questions 60 à 63.

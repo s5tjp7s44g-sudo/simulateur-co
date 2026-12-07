@@ -222,8 +222,9 @@ body {
   }
   .panel.open {
     display: flex;
-    /* Opened on purpose: above the bottom tray and the joysticks. */
+    /* Opened on purpose: above the bottom tray and the joysticks, opaque so they do not show through. */
     z-index: 7;
+    background: rgb(20, 26, 36);
   }
 }
 
