@@ -203,7 +203,12 @@ export class Tray {
       setTimeout(() => toast.remove(), 15000);
       return;
     }
-    const key = id === 'WRONG_BUR' ? 'wrongBur' : id === 'WRONG_FORCEPS' ? 'wrongForceps' : id;
+    const keys: Record<string, string> = {
+      WRONG_BUR: 'wrongBur',
+      WRONG_FORCEPS: 'wrongForceps',
+      REST_POINT: 'restPoint',
+    };
+    const key = keys[id] ?? id;
     const text = (ui.reminders as Record<string, string>)[key];
     if (!text) return;
     const toast = el('div', { class: 'toast reminder', 'data-reminder': id });

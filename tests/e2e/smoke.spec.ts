@@ -198,6 +198,94 @@ test('le volet des instruments se masque et se réaffiche', async ({ page }) => 
   await expect(tray).toBeVisible();
 });
 
+type JoyDebug = {
+  simDebug: {
+    pointer: { x: number; y: number; pressed: boolean };
+    tools: { tilt: [number, number] };
+    removedMm3: number;
+    reminders: { id: string }[];
+  };
+};
+
+test('joysticks tactiles : position, angulation, profondeur et fraisage', async ({
+  page,
+  isMobile,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
+    null,
+    { timeout: 60_000 },
+  );
+  const pad = page.locator('#joypad');
+  // On by default on a touch screen; an option on a computer.
+  if (!isMobile) await page.locator('#tg-joysticks').check();
+  await expect(pad).toBeHidden(); // navigation: no instrument to steer
+  await page.locator('[data-tool="ball-2.3"]').click();
+  await expect(pad).toBeVisible();
+  await expect(page.locator('#joy-action')).toHaveText('Fraiser');
+  await expect(page.locator('#joy-depth')).toBeVisible();
+  // On a phone, the tray closes once the instrument is chosen.
+  if (isMobile) await expect(page.locator('nav.tray')).toBeHidden();
+  // The bur appears on the 38, ready to be steered (not lost off the jaw).
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug: { pose: unknown } }).simDebug.pose !== null,
+  );
+  const dbg = () =>
+    page.evaluate(() => {
+      const d = (window as unknown as JoyDebug).simDebug;
+      return { x: d.pointer.x, y: d.pointer.y, tilt: [...d.tools.tilt], removed: d.removedMm3 };
+    });
+  const hold = async (sel: string, dx: number, dy: number, ms: number) => {
+    const b = (await page.locator(sel).boundingBox())!;
+    const at = { clientX: b.x + b.width / 2 + dx, clientY: b.y + b.height / 2 + dy };
+    const init = { pointerId: 11, pointerType: 'touch', isPrimary: true, bubbles: true };
+    await page.locator(sel).dispatchEvent('pointerdown', { ...init, ...at });
+    await page.waitForTimeout(ms);
+    await page.locator(sel).dispatchEvent('pointerup', { ...init, ...at });
+  };
+  const a = await dbg();
+  await hold('#joy-move', 60, 0, 250); // left stick right: the instrument goes right
+  const b = await dbg();
+  expect(b.x).toBeGreaterThan(a.x + 10);
+  expect(Math.abs(b.y - a.y)).toBeLessThan(2);
+  await hold('#joy-aim', 0, -60, 250); // right stick up: the handle tilts up
+  const c = await dbg();
+  expect(c.tilt[1]!).toBeGreaterThan(b.tilt[1]!);
+  expect(c.x).toBe(b.x);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { simDebug: { pose: unknown } }).simDebug.pose !== null,
+    ),
+  ).toBe(true);
+  // Pushed far towards the edge, the instrument stops at the edge of the jaw: still drawn.
+  await hold('#joy-move', 0, 60, 4000);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { simDebug: { pose: unknown } }).simDebug.pose !== null,
+    ),
+  ).toBe(true);
+  await hold('#joy-move', 0, -60, 1500);
+  // Action held: the bur cuts after its start delay, to the depth of the slider.
+  await page.locator('#joy-depth').fill('2');
+  await expect(page.locator('.joy-depth output')).toHaveText('2,0 mm');
+  await hold('#joy-action', 0, 0, 2500);
+  await page.waitForFunction(() => (window as unknown as JoyDebug).simDebug.removedMm3 > 0, null, {
+    timeout: 10_000,
+  });
+  expect(await page.evaluate(() => (window as unknown as JoyDebug).simDebug.pointer.pressed)).toBe(
+    false,
+  );
+  // The finger rest: a reminder at the first drilling (question 59).
+  const ids = await page.evaluate(() =>
+    (window as unknown as JoyDebug).simDebug.reminders.map((r) => r.id),
+  );
+  expect(ids).toContain('REST_POINT');
+  expect(errors).toEqual([]);
+});
+
 type M2Debug = {
   simDebug: {
     fragments: number;

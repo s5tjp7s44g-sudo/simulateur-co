@@ -46,6 +46,30 @@
     "handleScreenAngleDeg": {
       "value": 35,
       "source": "ergonomie (non clinique) : le manche part vers le bas de l'écran, tourné de cet angle vers la droite (opérateur droitier), pour ne pas cacher le champ"
+    },
+    "joystickRadiusPx": {
+      "value": 45,
+      "source": "ergonomie (non clinique) : course du pouce pour une déflexion complète"
+    },
+    "joystickDeadZone": {
+      "value": 0.15,
+      "source": "ergonomie (non clinique) : zone morte au centre du joystick"
+    },
+    "joystickMovePxPerS": {
+      "value": 140,
+      "source": "ergonomie (non clinique) : vitesse de déplacement de l'instrument à l'écran, joystick gauche à fond"
+    },
+    "joystickTiltDegPerS": {
+      "value": 30,
+      "source": "ergonomie (non clinique) : vitesse d'angulation, joystick droit à fond"
+    },
+    "joystickDepthMaxMm": {
+      "value": 10,
+      "source": "réglage de jeu : course du curseur de profondeur (la tête de la pièce à main arrête la fraise de toute façon)"
+    },
+    "joystickDepthInitialMm": {
+      "value": 1,
+      "source": "réglage de jeu : profondeur proposée au départ"
     }
   },
   "drilling": {

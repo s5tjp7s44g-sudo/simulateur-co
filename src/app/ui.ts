@@ -9,6 +9,7 @@ export interface UiCallbacks {
   onLandmarks(on: boolean): void;
   onResetView(): void;
   onToggleTray(): void;
+  onJoysticks(on: boolean): void;
 }
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -30,7 +31,7 @@ export class Ui {
   private readonly overlay: HTMLElement;
   private readonly trayBtn: HTMLButtonElement;
 
-  constructor(root: HTMLElement, cb: UiCallbacks) {
+  constructor(root: HTMLElement, cb: UiCallbacks, opts: { joysticks: boolean }) {
     const header = el('header', { class: 'topbar' });
     header.append(el('h1', {}, ui.title), el('span', { class: 'milestone' }, ui.milestone));
     // Show / hide the instrument tray (Binya, 7/12/2026: to see the field while testing).
@@ -86,6 +87,7 @@ export class Ui {
       mkToggle('tg-bone', ui.toggles.boneTransparent, false, cb.onBoneTransparent),
       mkToggle('tg-canal', ui.toggles.canal, false, cb.onCanal),
       mkToggle('tg-landmarks', ui.toggles.landmarks, false, cb.onLandmarks),
+      mkToggle('tg-joysticks', ui.toggles.joysticks, opts.joysticks, cb.onJoysticks),
     );
     const reset = el('button', { class: 'btn', id: 'btn-reset' }, ui.resetView);
     reset.addEventListener('click', cb.onResetView);

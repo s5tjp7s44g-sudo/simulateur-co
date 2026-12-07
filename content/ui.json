@@ -11,12 +11,21 @@
     "show": "Afficher les instruments",
     "hint": "Touche M"
   },
+  "joypad": {
+    "move": "Position",
+    "aim": "Angulation",
+    "depth": "Profondeur",
+    "drill": "Fraiser",
+    "engage": "Engager",
+    "grasp": "Saisir"
+  },
   "toggles": {
     "softTissue": "Gencive / muqueuse",
     "softTissueTransparent": "Gencive transparente",
     "boneTransparent": "Os transparent",
     "canal": "Canal mandibulaire (transparence)",
-    "landmarks": "Repères (nerf lingual, axes, plans de section proposés : couronne en violet, racines en orange)"
+    "landmarks": "Repères (nerf lingual, axes, plans de section proposés : couronne en violet, racines en orange)",
+    "joysticks": "Joysticks tactiles"
   },
   "resetView": "Recentrer la vue",
   "help": "Commandes",
@@ -47,6 +56,11 @@
       "Fraiser",
       "Clic gauche maintenu + glisser (la fraise coupe 1 seconde après la pose)",
       "1 doigt ou stylet (la pression du stylet règle la force ; la fraise coupe 1 seconde après la pose)"
+    ],
+    [
+      "Joysticks tactiles (option)",
+      "—",
+      "Joystick gauche : position ; joystick droit : angulation ; curseur : profondeur ; bouton : fraiser, engager ou saisir"
     ],
     ["Incliner l'instrument", "Touche A maintenue + glisser", "Bouton « Incliner » puis glisser"],
     ["Redresser l'instrument", "Bouton « Redresser »", "Bouton « Redresser »"],
@@ -109,7 +123,8 @@
   "reminders": {
     "title": "Rappel",
     "wrongBur": "Sûr de ta fraise ?",
-    "wrongForceps": "Sûr de ton davier ? (davier pour dent de sagesse : dent entière ; davier à racines : fragments)"
+    "wrongForceps": "Sûr de ton davier ? (davier pour dent de sagesse : dent entière ; davier à racines : fragments)",
+    "restPoint": "prends un point d'appui (doigt posé sur une dent ou le rebord) avant de fraiser."
   },
   "section": {
     "fractured": "Fracture contrôlée : la 38 est maintenant en {n} fragments.",

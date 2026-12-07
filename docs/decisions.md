@@ -122,3 +122,19 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
 
 - **Volet des instruments (demande de Binya)** : un bouton dans la barre du haut (« Masquer les instruments » / « Afficher les instruments ») et la touche M masquent ou réaffichent le volet de gauche, pour voir tout le champ. Les raccourcis (0–7, A, I, R) restent actifs quand il est masqué ; les messages et alertes continuent de s'afficher. Le volet d'options de droite n'est pas concerné.
 - **Délai de la fraise (demande de Binya)** : la fraise commence à couper 1 seconde après la pose du contre-angle, c'est-à-dire après l'appui (`tuning.drilling.startDelayS`, 1 s). Le délai repart à chaque nouvel appui et au changement d'instrument. Pendant ce délai, la fraise suit la main et reste posée sur la matière sans rien retirer. Le temps sans irrigation n'est compté que lorsqu'elle coupe.
+
+## Joysticks tactiles — 7 décembre 2026
+
+- **Choix de Binya (questions 56, 57 c)** : test sur téléphone, pilotage par joysticks à l'écran, comme dans un jeu mobile.
+- **Commandes** :
+  - joystick gauche : déplace l'instrument à l'écran (gauche / droite, haut / bas, c'est-à-dire vers l'avant / l'arrière du champ), vitesse proportionnelle à la poussée du pouce ;
+  - joystick droit : angulation, dans le même sens que le glisser du manche à la souris (touche A) ;
+  - curseur « Profondeur » (fraises seulement) : profondeur visée sous la surface où la fraise a été posée. La fraise y descend à mesure qu'elle coupe ; la tête de la pièce à main l'arrête toujours ;
+  - bouton : « Fraiser » (fraises, après le délai d'une seconde), « Engager » (syndesmotome, élévateur), « Saisir » (davier). Pendant l'appui, le joystick gauche fait le glisser (rotation de la lame, sens de traction du davier).
+- **Comportement** :
+  - activés par défaut sur écran tactile, option « Joysticks tactiles » dans les options sur ordinateur ;
+  - au choix d'un instrument, la fraise apparaît sur la couronne de la 38 ; sur téléphone, le volet des instruments se ferme (bouton « Afficher les instruments » pour le rouvrir) ;
+  - le bord de la mâchoire arrête l'instrument : un déplacement ou une angulation qui ferait sortir la pointe de la matière n'est pas fait (sinon l'instrument disparaît de la vue) ;
+  - le doigt sur l'écran garde ses gestes (vue, instrument).
+- **Point d'appui (question 59)** : simple rappel, une fois, au premier fraisage.
+- Les vitesses et la course du curseur sont des réglages d'ergonomie (`tuning.input.joystick*`), sans valeur clinique.

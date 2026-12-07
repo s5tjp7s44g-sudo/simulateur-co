@@ -18,6 +18,8 @@ import { HandpieceRenderer } from '../render/HandpieceRenderer';
 import { FixedStepLoop } from './FixedStepLoop';
 import { Ui } from './ui';
 import { Tray } from './tray';
+import { Joypad } from './joypad';
+import { joystickStep } from '../input/joysticks';
 import {
   applyDrill,
   chunksAffected,
@@ -88,6 +90,8 @@ export interface AppDebug {
   ) => { status: string; by?: string; atMm?: number; at?: Vec3 } | null;
   /** Simulated time (s). */
   simTime?: number;
+  /** Where the instrument is held on screen (mouse, touch or joysticks). */
+  pointer?: { x: number; y: number; inside: boolean; pressed: boolean };
   /** Simulated time of the press that put the bur down, while it is pressed. */
   burPressedAt?: number | null;
   /** Way out along the curve of each luxated part's roots (null: straight part). */
@@ -148,6 +152,13 @@ export class App {
   private landmarks: THREE.Group | null = null;
   private ui: Ui;
   private tray: Tray;
+  /** Touch joysticks (Binya, 7/12/2026), on by default on touch screens. */
+  private joypad!: Joypad;
+  private joyOn = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  /** Action of the joypad at the last step (its press and release drive the pointer's). */
+  private joyAction = false;
+  /** The reminder to take a finger rest is shown once, at the first drilling (question 59). */
+  private restReminded = false;
   private vol: VoxelVolume | null = null;
   private pool: MeshPool | null = null;
   private rules: RuleEngine;
@@ -212,7 +223,7 @@ export class App {
     attempted: boolean;
   } | null = null;
   /** While pressed: grip depth along the line of sight, and plunge of the bur (mm). */
-  private hold: { gripDepth: number; u: number } | null = null;
+  private hold: { gripDepth: number; u: number; u0?: number } | null = null;
   /** Handle direction and blade direction of the instrument drawn. */
   private handleDir: Vec3 | null = null;
   private bladeDir: Vec3 | null = null;
@@ -288,6 +299,7 @@ export class App {
       return hit ? hit.label : null;
     };
     this.debug.tools = this.tools;
+    this.debug.pointer = this.pointer;
     this.debug.fractures = this.fractures;
     this.debug.luxations = this.luxations;
     this.debug.project = (p) => {
@@ -375,25 +387,33 @@ export class App {
       return q;
     };
 
-    this.ui = new Ui(root, {
-      onSoftTissue: (mode) => {
-        this.volumeRenderer.setSoftTissue(mode);
-        this.volumeRenderer.syncRenderOrder();
+    this.ui = new Ui(
+      root,
+      {
+        onSoftTissue: (mode) => {
+          this.volumeRenderer.setSoftTissue(mode);
+          this.volumeRenderer.syncRenderOrder();
+        },
+        onBoneTransparent: (on) => {
+          this.volumeRenderer.setBoneTransparent(on);
+          this.volumeRenderer.syncRenderOrder();
+        },
+        onCanal: (on) => {
+          this.volumeRenderer.setCanalXray(on);
+          this.volumeRenderer.syncRenderOrder();
+        },
+        onLandmarks: (on) => {
+          if (this.landmarks) this.landmarks.visible = on;
+        },
+        onResetView: () => this.cam?.reset(),
+        onToggleTray: () => this.toggleTray(),
+        onJoysticks: (on) => {
+          this.joyOn = on;
+          this.updateJoypad();
+        },
       },
-      onBoneTransparent: (on) => {
-        this.volumeRenderer.setBoneTransparent(on);
-        this.volumeRenderer.syncRenderOrder();
-      },
-      onCanal: (on) => {
-        this.volumeRenderer.setCanalXray(on);
-        this.volumeRenderer.syncRenderOrder();
-      },
-      onLandmarks: (on) => {
-        if (this.landmarks) this.landmarks.visible = on;
-      },
-      onResetView: () => this.cam?.reset(),
-      onToggleTray: () => this.toggleTray(),
-    });
+      { joysticks: this.joyOn },
+    );
     this.tray = new Tray(root, this.tools, {
       onBur: (id) => this.selectTool(id),
       onHandpiece: (id) => {
@@ -415,6 +435,12 @@ export class App {
         this.tray.refresh();
       },
     });
+    const J = tuning.input;
+    this.joypad = new Joypad(
+      root,
+      { radiusPx: J.joystickRadiusPx.value, deadZone: J.joystickDeadZone.value },
+      { max: J.joystickDepthMaxMm.value, initial: J.joystickDepthInitialMm.value },
+    );
     this.tray.setRemoved(0);
     this.bus.on('error', (r) => this.tray.addError(r));
     this.bus.on('reminder', (r) => this.tray.addReminder(r.id));
@@ -547,6 +573,81 @@ export class App {
   }
 
   /** Hide or show the instrument tray (the keyboard shortcuts keep working). */
+  /** Show the joypad for the instrument in hand, when the joysticks are on. */
+  private updateJoypad(): void {
+    const t = this.tools;
+    const kind = !this.joyOn
+      ? null
+      : t.bur
+        ? 'bur'
+        : t.elevator
+          ? 'blade'
+          : t.forceps
+            ? 'forceps'
+            : null;
+    this.joypad.setTool(kind);
+    if (kind && (!this.pointer.inside || !this.pose)) {
+      // The instrument appears with its tip on the crown of the 38, ready to be steered (the
+      // pointer holds the handle: in the middle of a phone's view, the tip could miss the jaw).
+      const ax = this.debug.caseInfo?.landmarks.axis38;
+      const place = this.debug.pointerForTip;
+      const r = this.renderer.domElement.getBoundingClientRect();
+      const q =
+        ax && place
+          ? place([0, 1, 2].map((i) => ax.point[i]! + ax.direction[i]! * 3) as Vec3)
+          : [r.left + r.width / 2, r.top + r.height / 2];
+      this.pointer.x = Math.min(r.right, Math.max(r.left, q[0]!));
+      this.pointer.y = Math.min(r.bottom, Math.max(r.top, q[1]!));
+      this.pointer.inside = true;
+    }
+  }
+
+  /**
+   * Joysticks (one simulation step): the left stick moves the instrument on screen, the right
+   * one tilts it, the button presses it. Untouched, they leave the pointer to the screen.
+   */
+  private joystickStep(dt: number): void {
+    if (!this.joyOn || !this.joypad.visible) return;
+    const j = this.joypad;
+    const moving = j.move[0] !== 0 || j.move[1] !== 0;
+    const aiming = j.aim[0] !== 0 || j.aim[1] !== 0;
+    if (!moving && !aiming && j.action === this.joyAction) return;
+    const I = tuning.input;
+    const r = joystickStep(
+      this.pointer,
+      this.tools.tilt,
+      j.move,
+      j.aim,
+      dt,
+      {
+        movePxPerS: I.joystickMovePxPerS.value,
+        tiltRadPerS: (I.joystickTiltDegPerS.value * Math.PI) / 180,
+      },
+      this.renderer.domElement.getBoundingClientRect(),
+    );
+    // The edge of the jaw stops the instrument, as a wall would: a move or a tilt that would
+    // take the tip off the matter is not made (the instrument would vanish from the view).
+    // While pressed, the tip stays at its depth and needs no surface under it.
+    const free = this.pointer.pressed;
+    if (moving && (free || this.hoverTip(r.x, r.y))) {
+      this.pointer.x = r.x;
+      this.pointer.y = r.y;
+    }
+    this.pointer.inside = true;
+    if (aiming) {
+      const before = this.tools.tilt;
+      this.tools.setTilt(r.tilt[0], r.tilt[1]);
+      if (!free && !this.hoverTip(this.pointer.x, this.pointer.y))
+        this.tools.setTilt(before[0], before[1]);
+      this.tray.refresh();
+    }
+    if (j.action !== this.joyAction) {
+      this.joyAction = j.action;
+      this.pointer.pressed = j.action;
+      this.pointer.pressure = 0.5;
+    }
+  }
+
   private toggleTray(): void {
     const shown = !this.tray.shown;
     this.tray.setShown(shown);
@@ -565,6 +666,11 @@ export class App {
     if (id !== null) {
       // M1: the flap is simulated: hide the gingiva (soft tissue arrives in M3).
       this.ui.setSoftTissueHidden();
+    }
+    this.updateJoypad();
+    if (this.joyOn && id !== null && this.tray.shown && matchMedia('(max-width: 720px)').matches) {
+      // On a phone the tray covers the joysticks: it closes once the instrument is chosen.
+      this.toggleTray();
     }
     this.tray.refresh();
   }
@@ -827,7 +933,13 @@ export class App {
           (e[1] - tipBase[1]) * axis[1] +
           (e[2] - tipBase[2]) * axis[2]
         : 0;
-      let u = Math.max(this.hold?.u ?? 0, uEntry + tuning.drilling.penetrationMm.value);
+      const pen = tuning.drilling.penetrationMm.value;
+      let u = Math.max(this.hold?.u ?? 0, uEntry + pen);
+      if (this.joyOn && this.hold) {
+        // Joysticks: the depth is the slider's, below the surface where the bur was put down.
+        this.hold.u0 ??= uEntry + pen;
+        u = this.hold.u0 + this.joypad.depthMm;
+      }
       u = Math.min(u, headStop(this.vol, tipBase, axis, geo, back, geo.reachMm + 5));
       if (this.hold) this.hold.u = u;
       tip = [tipBase[0] + axis[0] * u, tipBase[1] + axis[1] * u, tipBase[2] + axis[2] * u];
@@ -870,6 +982,7 @@ export class App {
   /** One fixed simulation step (deterministic given the inputs of the step). */
   private simStep(dt: number): void {
     this.simTime += dt;
+    this.joystickStep(dt);
     const bur = this.tools.bur;
     // No drilling before the initial meshing is done (avoids racing the first full mesh job).
     if (!this.tools.toolId || !this.vol || !this.cam || !this.debug.ready) {
@@ -919,7 +1032,14 @@ export class App {
     this.pose = this.burDrawn;
     // The bur starts cutting a moment after it is put down (Binya, 7/12/2026): until then it
     // rests on the matter without removing anything.
-    this.burPressedAt ??= this.simTime;
+    if (this.burPressedAt === null) {
+      this.burPressedAt = this.simTime;
+      if (!this.restReminded) {
+        // Question 59 (Binya): the finger rest is only a reminder.
+        this.restReminded = true;
+        this.reminders.record('REST_POINT', this.simTime, this.pose.tip);
+      }
+    }
     if (this.simTime - this.burPressedAt < tuning.drilling.startDelayS.value) {
       this.rules.idle(this.simTime);
       return;
