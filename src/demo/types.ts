@@ -1,5 +1,5 @@
 /** Content of the reference-gesture demo (`content/demo.json`). */
-export type DemoStepKind = 'trough' | 'section' | 'fracture' | 'extract';
+export type DemoStepKind = 'trough' | 'section' | 'fracture' | 'luxate' | 'extract';
 
 export interface Sourced<T> {
   value: T;

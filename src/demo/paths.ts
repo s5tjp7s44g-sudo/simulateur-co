@@ -348,3 +348,42 @@ export function lingualRemainderMm(
   rem.sort((a, b) => a - b);
   return rem.length ? (rem[Math.floor(rem.length / 2)] as number) : 0;
 }
+
+/**
+ * Where a blade goes into the section: on the middle line of the plane, 1 mm into the tooth from
+ * its near surface along the bur axis. The tooth is read beside the cut, so the slot can be empty.
+ */
+export function sectionSlot(
+  vol: VoxelVolume,
+  l: CaseLandmarks,
+  plane: 'crown' | 'roots',
+  accessAxis: Vec3,
+): PathPoint | null {
+  const f = sectionFrame(l, plane, accessAxis);
+  const side = 1.5;
+  const lines: { s: number; entry: number }[] = [];
+  for (let s = -15; s <= 15; s += LINE_STEP) {
+    const from = add(f.origin, f.across, s);
+    const a = toothSpan(vol, add(from, f.normal, side), f.along);
+    const b = toothSpan(vol, add(from, f.normal, -side), f.along);
+    if (a || b) lines.push({ s, entry: Math.min(a?.[0] ?? Infinity, b?.[0] ?? Infinity) });
+  }
+  const mid = lines[Math.floor(lines.length / 2)];
+  if (!mid) return null;
+  return { tip: add(add(f.origin, f.across, mid.s), f.along, mid.entry + 1), axis: f.along };
+}
+
+/** A point of the trough: the ball at angle `thetaRad` round the crown, `heightMm` above the cervical plane. */
+export function troughPoint(
+  vol: VoxelVolume,
+  l: CaseLandmarks,
+  o: { thetaRad: number; heightMm: number; ballRadiusMm: number; accessAxis: Vec3 },
+): PathPoint | null {
+  const f = crownFrame(l);
+  const dir = around(f, o.thetaRad);
+  const surf = outerSurface(vol, add(f.centre, f.axis, o.heightMm), dir);
+  if (!surf) return null;
+  const axis = unit(o.accessAxis);
+  const centre = add(surf, dir, o.ballRadiusMm + 0.1);
+  return { tip: add(centre, axis, o.ballRadiusMm), axis };
+}

@@ -54,8 +54,18 @@
       "id": "crown-fracture",
       "kind": "fracture",
       "title": "4. Fracture contrôlée",
-      "caption": "L'élévateur est glissé dans le trait puis tourné : le pont lingual d'1 mm cède, et la couronne est séparée sans fraiser du côté lingual.",
-      "source": "Spec §5 étape 4 ; épaisseur que l'élévateur peut fracturer : question 32",
+      "caption": "Le syndesmotome est glissé dans le trait puis tourné : le pont lingual d'1 mm cède, et la couronne est séparée sans fraiser du côté lingual.",
+      "source": "Spec §5 étape 4 ; épaisseur que la lame peut fracturer : question 32 ; syndesmotome pour la séparation : Binya 6/12/2026",
+      "tool": "syndesmotome-straight",
+      "irrigation": true,
+      "view": "access"
+    },
+    {
+      "id": "crown-luxation",
+      "kind": "luxate",
+      "title": "5. Luxation de la couronne",
+      "caption": "L'élévateur droit est glissé dans la gouttière vestibulaire, entre l'os et la couronne, puis tourné : la couronne devient mobile.",
+      "source": "Séquence 50 b ; élévateur pour la luxation : Binya 6/12/2026",
       "tool": "elevator-straight",
       "irrigation": true,
       "view": "access"
@@ -63,7 +73,7 @@
     {
       "id": "crown-extract",
       "kind": "extract",
-      "title": "5. Retrait de la couronne",
+      "title": "6. Retrait de la couronne",
       "caption": "Davier sur la couronne, traction selon l'axe de sortie. Si l'os la bloque, la gouttière est élargie en distal, puis nouvelle traction.",
       "source": "Séquence 50 b ; couronne bloquée : Binya 7/12/2026",
       "tool": "forceps-third-molar",
@@ -77,7 +87,7 @@
     {
       "id": "roots-section",
       "kind": "section",
-      "title": "6. Séparation des racines",
+      "title": "7. Séparation des racines",
       "caption": "Fraise fissure dans le plan entre les racines (disque orange des repères), coupée sur toute l'épaisseur : le trait est dans la longueur de la racine, le nerf lingual n'est pas concerné. Le trait reste à distance du canal.",
       "source": "Plan : question 50 b ; coupe sur toute l'épaisseur : Binya 7/12/2026",
       "tool": "fissure",

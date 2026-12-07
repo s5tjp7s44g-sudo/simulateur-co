@@ -16,12 +16,13 @@ function toolIds(): Set<string> {
 }
 
 describe('demo content', () => {
-  it('lists the six steps of the reference gesture in order', () => {
+  it('lists the seven steps of the reference gesture in order', () => {
     expect(demo.steps.map((s) => s.id)).toEqual([
       'trough-buccal',
       'trough-distal',
       'crown-section',
       'crown-fracture',
+      'crown-luxation',
       'crown-extract',
       'roots-section',
     ]);
@@ -50,7 +51,8 @@ describe('demo content', () => {
     expect(step('trough-distal').tool).toBe('ball-2.3');
     expect(step('crown-section').tool).toBe('fissure');
     expect(step('roots-section').tool).toBe('fissure');
-    expect(step('crown-fracture').tool).toBe('elevator-straight');
+    expect(step('crown-fracture').tool).toBe('syndesmotome-straight');
+    expect(step('crown-luxation').tool).toBe('elevator-straight');
     expect(step('crown-extract').tool).toBe('forceps-third-molar');
   });
 });

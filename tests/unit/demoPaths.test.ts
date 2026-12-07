@@ -19,7 +19,9 @@ import {
   crownFrame,
   lingualRemainderMm,
   sectionPasses,
+  sectionSlot,
   troughPasses,
+  troughPoint,
   type Pass,
 } from '../../src/demo/paths';
 
@@ -166,5 +168,49 @@ describe('sections', () => {
       FISSURE,
     );
     expect(lingualRemainderMm(vol, l, 'roots', into)).toBe(0);
+  });
+});
+
+describe('instrument points', () => {
+  it('slot: in the crown plane, 1 mm into the tooth from the buccal entry, read beside the cut', () => {
+    const vol = fresh();
+    const l = info.landmarks;
+    carve(
+      vol,
+      sectionPasses(vol, l, {
+        plane: 'crown',
+        burRadiusMm: 0.8,
+        lingualMarginMm: 1,
+        accessAxis: into,
+      }),
+      FISSURE,
+    );
+    const s = sectionSlot(vol, l, 'crown', into);
+    expect(s).not.toBeNull();
+    const f = crownFrame(l);
+    // In the plane of the cut.
+    expect(Math.abs(dot(sub(s!.tip, f.centre), f.axis))).toBeLessThan(0.3);
+    // Inside the outline of the tooth (bur axis in the plane).
+    expect(Math.abs(dot(s!.axis, f.axis))).toBeLessThan(1e-6);
+    expect(Math.hypot(...sub(s!.tip, f.centre))).toBeLessThan(7);
+    // The slot is empty there: the blade goes in.
+    const [i, j, k] = vol.worldToVoxel(s!.tip);
+    expect(vol.density[vol.index(i, j, k)]! < 128).toBe(true);
+  });
+
+  it('trough point: buccal to the crown, on the access axis', () => {
+    const l = info.landmarks;
+    const f = crownFrame(l);
+    const p = troughPoint(base, l, {
+      thetaRad: Math.PI / 2,
+      heightMm: 2,
+      ballRadiusMm: BALL_R,
+      accessAxis: into,
+    });
+    expect(p).not.toBeNull();
+    const c = sub(p!.tip, p!.axis.map((v) => v * BALL_R) as Vec3);
+    expect(dot(sub(c, f.centre), f.buccal)).toBeGreaterThan(3);
+    expect(dot(sub(c, f.centre), f.axis)).toBeCloseTo(2, 5);
+    expect(p!.axis).toEqual(into);
   });
 });
