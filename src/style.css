@@ -507,6 +507,14 @@ body {
     display: none;
   }
 }
+.joy-stop {
+  color: var(--warn);
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+.joy-stop[hidden] {
+  display: none;
+}
 .joy-info.blocked {
   color: var(--warn);
 }

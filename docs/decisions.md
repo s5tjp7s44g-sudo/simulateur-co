@@ -146,3 +146,15 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
 - **Butée** : si l'inclinaison ferait toucher l'os ou une dent par le contre-angle (la pointe dessinée bougerait), elle n'est pas faite et le message « butée : le contre-angle toucherait l'os ou une dent » s'affiche.
 - **Lecture de l'angle** : « Inclinaison : X° » au-dessus du curseur (angle par rapport à la position de départ).
 - **Curseur** : renommé « Profondeur de fraisage », avec l'aide « 0 = fraise posée sur la surface ; pousse vers la droite pour fraiser plus profond ».
+
+## Fraise fissure aux joysticks : coupe latérale et butée de la tête — 7 décembre 2026
+
+- **Question de Binya** : « la fraise fissure peut travailler sur toute sa longueur ». Le modèle le fait déjà : la fraise fissure est un cylindre de 6 mm (Ø 1,6 mm) qui coupe par son bout quand on l'enfonce et par son flanc quand on la déplace de côté (trait de section).
+- **Ce qui l'empêchait au téléphone** :
+  - à l'angulation de départ, la tête du contre-angle touche la 37 dès environ 1 mm de profondeur : seul le bout de la fraise travaillait, sans que rien ne le dise ;
+  - pendant le fraisage, le joystick « Position » déplaçait la main bien plus vite que la fraise ne coupait (jusqu'à 13 mm d'avance) ; au relâchement, la fraise sautait là-bas.
+- **Corrections** :
+  - message sous le curseur de profondeur quand la tête bute avant la profondeur demandée : « Butée à X mm : la tête du contre-angle touche une dent ou l'os. Change l'angulation pour descendre plus. » ;
+  - pendant le fraisage, la main n'avance pas de plus de 0,5 mm de côté sur la fraise (`tuning.input.joystickLeadMm`, ergonomie) : la fraise avance à la vitesse où elle coupe.
+- **Mesure (téléphone)** : contre-angle redressé de 17°, butée de la tête à environ 3,5 mm de profondeur ; un trait de 3 mm de long coupé de côté retire environ 26 mm³ en 3 s.
+- La fraise ne coupe pas la 37 : poussée contre elle, elle s'arrête.

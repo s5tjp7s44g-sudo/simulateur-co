@@ -639,8 +639,20 @@ export class App {
     // While pressed, the tip stays at its depth and needs no surface under it.
     const free = this.pointer.pressed;
     if (moving && (free || this.hoverTip(r.x, r.y))) {
+      const px = this.pointer.x;
+      const py = this.pointer.y;
       this.pointer.x = r.x;
       this.pointer.y = r.y;
+      // Drilling: the bur goes sideways only as fast as it cuts. The hand waits for it rather
+      // than running ahead (it would jump there once the action is released).
+      const before = free && this.tools.bur ? this.lead(this.debug.burTarget) : null;
+      if (before !== null) {
+        const after = this.lead(this.computePose());
+        if (after === null || (after > tuning.input.joystickLeadMm.value && after > before)) {
+          this.pointer.x = px;
+          this.pointer.y = py;
+        }
+      }
     }
     this.pointer.inside = true;
     if (aiming) {
@@ -984,17 +996,29 @@ export class App {
         : 0;
       const pen = tuning.drilling.penetrationMm.value;
       let u = Math.max(this.hold?.u ?? 0, uEntry + pen);
-      if (this.joyOn && this.hold) {
+      const stop = headStop(this.vol, tipBase, axis, geo, back, geo.reachMm + 5);
+      if (this.joyOn) {
         // Joysticks: the depth is the slider's, below the surface where the bur was put down.
-        this.hold.u0 ??= uEntry + pen;
-        u = this.hold.u0 + this.joypad.depthMm;
+        const u0 = this.hold ? (this.hold.u0 ??= uEntry + pen) : uEntry + pen;
+        if (this.hold) u = u0 + this.joypad.depthMm;
+        // The head of the handpiece stops the bur short of the depth asked: say so, and where.
+        this.joypad.setDepthStop(stop < u0 + this.joypad.depthMm ? stop - u0 : null);
       }
-      u = Math.min(u, headStop(this.vol, tipBase, axis, geo, back, geo.reachMm + 5));
+      u = Math.min(u, stop);
       if (this.hold) this.hold.u = u;
       tip = [tipBase[0] + axis[0] * u, tipBase[1] + axis[1] * u, tipBase[2] + axis[2] * u];
     }
     this.handleDir = frame.handle;
     return { tip, axis };
+  }
+
+  /** How far the hand's bur is from the drawn bur, sideways (mm); null without either. */
+  private lead(target: BurPose | null | undefined): number | null {
+    const d = this.burDrawn;
+    if (!d || !target) return null;
+    const v: Vec3 = [target.tip[0] - d.tip[0], target.tip[1] - d.tip[1], target.tip[2] - d.tip[2]];
+    const a = v[0] * d.axis[0] + v[1] * d.axis[1] + v[2] * d.axis[2];
+    return Math.hypot(v[0] - a * d.axis[0], v[1] - a * d.axis[1], v[2] - a * d.axis[2]);
   }
 
   /** The parts of the bur and handpiece that stop against matter (see moveBur). */

@@ -20,7 +20,8 @@
     "grasp": "Saisir",
     "depthHint": "0 = fraise posée sur la surface ; pousse vers la droite pour fraiser plus profond",
     "tilt": "Inclinaison : {deg}°",
-    "tiltBlocked": "(butée : le contre-angle toucherait l'os ou une dent)"
+    "tiltBlocked": "(butée : le contre-angle toucherait l'os ou une dent)",
+    "depthStop": "Butée à {mm} mm : la tête du contre-angle touche une dent ou l'os. Change l'angulation pour descendre plus."
   },
   "toggles": {
     "softTissue": "Gencive / muqueuse",

@@ -30,6 +30,8 @@ export class Joypad {
   private readonly depthOut: HTMLOutputElement;
   private readonly depthBox: HTMLElement;
   private readonly info: HTMLElement;
+  private readonly depthStop: HTMLElement;
+  private stopShown: number | null = null;
   private tiltShown = -1;
   private blockedShown = false;
 
@@ -105,6 +107,8 @@ export class Joypad {
     this.actionBtn.addEventListener('pointercancel', release);
 
     this.depthBox = el('label', { class: 'joy-depth', for: 'joy-depth' });
+    this.depthStop = el('span', { class: 'joy-stop', id: 'joy-stop' });
+    this.depthStop.hidden = true;
     this.depthOut = el('output', { for: 'joy-depth' });
     this.depthInput = el('input', {
       type: 'range',
@@ -122,6 +126,7 @@ export class Joypad {
       depthHead,
       this.depthInput,
       el('span', { class: 'joy-hint' }, ui.joypad.depthHint),
+      this.depthStop,
     );
     this.info = el('div', { class: 'joy-info', id: 'joy-info', 'aria-live': 'off' });
     this.showDepth();
@@ -164,6 +169,22 @@ export class Joypad {
     this.info.textContent =
       ui.joypad.tilt.replace('{deg}', String(d)) + (blocked ? ` ${ui.joypad.tiltBlocked}` : '');
     this.info.classList.toggle('blocked', blocked);
+  }
+
+  /**
+   * The head of the handpiece stops the bur short of the depth asked: show where (mm below the
+   * surface), or hide the line (null).
+   */
+  setDepthStop(mm: number | null): void {
+    const shown = mm === null ? null : Math.max(0, Math.floor(mm * 2) / 2);
+    if (shown === this.stopShown) return;
+    this.stopShown = shown;
+    this.depthStop.hidden = shown === null;
+    if (shown !== null)
+      this.depthStop.textContent = ui.joypad.depthStop.replace(
+        '{mm}',
+        shown.toFixed(1).replace('.', ','),
+      );
   }
 
   private showDepth(): void {

@@ -300,6 +300,72 @@ test('joysticks tactiles : position, angulation, profondeur et fraisage', async 
   expect(errors).toEqual([]);
 });
 
+test('joysticks : la fraise fissure coupe de côté sur sa longueur, la main l’attend', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'gestures measured on the phone, where Binya tests');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
+    null,
+    { timeout: 60_000 },
+  );
+  await page.locator('[data-tool="fissure"]').click();
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug: { pose: unknown } }).simDebug.pose !== null,
+  );
+  await page.locator('#joy-depth').fill('6');
+  // On the 38, the head of the contra-angle meets the 37 long before 6 mm: the pad says so.
+  await expect(page.locator('#joy-stop')).toBeVisible();
+  await expect(page.locator('#joy-stop')).toContainText('tête du contre-angle');
+  type P = { tip: number[]; axis: number[] };
+  const state = () =>
+    page.evaluate(() => {
+      const d = (
+        window as unknown as {
+          simDebug: { pose: P | null; burTarget: P | null; removedMm3: number };
+        }
+      ).simDebug;
+      return { pose: d.pose, target: d.burTarget, removed: d.removedMm3 };
+    });
+  const down = async (sel: string, id: number, dx: number, dy: number) => {
+    const b = (await page.locator(sel).boundingBox())!;
+    const at = { clientX: b.x + b.width / 2 + dx, clientY: b.y + b.height / 2 + dy };
+    const init = { pointerId: id, pointerType: 'touch', isPrimary: id === 1, bubbles: true };
+    await page.locator(sel).dispatchEvent('pointerdown', { ...init, ...at });
+    return async () => page.locator(sel).dispatchEvent('pointerup', { ...init, ...at });
+  };
+  // A more upright handpiece clears the 37 and lets the bur go deeper.
+  let release = await down('#joy-aim', 3, 0, -60);
+  await page.waitForTimeout(500);
+  await release();
+  const releaseAction = await down('#joy-action', 1, 0, 0);
+  await page.waitForTimeout(4000); // start delay, then the plunge
+  const a = await state();
+  release = await down('#joy-move', 2, 0, -40);
+  let maxLead = 0;
+  for (let i = 0; i < 6; i++) {
+    await page.waitForTimeout(400);
+    const s = await state();
+    const v = s.target!.tip.map((x, k) => x - s.pose!.tip[k]!);
+    const along = v.reduce((t, x, k) => t + x * s.pose!.axis[k]!, 0);
+    maxLead = Math.max(maxLead, Math.hypot(...v.map((x, k) => x - along * s.pose!.axis[k]!)));
+  }
+  const b = await state();
+  await release();
+  await releaseAction();
+  // The bur went sideways at depth, cutting with its side as it went...
+  const moved = Math.hypot(...b.pose!.tip.map((x, k) => x - a.pose!.tip[k]!));
+  expect(moved).toBeGreaterThan(1.5);
+  expect(b.removed - a.removed).toBeGreaterThan(8);
+  // ...and the hand never ran ahead of it (it would jump there on release).
+  expect(maxLead).toBeLessThan(1);
+  expect(errors).toEqual([]);
+});
+
 type M2Debug = {
   simDebug: {
     fragments: number;
