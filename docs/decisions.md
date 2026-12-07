@@ -167,3 +167,10 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
   - aide du curseur réécrite : « Tiens « Fraiser » : la fraise descend le long de son axe jusqu'à cette profondeur (0 = posée sur la surface). Plus loin : relâche, puis appuie de nouveau. » ;
   - sur écran large (tablette, ordinateur), la colonne droite des joysticks ne recouvre plus le volet d'options.
 - La butée de la tête du contre-angle près de la 37 (environ 3 mm) découle des valeurs des questions 39–40 : question 60 posée.
+
+## Démo du geste de référence : contenu clinique — 7 décembre 2026
+
+- **But (Binya)** : voir le mouvement « idéal » attendu par le logiciel ; plus tard, montrer le geste de référence aux étudiants avant l'exercice. Option A choisie : démo intégrée qui pilote les mêmes commandes que l'utilisateur (conception : `docs/superpowers/specs/2026-12-07-demo-geste-reference-design.md`).
+- **Os (Binya)** : gouttière vestibulaire à la fraise boule, prolongée en distal jusqu'au milieu de la face distale de la couronne, sans atteindre le disto-lingual. Profondeur jusqu'à la ligne cervicale de la 38 (proposition d'après Ahmed 2026, acceptée). Si la couronne sectionnée reste bloquée : élargir la gouttière en distal.
+- **Dent (Binya)** : section de la couronne au collet en laissant environ 1 mm de dent côté lingual, puis fracture contrôlée à l'élévateur ; séparation des racines coupée sur toute l'épaisseur (trait dans la longueur, nerf lingual non concerné).
+- **Littérature consultée** : consensus d'experts Sun 2026 (doi:10.1038/s41368-025-00413-4) ; Ahmed 2026 (gouttière en trois points) ; Yadav 2014 (doi:10.1016/j.ijom.2014.01.013 : gouttière vestibulaire et section, facteurs prédictifs de lésion du nerf lingual). Aucune ne donne de mesure de profondeur ou d'étendue de la gouttière.
