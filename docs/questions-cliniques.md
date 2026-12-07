@@ -63,7 +63,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 48\. **Textes** (`content/ui.json`, `extraction`) : « bloqué par l'os : dégage l'axe de sortie (ostéotomie) ou change l'axe de traction » ; « bloqué par la 37 : change l'axe de traction ou sectionne davantage » ; « bloqué par un autre fragment : extrais d'abord l'autre fragment » ; « Avulsion terminée : toute la 38 a été extraite ». À relire.
 49\. **Choix du davier** : davier pour dent de sagesse si la 38 n'a pas été sectionnée, davier à racines dès qu'elle l'a été (même pour la couronne). Est-ce la bonne règle ?
 53\. **Collet de la 38** : la couronne du cas est un ellipsoïde ; sous son équateur, elle devenait plus étroite que le tronc des racines (contre-dépouille au collet, qu'aucune vraie dent n'a, et qui retenait les racines dans l'os quelle que soit la traction). Le tronc radiculaire est désormais prolongé jusqu'à l'équateur de la couronne. Les mesures validées du cas ne changent pas. Convient-il ?
-54\. **Sortie des racines** : dans le cas (38 à 45°), une racine tirée dans l'axe de la dent bute sur la 37 ; la racine distale sort presque dans l'axe (très peu d'os à retirer), la racine mésiale demande une traction inclinée vers le distal et une ostéotomie. Est-ce conforme à ce que tu enseignes ?
+54\. **Sortie des racines** : dans le cas (38 à 45°), une racine tirée dans l'axe de la dent bute sur la 37 ; la racine distale sort dans l'axe (environ 6 mm³ d'os à retirer), la racine mésiale demande une traction inclinée d'environ 20° vers le distal et environ 45 mm³ d'os retiré (145 mm³ à 30°). Est-ce conforme à ce que tu enseignes ?
 
 ## Reste de la liste §14 (pas encore utilisé)
 

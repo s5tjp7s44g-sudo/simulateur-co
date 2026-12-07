@@ -86,4 +86,18 @@ describe('procedural case: the roots can come out', () => {
     const free = exitPath(vol, part, dir, [], { ...exitParams, arc, ignoreBone: true });
     expect(free).toEqual({ status: 'free' });
   });
+
+  it('the mesial root: the 37 holds it on the tooth axis, a pull tilted 20° distally frees it', () => {
+    const { vol, part } = rootsOut(-1);
+    const arc = partArc(part, cej, axis);
+    const m: Vec3 = [axis[1], -axis[0], 0];
+    const tilted = (deg: number): Vec3 => {
+      const r = (deg * Math.PI) / 180;
+      return [0, 1, 2].map((q) => Math.cos(r) * axis[q]! + Math.sin(r) * m[q]!) as Vec3;
+    };
+    const bone = { ...exitParams, arc, ignoreBone: true };
+    const straight = exitPath(vol, part, tilted(0), [], bone);
+    expect(straight.status === 'blocked' && straight.by).toBe('tooth37');
+    expect(exitPath(vol, part, tilted(20), [], bone)).toEqual({ status: 'free' });
+  });
 });
