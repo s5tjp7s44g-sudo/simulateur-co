@@ -11,6 +11,20 @@
     "show": "Afficher les instruments",
     "hint": "Touche M"
   },
+  "demo": {
+    "button": "Démo du geste",
+    "play": "Lecture",
+    "pause": "Pause",
+    "next": "Étape suivante",
+    "previous": "Étape précédente",
+    "quit": "Quitter la démo",
+    "speed": "Vitesse ×4",
+    "preparing": "Préparation de l'étape…",
+    "stalled": "Étape impossible avec les commandes : {why}",
+    "done": "Démo terminée : racines séparées, prêtes à extraire.",
+    "whyHeadStop": "la tête du contre-angle bute avant la profondeur prévue (question 60)",
+    "whyNoProgress": "la fraise n'avance plus"
+  },
   "joypad": {
     "move": "Position",
     "aim": "Angulation",
