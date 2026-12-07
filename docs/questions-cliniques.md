@@ -64,6 +64,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 49\. **Choix du davier** : davier pour dent de sagesse si la 38 n'a pas été sectionnée, davier à racines dès qu'elle l'a été (même pour la couronne). Est-ce la bonne règle ?
 53\. **Collet de la 38** : la couronne du cas est un ellipsoïde ; sous son équateur, elle devenait plus étroite que le tronc des racines (contre-dépouille au collet, qu'aucune vraie dent n'a, et qui retenait les racines dans l'os quelle que soit la traction). Le tronc radiculaire est désormais prolongé jusqu'à l'équateur de la couronne. Les mesures validées du cas ne changent pas. Convient-il ?
 54\. **Sortie des racines** : dans le cas (38 à 45°), une racine tirée dans l'axe de la dent bute sur la 37 ; la racine distale sort dans l'axe (environ 6 mm³ d'os à retirer), la racine mésiale demande une traction inclinée d'environ 20° vers le distal et environ 45 mm³ d'os retiré (145 mm³ à 30°). Est-ce conforme à ce que tu enseignes ?
+55\. **Traction vers le lingual** : le simulateur accepte une traction au davier inclinée vers le lingual (dans la validation, les deux racines sont sorties avec environ 20° de lingual). Faut-il la signaler (risque de fracture de la corticale linguale, nerf lingual), et à partir de quel angle ?
 
 ## Reste de la liste §14 (pas encore utilisé)
 
