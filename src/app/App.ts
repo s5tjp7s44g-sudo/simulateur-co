@@ -86,6 +86,10 @@ export interface AppDebug {
     dir: Vec3,
     ignoreBone?: boolean,
   ) => { status: string; by?: string; atMm?: number; at?: Vec3 } | null;
+  /** Simulated time (s). */
+  simTime?: number;
+  /** Simulated time of the press that put the bur down, while it is pressed. */
+  burPressedAt?: number | null;
   /** Way out along the curve of each luxated part's roots (null: straight part). */
   partExits?: () => (Vec3 | null)[];
   /** Current elevator turn (degrees) while engaged, else null. */
@@ -153,6 +157,8 @@ export class App {
   private loop = new FixedStepLoop(SIM_DT, (dt) => this.simStep(dt));
   private pointer = { x: 0, y: 0, inside: false, pressed: false, pressure: 0.5 };
   private pose: BurPose | null = null;
+  /** Simulated time of the press that put the bur down (it cuts only after the start delay). */
+  private burPressedAt: number | null = null;
   /** Drawn bur while pressed: follows the hand only through free or drilled space. */
   private burDrawn: BurPose | null = null;
   private settleCache: { key: string; pose: BurPose } | null = null;
@@ -386,6 +392,7 @@ export class App {
         if (this.landmarks) this.landmarks.visible = on;
       },
       onResetView: () => this.cam?.reset(),
+      onToggleTray: () => this.toggleTray(),
     });
     this.tray = new Tray(root, this.tools, {
       onBur: (id) => this.selectTool(id),
@@ -461,6 +468,7 @@ export class App {
       if (e.key === 'r' || e.key === 'R') this.cam?.reset();
       if (e.key === 'Escape') this.ui.showHelp(false);
       if (e.key === 'i' || e.key === 'I') this.setIrrigation(!this.tools.irrigation);
+      if (e.key === 'm' || e.key === 'M') this.toggleTray();
       if ((e.key === 'a' || e.key === 'A') && !e.repeat) {
         this.tiltKey = true;
         this.syncTiltMode();
@@ -538,6 +546,13 @@ export class App {
     }
   }
 
+  /** Hide or show the instrument tray (the keyboard shortcuts keep working). */
+  private toggleTray(): void {
+    const shown = !this.tray.shown;
+    this.tray.setShown(shown);
+    this.ui.setTrayShown(shown);
+  }
+
   private selectTool(id: string | null): void {
     this.tools.toolId = id;
     this.tools.clampTilt();
@@ -545,6 +560,7 @@ export class App {
     this.forcepsHold = null;
     this.hold = null;
     this.burDrawn = null;
+    this.burPressedAt = null;
     this.input.toolActive = id !== null;
     if (id !== null) {
       // M1: the flap is simulated: hide the gingiva (soft tissue arrives in M3).
@@ -891,6 +907,7 @@ export class App {
         this.pose = this.settleCache.pose;
       } else this.pose = null;
       this.burDrawn = null;
+      this.burPressedAt = null;
       this.rules.idle(this.simTime);
       return;
     }
@@ -900,6 +917,13 @@ export class App {
       ? moveBur(this.vol, bur.shape, this.burDrawn, target, this.burBody())
       : settleBur(this.vol, bur.shape, target, this.burBody());
     this.pose = this.burDrawn;
+    // The bur starts cutting a moment after it is put down (Binya, 7/12/2026): until then it
+    // rests on the matter without removing anything.
+    this.burPressedAt ??= this.simTime;
+    if (this.simTime - this.burPressedAt < tuning.drilling.startDelayS.value) {
+      this.rules.idle(this.simTime);
+      return;
+    }
     const force = this.pointer.pressure !== 0.5 ? this.pointer.pressure : this.tools.force;
     const r = applyDrill(this.vol, bur.shape, this.pose, dt, force, this.drillParams);
     let hard = 0;
@@ -1303,6 +1327,8 @@ export class App {
       !!this.forcepsHold?.part || !!this.forcepsHold?.carry,
     );
     this.debug.removedMm3 = this.removedTotal;
+    this.debug.simTime = this.simTime;
+    this.debug.burPressedAt = this.burPressedAt;
     this.tray.setRemoved(this.removedTotal);
     this.renderer.render(this.scene, this.camera3);
     this.frames++;

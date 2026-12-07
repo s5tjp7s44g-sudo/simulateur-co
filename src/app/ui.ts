@@ -8,6 +8,7 @@ export interface UiCallbacks {
   onCanal(on: boolean): void;
   onLandmarks(on: boolean): void;
   onResetView(): void;
+  onToggleTray(): void;
 }
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -27,10 +28,25 @@ export class Ui {
   readonly status: HTMLElement;
   readonly fps: HTMLElement;
   private readonly overlay: HTMLElement;
+  private readonly trayBtn: HTMLButtonElement;
 
   constructor(root: HTMLElement, cb: UiCallbacks) {
     const header = el('header', { class: 'topbar' });
     header.append(el('h1', {}, ui.title), el('span', { class: 'milestone' }, ui.milestone));
+    // Show / hide the instrument tray (Binya, 7/12/2026: to see the field while testing).
+    this.trayBtn = el(
+      'button',
+      {
+        class: 'btn tray-toggle',
+        id: 'btn-tray',
+        'aria-expanded': 'true',
+        'aria-controls': 'tray',
+        title: ui.trayToggle.hint,
+      },
+      ui.trayToggle.hide,
+    );
+    this.trayBtn.addEventListener('click', cb.onToggleTray);
+    header.append(this.trayBtn);
     this.fps = el('span', { class: 'fps', 'aria-live': 'off' }, '');
     header.append(this.fps);
 
@@ -131,6 +147,12 @@ export class Ui {
     this.overlay.append(box);
 
     root.append(header, panel, this.status, this.overlay);
+  }
+
+  /** Reflect whether the instrument tray is shown on its toggle button. */
+  setTrayShown(shown: boolean): void {
+    this.trayBtn.textContent = shown ? ui.trayToggle.hide : ui.trayToggle.show;
+    this.trayBtn.setAttribute('aria-expanded', String(shown));
   }
 
   /** Uncheck the gingiva toggle (used when an instrument is selected in M1). */

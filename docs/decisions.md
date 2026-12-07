@@ -115,3 +115,10 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
   - Sonde sur le cas, après extraction de la couronne et séparation des racines, avec une ostéotomie automatique au point de contact :
     - racine distale : sortie dans l'axe de la dent, avec 8 mm³ d'os retiré ;
     - racine mésiale : sortie avec une traction inclinée de 30° vers le distal et environ 120 mm³ d'os retiré. Dans l'axe, elle bute sur la 37 (question 54).
+  - Mesure refaite plus tard le même jour, avec la fraise centrée sur le point de contact (la première sonde la plaçait en avant du contact) : racine distale dans l'axe, environ 6 mm³ ; racine mésiale bloquée par la 37 jusqu'à 10° vers le distal, libre à 20° avec environ 45 mm³ (145 mm³ à 30°). Ce sont les chiffres de la question 54.
+  - Navigateur : séquence complète validée (captures dans `docs/validation/m2c/`), avulsion terminée sans erreur.
+
+## Options de test : volet des instruments et délai de la fraise — 7 décembre 2026
+
+- **Volet des instruments (demande de Binya)** : un bouton dans la barre du haut (« Masquer les instruments » / « Afficher les instruments ») et la touche M masquent ou réaffichent le volet de gauche, pour voir tout le champ. Les raccourcis (0–7, A, I, R) restent actifs quand il est masqué ; les messages et alertes continuent de s'afficher. Le volet d'options de droite n'est pas concerné.
+- **Délai de la fraise (demande de Binya)** : la fraise commence à couper 1 seconde après la pose du contre-angle, c'est-à-dire après l'appui (`tuning.drilling.startDelayS`, 1 s). Le délai repart à chaque nouvel appui et au changement d'instrument. Pendant ce délai, la fraise suit la main et reste posée sur la matière sans rien retirer. Le temps sans irrigation n'est compté que lorsqu'elle coupe.

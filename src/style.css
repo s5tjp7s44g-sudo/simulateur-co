@@ -374,3 +374,8 @@ body {
     flex: 1 1 40%;
   }
 }
+
+/* The tray can be hidden to see the whole field (its display rule would override [hidden]). */
+.tray[hidden] {
+  display: none;
+}

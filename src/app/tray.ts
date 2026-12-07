@@ -39,13 +39,15 @@ export class Tray {
   private errorList: HTMLElement;
   private toasts: HTMLElement;
   readonly removed: HTMLElement;
+  private readonly nav: HTMLElement;
 
   constructor(
     root: HTMLElement,
     private readonly state: ToolState,
     cb: TrayCallbacks,
   ) {
-    const tray = el('nav', { class: 'tray', 'aria-label': ui.tray.title });
+    const tray = el('nav', { class: 'tray', id: 'tray', 'aria-label': ui.tray.title });
+    this.nav = tray;
     tray.append(el('h2', {}, ui.tray.title));
     const burs = el('div', { class: 'group', role: 'group', 'aria-label': ui.tray.title });
     const mk = (id: string | null, label: string, key: string) => {
@@ -136,6 +138,15 @@ export class Tray {
     this.toasts = el('div', { class: 'toasts', role: 'alert', 'aria-live': 'assertive' });
     root.append(tray, this.toasts);
     this.refresh();
+  }
+
+  /** Whether the tray is shown (it can be hidden to see the whole field). */
+  get shown(): boolean {
+    return !this.nav.hidden;
+  }
+
+  setShown(shown: boolean): void {
+    this.nav.hidden = !shown;
   }
 
   refresh(): void {

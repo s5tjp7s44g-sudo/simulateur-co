@@ -122,6 +122,82 @@ test('fraisage : retire du volume et signale le fraisage sans irrigation', async
   expect(errors).toEqual([]);
 });
 
+type DelayDebug = {
+  simDebug: { removedMm3: number; simTime: number; burPressedAt: number | null };
+};
+
+test('fraisage : la fraise ne coupe qu’une seconde après la pose du contre-angle', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Le geste de fraisage est vérifié à la souris sur ordinateur.');
+  await page.goto('/');
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
+    null,
+    { timeout: 60_000 },
+  );
+  await page.locator('[data-tool="ball-2.3"]').click();
+  const [cx, cy] = await page.evaluate(() => {
+    const d = (window as unknown as { simDebug: SimPointer }).simDebug;
+    const c = d.caseInfo.landmarks.axis38.point;
+    return d.pointerForTip([c[0] + 1.5, c[1] + 3, c[2]]);
+  });
+  await page.mouse.move(cx, cy);
+  await page.waitForTimeout(300);
+  await page.mouse.down();
+  await page.waitForFunction(
+    () => (window as unknown as DelayDebug).simDebug.burPressedAt !== null,
+  );
+  // Simulated time never runs ahead of the clock: 0.5 s after the press, nothing is cut yet.
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as unknown as DelayDebug).simDebug.removedMm3)).toBe(0);
+  await page.waitForFunction(
+    () => (window as unknown as DelayDebug).simDebug.removedMm3 > 0,
+    null,
+    {
+      timeout: 15_000,
+    },
+  );
+  const t = await page.evaluate(() => {
+    const d = (window as unknown as DelayDebug).simDebug;
+    return d.simTime - (d.burPressedAt ?? Infinity);
+  });
+  await page.mouse.up();
+  expect(t).toBeGreaterThanOrEqual(1);
+  expect(t).toBeLessThan(1.5);
+});
+
+test('le volet des instruments se masque et se réaffiche', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
+    null,
+    { timeout: 60_000 },
+  );
+  const tray = page.locator('nav.tray');
+  const btn = page.locator('#btn-tray');
+  await expect(tray).toBeVisible();
+  await expect(btn).toHaveAttribute('aria-expanded', 'true');
+  await btn.click();
+  await expect(tray).toBeHidden();
+  await expect(btn).toHaveAttribute('aria-expanded', 'false');
+  await btn.click();
+  await expect(tray).toBeVisible();
+  // Keyboard shortcut M, and the instrument shortcuts still work with the tray hidden.
+  await page.keyboard.press('m');
+  await expect(tray).toBeHidden();
+  await page.keyboard.press('2');
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { simDebug: { tools: { toolId: string } } }).simDebug.tools.toolId,
+    ),
+  ).toBe('ball-2.3');
+  await page.keyboard.press('M');
+  await expect(tray).toBeVisible();
+});
+
 type M2Debug = {
   simDebug: {
     fragments: number;

@@ -6,6 +6,11 @@
   "loadError": "Impossible de charger le cas :",
   "caseWarning": "Cas procédural : anatomie simplifiée, paramètres en cours de validation clinique.",
   "options": "Options",
+  "trayToggle": {
+    "hide": "Masquer les instruments",
+    "show": "Afficher les instruments",
+    "hint": "Touche M"
+  },
   "toggles": {
     "softTissue": "Gencive / muqueuse",
     "softTissueTransparent": "Gencive transparente",
@@ -37,10 +42,11 @@
       "Plateau à gauche, ou touches 1–7 (0 = navigation)",
       "Plateau d'instruments"
     ],
+    ["Masquer / afficher les instruments", "Touche M, ou bouton en haut", "Bouton en haut"],
     [
       "Fraiser",
-      "Clic gauche maintenu + glisser",
-      "1 doigt ou stylet (la pression du stylet règle la force)"
+      "Clic gauche maintenu + glisser (la fraise coupe 1 seconde après la pose)",
+      "1 doigt ou stylet (la pression du stylet règle la force ; la fraise coupe 1 seconde après la pose)"
     ],
     ["Incliner l'instrument", "Touche A maintenue + glisser", "Bouton « Incliner » puis glisser"],
     ["Redresser l'instrument", "Bouton « Redresser »", "Bouton « Redresser »"],
