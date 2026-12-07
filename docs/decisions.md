@@ -158,3 +158,12 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
   - pendant le fraisage, la main n'avance pas de plus de 0,5 mm de côté sur la fraise (`tuning.input.joystickLeadMm`, ergonomie) : la fraise avance à la vitesse où elle coupe.
 - **Mesure (téléphone)** : contre-angle redressé de 17°, butée de la tête à environ 3,5 mm de profondeur ; un trait de 3 mm de long coupé de côté retire environ 26 mm³ en 3 s.
 - La fraise ne coupe pas la 37 : poussée contre elle, elle s'arrête.
+
+## Joysticks : profondeur atteinte, aide du curseur, tablette — 7 décembre 2026
+
+- **Question de Binya** (sur tablette) : comment faire avancer le contre-angle ? La fraise ne descend que pendant l'appui sur « Fraiser », jusqu'à la profondeur du curseur comptée depuis l'endroit de l'appui ; l'écran ne le disait pas clairement.
+- **Corrections** :
+  - pendant l'appui, « Atteinte : X mm » sous le curseur ;
+  - aide du curseur réécrite : « Tiens « Fraiser » : la fraise descend le long de son axe jusqu'à cette profondeur (0 = posée sur la surface). Plus loin : relâche, puis appuie de nouveau. » ;
+  - sur écran large (tablette, ordinateur), la colonne droite des joysticks ne recouvre plus le volet d'options.
+- La butée de la tête du contre-angle près de la 37 (environ 3 mm) découle des valeurs des questions 39–40 : question 60 posée.

@@ -344,6 +344,9 @@ test('joysticks : la fraise fissure coupe de côté sur sa longueur, la main l�
   await release();
   const releaseAction = await down('#joy-action', 1, 0, 0);
   await page.waitForTimeout(4000); // start delay, then the plunge
+  // The pad shows how deep the bur has gone.
+  await expect(page.locator('#joy-reached')).toBeVisible();
+  await expect(page.locator('#joy-reached')).toContainText('mm');
   const a = await state();
   release = await down('#joy-move', 2, 0, -40);
   let maxLead = 0;
@@ -357,6 +360,7 @@ test('joysticks : la fraise fissure coupe de côté sur sa longueur, la main l�
   const b = await state();
   await release();
   await releaseAction();
+  await expect(page.locator('#joy-reached')).toBeHidden();
   // The bur went sideways at depth, cutting with its side as it went...
   const moved = Math.hypot(...b.pose!.tip.map((x, k) => x - a.pose!.tip[k]!));
   expect(moved).toBeGreaterThan(1.5);

@@ -158,6 +158,8 @@ export class App {
   /** Action of the joypad at the last step (its press and release drive the pointer's). */
   private joyAction = false;
   /** Tip about which the right stick tilts the instrument, during one push of the stick. */
+  /** Joysticks: the point of the bur's axis at depth 0 while drilling (where it was put down). */
+  private joyDepthZero: Vec3 | null = null;
   private joyPivot: Vec3 | null = null;
   /** Tip of the drawn instrument at the start of that push. */
   private joyPivotDrawn: Vec3 | null = null;
@@ -1001,6 +1003,9 @@ export class App {
         // Joysticks: the depth is the slider's, below the surface where the bur was put down.
         const u0 = this.hold ? (this.hold.u0 ??= uEntry + pen) : uEntry + pen;
         if (this.hold) u = u0 + this.joypad.depthMm;
+        this.joyDepthZero = this.hold
+          ? [tipBase[0] + axis[0] * u0, tipBase[1] + axis[1] * u0, tipBase[2] + axis[2] * u0]
+          : null;
         // The head of the handpiece stops the bur short of the depth asked: say so, and where.
         this.joypad.setDepthStop(stop < u0 + this.joypad.depthMm ? stop - u0 : null);
       }
@@ -1094,6 +1099,7 @@ export class App {
       } else this.pose = null;
       this.burDrawn = null;
       this.burPressedAt = null;
+      if (this.joyOn) this.joypad.setDepthReached(null);
       this.rules.idle(this.simTime);
       return;
     }
@@ -1103,6 +1109,15 @@ export class App {
       ? moveBur(this.vol, bur.shape, this.burDrawn, target, this.burBody())
       : settleBur(this.vol, bur.shape, target, this.burBody());
     this.pose = this.burDrawn;
+    if (this.joyOn) {
+      const z = this.joyDepthZero;
+      const { tip, axis } = this.pose;
+      this.joypad.setDepthReached(
+        z
+          ? (tip[0] - z[0]) * axis[0] + (tip[1] - z[1]) * axis[1] + (tip[2] - z[2]) * axis[2]
+          : null,
+      );
+    }
     // The bur starts cutting a moment after it is put down (Binya, 7/12/2026): until then it
     // rests on the matter without removing anything.
     if (this.burPressedAt === null) {

@@ -32,6 +32,8 @@ export class Joypad {
   private readonly info: HTMLElement;
   private readonly depthStop: HTMLElement;
   private stopShown: number | null = null;
+  private readonly reached: HTMLElement;
+  private reachedShown: number | null = null;
   private tiltShown = -1;
   private blockedShown = false;
 
@@ -108,6 +110,8 @@ export class Joypad {
 
     this.depthBox = el('label', { class: 'joy-depth', for: 'joy-depth' });
     this.depthStop = el('span', { class: 'joy-stop', id: 'joy-stop' });
+    this.reached = el('span', { class: 'joy-reached', id: 'joy-reached' });
+    this.reached.hidden = true;
     this.depthStop.hidden = true;
     this.depthOut = el('output', { for: 'joy-depth' });
     this.depthInput = el('input', {
@@ -125,6 +129,7 @@ export class Joypad {
     this.depthBox.append(
       depthHead,
       this.depthInput,
+      this.reached,
       el('span', { class: 'joy-hint' }, ui.joypad.depthHint),
       this.depthStop,
     );
@@ -182,6 +187,19 @@ export class Joypad {
     this.depthStop.hidden = shown === null;
     if (shown !== null)
       this.depthStop.textContent = ui.joypad.depthStop.replace(
+        '{mm}',
+        shown.toFixed(1).replace('.', ','),
+      );
+  }
+
+  /** Depth the bur has reached below where the action began (mm), or null when not drilling. */
+  setDepthReached(mm: number | null): void {
+    const shown = mm === null ? null : Math.max(0, Math.round(mm * 10) / 10);
+    if (shown === this.reachedShown) return;
+    this.reachedShown = shown;
+    this.reached.hidden = shown === null;
+    if (shown !== null)
+      this.reached.textContent = ui.joypad.depthReached.replace(
         '{mm}',
         shown.toFixed(1).replace('.', ','),
       );

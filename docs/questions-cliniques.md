@@ -71,7 +71,8 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 
 ### Pilotage du contre-angle (ergonomie, demande de Binya du 7/12/2026)
 
-58\. **Aides à l'écran** (les joysticks sont en place, question 57 c) : affichage de l'angulation (°) et de la profondeur (mm), deux petites vues (de profil et de face) autour de la fraise, axe idéal en fantôme qui passe au vert quand l'angulation est bonne. Lesquelles ? Toujours, ou seulement en mode entraînement ?
+58\. **Aides à l'écran** (les joysticks sont en place, question 57 c) : affichage de l'angulation (°) et de la profondeur (mm), deux petites vues (de profil et de face) autour de la fraise, axe idéal en fantôme qui passe au vert quand l'angulation est bonne. Lesquelles ? Toujours, ou seulement en mode entraînement ? (L'angulation en degrés et la profondeur atteinte sont déjà affichées.)
+60\. **Profondeur au contact de la 37** : avec 10 mm de fraise hors de la tête et une tête de 5 mm de rayon (questions 39–40), la tête du contre-angle touche la 37 après environ 1 mm de descente à l'angulation de départ, et environ 3 mm même avec le contre-angle vertical, tant que la fraise est à moins de 5 mm de la 37. Est-ce réaliste ? Sinon, quelle longueur de fraise hors de la tête et quel diamètre de tête prendre (fraise fissure chirurgicale longue, par exemple) ?
 
 ## Reste de la liste §14 (pas encore utilisé)
 

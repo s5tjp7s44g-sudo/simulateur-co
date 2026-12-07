@@ -494,9 +494,14 @@ body {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-/* Wide screens: the left stick stays clear of the tray. */
+/* Wide screens: the left stick stays clear of the tray, the right column of the options panel. */
 .tray:not([hidden]) ~ .joypad .stick-move {
   margin-left: 270px;
+}
+@media (min-width: 721px) {
+  .joypad {
+    padding-right: 328px;
+  }
 }
 @media (max-width: 720px) {
   .tray:not([hidden]) ~ .joypad .stick-move {
@@ -512,6 +517,11 @@ body {
   font-size: 0.75rem;
   line-height: 1.25;
 }
+.joy-reached {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.joy-reached[hidden],
 .joy-stop[hidden] {
   display: none;
 }
