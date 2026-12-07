@@ -101,6 +101,13 @@ export interface LuxationParams {
   minPartVoxels: number;
   bladeThicknessMm: number;
   sideGapMm: number;
+  /**
+   * Cervical plane of the 38 (point, unit occlusal axis). With it, an elevator between a crown
+   * part and a root part luxates the crown only: the roots, still in their sockets, are the
+   * fulcrum and stay for the root separation (Binya, question 50: crown first, then the roots
+   * separated from each other, then each root).
+   */
+  cervical?: { point: Vec3; axis: Vec3 };
 }
 
 /**
@@ -137,6 +144,31 @@ export function luxate(
         if (c && (sizes[c] as number) >= p.minPartVoxels) touched.add(c);
       }
   if (touched.size === 0) return { status: 'no-tooth' };
+  if (p.cervical && touched.size > 1) {
+    // Height of each touched part's centre above the cervical plane.
+    const sum = new Map<number, [number, number]>();
+    const [px, py, pz] = p.cervical.point;
+    const [ax, ay, az] = p.cervical.axis;
+    for (let o = 0; o < comp.length; o++) {
+      const c = comp[o] as number;
+      if (!touched.has(c)) continue;
+      const x = vol.origin[0] + (box.i0 + (o % sx)) * h;
+      const y = vol.origin[1] + (box.j0 + (Math.floor(o / sx) % sy)) * h;
+      const z = vol.origin[2] + (box.k0 + Math.floor(o / sxy)) * h;
+      const e = sum.get(c) ?? [0, 0];
+      e[0] += (x - px) * ax + (y - py) * ay + (z - pz) * az;
+      e[1]++;
+      sum.set(c, e);
+    }
+    const crown = [...touched].filter((c) => {
+      const e = sum.get(c) as [number, number];
+      return e[0] / e[1] > 0;
+    });
+    if (crown.length > 0 && crown.length < touched.size) {
+      touched.clear();
+      for (const c of crown) touched.add(c);
+    }
+  }
 
   const parts: LuxatedPart[] = [];
   let changed: VoxelBox | null = null;

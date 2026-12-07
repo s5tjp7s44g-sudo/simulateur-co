@@ -4,7 +4,7 @@ import { Label } from '../../src/anatomy/labels';
 import type { Vec3 } from '../../src/anatomy/caseFormat';
 import { toothBox } from '../../src/sim/fragments';
 import { luxate, type LuxatedPart } from '../../src/sim/luxation';
-import { exitPath, partNear, toothNear } from '../../src/sim/extraction';
+import { exitPath, partArc, partNear, toothNear } from '../../src/sim/extraction';
 
 const H = 0.25;
 const N = 80; // 20 mm cube
@@ -98,5 +98,81 @@ describe('extraction with forceps: exit path of a luxated part', () => {
     // Tip beyond the part (it went through the empty seat): the beaks still hold it.
     expect(partNear(parts, [10, 2, 10], down, 10, 1.5)).toBe(0);
     expect(partNear(parts, [17, 2, 10], down, 10, 1.5)).toBe(-1);
+  });
+});
+
+/**
+ * A curved root in its ligament (0.25 mm) and bone: centreline x = 10 + 2 (s / 12)^2, y = 15.5 - s (s from 0 to 12, from the
+ * cervical end down to the apex), radius 1.2 mm; the tooth axis is +Y, its cervical plane y = 15.5.
+ * Returns the volume (root removed: luxated) and the root as a part.
+ */
+function curvedRoot(): { vol: VoxelVolume; part: LuxatedPart } {
+  const n = 96; // 24 mm
+  const labels = new Uint8Array(n * n * n);
+  const density = new Uint8Array(n * n * n);
+  const pd = new Uint8Array(n * n * n);
+  for (let k = 0; k < n; k++)
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const x = i * H;
+        const y = j * H;
+        const z = k * H;
+        const idx = i + n * (j + n * k);
+        const s = 15.5 - y;
+        const r = Math.hypot(x - (10 + 2 * (s / 12) ** 2), z - 12);
+        const inRoot = s >= 0 && s <= 12;
+        if (inRoot && r < 1.2) pd[idx] = 255;
+        else if (y < 15.5) {
+          // Ligament (one voxel) around the root, then bone.
+          labels[idx] = inRoot && r < 1.45 ? Label.Pdl38 : Label.Cancellous;
+          density[idx] = 255;
+        }
+      }
+  const vol = new VoxelVolume({
+    dims: [n, n, n],
+    spacingMm: H,
+    originMm: [0, 0, 0],
+    labels,
+    density,
+  });
+  const part: LuxatedPart = {
+    dims: [n, n, n],
+    origin: [0, 0, 0],
+    spacing: H,
+    labels: new Uint8Array(n * n * n).fill(Label.Dentin38),
+    density: pd,
+    voxels: pd.reduce((a, v) => a + (v ? 1 : 0), 0),
+    offset: [0, 0, 0],
+  };
+  return { vol, part };
+}
+
+describe('extraction of a curved root (Binya, question 51: it follows its curve)', () => {
+  const cej: Vec3 = [10, 15.5, 12];
+  it('finds the curve of the root: radius, way out along the root', () => {
+    const { part } = curvedRoot();
+    const arc = partArc(part, cej, up);
+    expect(arc).not.toBeNull();
+    if (!arc) return;
+    // Parabola x = 2 (s / 12)^2: curvature 4 / 144 per mm (radius 36 mm).
+    expect(1 / arc.k).toBeGreaterThan(27);
+    expect(1 / arc.k).toBeLessThan(45);
+    expect(arc.exit[1]).toBeGreaterThan(0.99);
+  });
+
+  it('is held by its curve when pulled straight, comes out turning along it', () => {
+    const { vol, part } = curvedRoot();
+    const arc = partArc(part, cej, up);
+    expect(exitPath(vol, part, up, [], exitParams).status).toBe('blocked');
+    expect(exitPath(vol, part, arc?.exit ?? up, [], { ...exitParams, arc })).toEqual({
+      status: 'free',
+    });
+  });
+
+  it('a crown fragment (no root below the cervical plane) slides straight', () => {
+    const vol = socket();
+    const part = luxated(vol);
+    // Cervical plane under the part: it is all "crown".
+    expect(partArc(part, [10, 3, 10], up)).toBeNull();
   });
 });

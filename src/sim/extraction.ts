@@ -20,6 +20,185 @@ export type ExitResult =
   /** `atMm`: how far the part slides before it is stopped; `at`: a central contact point. */
   | { status: 'blocked'; by: Obstacle; atMm: number; at: Vec3 };
 
+/**
+ * Rigid motion of a part pulled out with forceps: it turns about the centre of curvature of its
+ * roots, `centre`, by `k` radians per mm, so that a curved root follows its own curve out of its
+ * socket (distal rotation, Binya's answer to question 51). A pull that departs from the way out
+ * along that curve (`exit`) adds the difference as a slide. A straight part just slides.
+ */
+export interface PartArc {
+  centre: Vec3;
+  /** Rotation axis (unit): turning about it moves the part back along its curve. */
+  axis: Vec3;
+  /** Curvature of the part's centreline (1/mm). */
+  k: number;
+  /** Way out along the part's own curve at its coronal end (unit). */
+  exit: Vec3;
+}
+
+const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a: Vec3): Vec3 => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const crossV = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
+/** Rotation matrix (row-major) of `angle` radians about the unit `axis`. */
+export function rotationMatrix(axis: Vec3, angle: number): number[] {
+  const [x, y, z] = axis;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const t = 1 - c;
+  return [
+    t * x * x + c,
+    t * x * y - s * z,
+    t * x * z + s * y,
+    t * x * y + s * z,
+    t * y * y + c,
+    t * y * z - s * x,
+    t * x * z - s * y,
+    t * y * z + s * x,
+    t * z * z + c,
+  ];
+}
+
+/** Where the seat point `w` of a part is once pulled `s` mm along `dir` (see PartArc). */
+export function arcMove(arc: PartArc | null, dir: Vec3, s: number): (w: Vec3) => Vec3 {
+  if (!arc || arc.k === 0) return (w) => [w[0] + dir[0] * s, w[1] + dir[1] * s, w[2] + dir[2] * s];
+  const m = rotationMatrix(arc.axis, arc.k * s);
+  const [cx, cy, cz] = arc.centre;
+  const tx = (dir[0] - arc.exit[0]) * s;
+  const ty = (dir[1] - arc.exit[1]) * s;
+  const tz = (dir[2] - arc.exit[2]) * s;
+  return (w) => {
+    const x = w[0] - cx;
+    const y = w[1] - cy;
+    const z = w[2] - cz;
+    return [
+      cx + (m[0] as number) * x + (m[1] as number) * y + (m[2] as number) * z + tx,
+      cy + (m[3] as number) * x + (m[4] as number) * y + (m[5] as number) * z + ty,
+      cz + (m[6] as number) * x + (m[7] as number) * y + (m[8] as number) * z + tz,
+    ];
+  };
+}
+
+/** Solve the 3x3 system `a x = b` (Cramer); null if singular. */
+function solve3(a: number[], b: Vec3): Vec3 | null {
+  const det = (m: number[]) =>
+    (m[0] as number) * ((m[4] as number) * (m[8] as number) - (m[5] as number) * (m[7] as number)) -
+    (m[1] as number) * ((m[3] as number) * (m[8] as number) - (m[5] as number) * (m[6] as number)) +
+    (m[2] as number) * ((m[3] as number) * (m[7] as number) - (m[4] as number) * (m[6] as number));
+  const d = det(a);
+  if (Math.abs(d) < 1e-9) return null;
+  const col = (c: number) => {
+    const m = a.slice();
+    for (let r = 0; r < 3; r++) m[3 * r + c] = b[r] as number;
+    return det(m) / d;
+  };
+  return [col(0), col(1), col(2)];
+}
+
+/**
+ * Curve of the root portion of a part (below the cervical plane of the tooth, `cej` and the
+ * occlusal unit `toothAxis`): centroids of 0.5 mm slices across the tooth axis, fitted with a
+ * parabola. Null for a part with less than `minRootMm` of root (a crown fragment) or straight
+ * roots: it slides out.
+ */
+export function partArc(
+  part: LuxatedPart,
+  cej: Vec3,
+  toothAxis: Vec3,
+  minRootMm = 4,
+): PartArc | null {
+  const a: Vec3 = unit([-toothAxis[0], -toothAxis[1], -toothAxis[2]]); // towards the apex
+  const t0: Vec3 = Math.abs(a[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const e1 = unit(crossV(a, t0));
+  const e2 = crossV(a, e1);
+  const BIN = 0.5;
+  const bins = new Map<number, { n: number; s: number; q1: number; q2: number }>();
+  const [nx, ny, nz] = part.dims;
+  for (let k = 0; k < nz; k++)
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        if ((part.density[i + nx * (j + ny * k)] as number) <= SOLID) continue;
+        const d: Vec3 = [
+          part.origin[0] + i * part.spacing - cej[0],
+          part.origin[1] + j * part.spacing - cej[1],
+          part.origin[2] + k * part.spacing - cej[2],
+        ];
+        const s = dot3(d, a);
+        if (s < 0) continue;
+        const b = Math.floor(s / BIN);
+        const e = bins.get(b) ?? { n: 0, s: 0, q1: 0, q2: 0 };
+        e.n++;
+        e.s += s;
+        e.q1 += dot3(d, e1);
+        e.q2 += dot3(d, e2);
+        bins.set(b, e);
+      }
+  const rows = [...bins.values()].map((e) => ({
+    w: e.n,
+    s: e.s / e.n,
+    q1: e.q1 / e.n,
+    q2: e.q2 / e.n,
+  }));
+  if (rows.length < 3) return null;
+  const s0 = Math.min(...rows.map((r) => r.s));
+  const s1 = Math.max(...rows.map((r) => r.s));
+  if (s1 - s0 < minRootMm) return null;
+  // Weighted least squares: q(s) = c0 + c1 (s - s0) + c2 (s - s0)^2, for each lateral component.
+  const m = new Array<number>(9).fill(0);
+  const b1: Vec3 = [0, 0, 0];
+  const b2: Vec3 = [0, 0, 0];
+  for (const r of rows) {
+    const x = r.s - s0;
+    const p = [1, x, x * x];
+    for (let u = 0; u < 3; u++) {
+      for (let v = 0; v < 3; v++)
+        m[3 * u + v] = (m[3 * u + v] as number) + r.w * (p[u] as number) * (p[v] as number);
+      b1[u] = (b1[u] as number) + r.w * (p[u] as number) * r.q1;
+      b2[u] = (b2[u] as number) + r.w * (p[u] as number) * r.q2;
+    }
+  }
+  const c1 = solve3(m, b1);
+  const c2 = solve3(m, b2);
+  if (!c1 || !c2) return null;
+  const vec = (u: number, v: number): Vec3 => [
+    e1[0] * u + e2[0] * v,
+    e1[1] * u + e2[1] * v,
+    e1[2] * u + e2[2] * v,
+  ];
+  // Tangent (towards the apex) and curvature vector at the coronal end.
+  const tg = unit([
+    a[0] + vec(c1[1], c2[1])[0],
+    a[1] + vec(c1[1], c2[1])[1],
+    a[2] + vec(c1[1], c2[1])[2],
+  ]);
+  const kv = vec(2 * c1[2], 2 * c2[2]);
+  const kt = dot3(kv, tg);
+  const kp: Vec3 = [kv[0] - kt * tg[0], kv[1] - kt * tg[1], kv[2] - kt * tg[2]];
+  const k = Math.hypot(kp[0], kp[1], kp[2]);
+  if (k < 1e-4) return null;
+  const mdir: Vec3 = [kp[0] / k, kp[1] / k, kp[2] / k];
+  const off = vec(c1[0], c2[0]);
+  const x0: Vec3 = [
+    cej[0] + a[0] * s0 + off[0],
+    cej[1] + a[1] * s0 + off[1],
+    cej[2] + a[2] * s0 + off[2],
+  ];
+  return {
+    centre: [x0[0] + mdir[0] / k, x0[1] + mdir[1] / k, x0[2] + mdir[2] / k],
+    // Turning about m x t moves the part back along its own curve (towards its coronal end).
+    axis: unit(crossV(mdir, tg)),
+    k,
+    exit: [-tg[0], -tg[1], -tg[2]],
+  };
+}
+
 export interface ExitParams {
   /** Length of the path tested (mm): enough to leave the socket. */
   sweepMm: number;
@@ -29,6 +208,8 @@ export interface ExitParams {
   minBlockVoxels: number;
   /** Ignore the bone: would the part come out once the bone in the way is removed? */
   ignoreBone?: boolean;
+  /** The part's own curve, if any: it turns while it comes out (see PartArc). */
+  arc?: PartArc | null;
 }
 
 const surfaceCache = new WeakMap<LuxatedPart, Int32Array>();
@@ -113,12 +294,13 @@ export function exitPath(
   const limit = Math.max(p.minBlockVoxels, p.blockFraction * surf.length);
   const step = vol.spacing / 2;
   for (let s = step; s <= p.sweepMm; s += step) {
-    const off: Vec3 = [dir[0] * s, dir[1] * s, dir[2] * s];
+    const move = arcMove(p.arc ?? null, dir, s);
+    const at0: Vec3 = [0, 0, 0];
     const hits: Record<Obstacle, number> = { bone: 0, tooth37: 0, tooth38: 0 };
     let n = 0;
     const c: Vec3 = [0, 0, 0];
     for (const q of surf) {
-      const w = voxelWorld(part, q, off);
+      const w = move(voxelWorld(part, q, at0));
       const [i, j, k] = vol.worldToVoxel(w);
       let by: Obstacle | null = null;
       if (vol.inBounds(i, j, k)) {
@@ -144,7 +326,7 @@ export function exitPath(
       let at: Vec3 = m;
       let bestD = Infinity;
       for (const q of surf) {
-        const w = voxelWorld(part, q, off);
+        const w = move(voxelWorld(part, q, at0));
         const [i, j, k] = vol.worldToVoxel(w);
         if (!vol.inBounds(i, j, k)) continue;
         const idx = vol.index(i, j, k);

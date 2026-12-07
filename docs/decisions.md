@@ -102,3 +102,16 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
 - **Au survol**, la fraise est posée sur la matière (reculée dans son axe jusqu'à ne plus la chevaucher) : sur une pente, son flanc ne s'enfonce plus.
 - **Vérification** : 9 tests unitaires (dont : bloquée au mur d'un puits, avance en fraisant, la tige empêche d'incliner dans un puits étroit, la tête arrête la descente), qui échouent si la collision est retirée. Dans le navigateur : poussée dans l'os intact, la fraise dessinée reste au contact (aucun chevauchement) avec jusqu'à 1,2 mm de retard sur la main, puis rattrape en fraisant. Coût : 1 à 2 ms au pire par pas de simulation.
 - **Pas encore fait** : l'élévateur, le syndesmotome et le davier n'ont pas cette collision (question 52).
+
+## Racines : séparation, courbure, collet — 7 décembre 2026
+
+- **Séquence (Binya, question 50 b)** : couronne, puis séparation des racines entre elles, puis chaque racine. Un deuxième plan proposé, entre les racines (le long de leur courbe distale commune, en orange), s'affiche avec les repères.
+- **L'élévateur entre la couronne et les racines luxe la couronne seule** : les racines, encore dans leur alvéole, servent d'appui et restent dans le volume pour être séparées à la fraise. Règle : parmi les parties touchées, si certaines ont leur centre au-dessus du plan cervical et d'autres au-dessous, seules les premières sont luxées. Entre deux racines, les deux sont luxées (règle de M2b inchangée). Raison : sinon le bloc des racines sortait du volume avec la couronne et ne pouvait plus être séparé.
+- **Racines courbes (Binya, question 51 a)** : un fragment qui contient de la racine suit la courbe de ses racines en sortant. Sa ligne centrale (centres de tranches de 0,5 mm le long de l'axe de la dent, sous le plan cervical) est ajustée par une parabole. Si le fragment a au moins 4 mm de racine et une courbure, il tourne autour du centre de courbure (rayon de 50 à 70 mm pour les racines du cas) à mesure qu'on tire. Une traction qui s'écarte de la sortie le long de la courbe ajoute cet écart comme une translation. La couronne glisse en ligne droite comme avant. L'animation de sortie suit le même mouvement.
+- **Collet de la 38** : la couronne ellipsoïde devenait, sous son équateur, plus étroite que le tronc des racines (3,5 mm contre 4,8 mm de demi-largeur vestibulo-linguale au collet). L'os comblait cet étranglement et retenait les racines dans toutes les directions, ce qui bloquait l'extraction dans le scénario de M2c. Le tronc radiculaire est maintenant prolongé jusqu'à l'équateur de la couronne. C'est un choix géométrique, sans nouvelle valeur clinique (question 53).
+- **Vérification** sur le cas réel (tests) :
+  - Sans le collet, les racines restaient bloquées après 2,4 mm de sortie dans l'axe ; avec, elles sortent de 4 mm sans rencontrer d'os.
+  - La racine distale, tirée tout droit, est retenue par sa courbe ; en suivant sa courbe, rien ne la retient hors de l'os.
+  - Sonde sur le cas, après extraction de la couronne et séparation des racines, avec une ostéotomie automatique au point de contact :
+    - racine distale : sortie dans l'axe de la dent, avec 8 mm³ d'os retiré ;
+    - racine mésiale : sortie avec une traction inclinée de 30° vers le distal et environ 120 mm³ d'os retiré. Dans l'axe, elle bute sur la 37 (question 54).

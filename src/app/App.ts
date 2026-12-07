@@ -42,7 +42,7 @@ import {
 import { fragments, toothBox, tryFracture } from '../sim/fragments';
 import { buildWatchMask } from '../sim/lingualMasks';
 import { luxate, type LuxatedPart } from '../sim/luxation';
-import { exitPath, partNear, toothNear } from '../sim/extraction';
+import { exitPath, partArc, partNear, toothNear, type PartArc } from '../sim/extraction';
 import { meshChunk, MesherScratch } from '../meshing/mesher';
 import { CHUNK_SIZE } from '../anatomy/VoxelVolume';
 import { RuleEngine, type ErrorDef } from '../rules/RuleEngine';
@@ -86,6 +86,8 @@ export interface AppDebug {
     dir: Vec3,
     ignoreBone?: boolean,
   ) => { status: string; by?: string; atMm?: number; at?: Vec3 } | null;
+  /** Way out along the curve of each luxated part's roots (null: straight part). */
+  partExits?: () => (Vec3 | null)[];
   /** Current elevator turn (degrees) while engaged, else null. */
   elevatorTurnDeg?: number | null;
   /** Blade direction of the syndesmotome / elevator drawn, if any. */
@@ -119,6 +121,8 @@ interface LuxatedEntry {
   part: LuxatedPart;
   mesh: THREE.Group;
   t0: number;
+  /** Curve of its roots, followed when it is pulled out (null: it slides straight). */
+  arc: PartArc | null;
   /** Set once the part is pulled out with forceps: start time and pull direction. */
   extracting?: { t0: number; dir: Vec3 };
 }
@@ -317,9 +321,12 @@ export class App {
           blockFraction: X.blockFraction.value,
           minBlockVoxels: X.minBlockVoxels.value,
           ignoreBone,
+          arc: lp.arc,
         },
       );
     };
+    this.debug.partExits = () =>
+      this.luxatedParts.filter((lp) => !lp.extracting).map((lp) => lp.arc?.exit ?? null);
     this.debug.sample = (p) => {
       if (!this.vol) return null;
       const [i, j, k] = this.vol.worldToVoxel(p);
@@ -579,6 +586,10 @@ export class App {
       minPartVoxels: this.minFragmentVoxels,
       bladeThicknessMm: elev.bladeThicknessMm,
       sideGapMm: L.sideGapMm.value,
+      cervical: {
+        point: this.debug.caseInfo.landmarks.axis38.point,
+        axis: this.debug.caseInfo.landmarks.axis38.direction,
+      },
     });
     const ev: LuxationEvent = { t: this.simTime, status: r.status, fragments: 0 };
     if (r.status !== 'luxated') {
@@ -587,7 +598,13 @@ export class App {
       for (const part of r.parts) {
         const mesh = this.meshPart(part);
         this.scene.add(mesh);
-        this.luxatedParts.push({ part, mesh, t0: performance.now() });
+        const ax = this.debug.caseInfo.landmarks.axis38;
+        this.luxatedParts.push({
+          part,
+          mesh,
+          t0: performance.now(),
+          arc: partArc(part, ax.point, ax.direction),
+        });
       }
       this.dirtyBox = unionBox(this.dirtyBox, r.changed);
       this.volEdits++;
@@ -1047,6 +1064,7 @@ export class App {
         sweepMm: X.sweepMm.value,
         blockFraction: X.blockFraction.value,
         minBlockVoxels: X.minBlockVoxels.value,
+        arc: lp.arc,
       });
       if (r.status === 'blocked') {
         ev.status = 'blocked';
@@ -1219,18 +1237,31 @@ export class App {
       const e = smooth(Math.min(1, (performance.now() - lp.t0) / T));
       const o = lp.part.offset;
       let out: Vec3 = [0, 0, 0];
+      lp.mesh.quaternion.identity();
       if (lp.extracting) {
         const fx = (performance.now() - lp.extracting.t0) / TX;
         const d = lp.extracting.dir;
         const k = smooth(Math.min(1, fx)) * exitMm;
         out = [d[0] * k, d[1] * k, d[2] * k];
+        if (lp.arc) {
+          // Turning with the curve of its roots, about their centre of curvature (see arcMove).
+          const a = lp.arc;
+          lp.mesh.quaternion.setFromAxisAngle(new THREE.Vector3(...a.axis), a.k * k);
+          const c = new THREE.Vector3(...a.centre);
+          const r = c.clone().applyQuaternion(lp.mesh.quaternion);
+          out = [
+            c.x - r.x + (d[0] - a.exit[0]) * k,
+            c.y - r.y + (d[1] - a.exit[1]) * k,
+            c.z - r.z + (d[2] - a.exit[2]) * k,
+          ];
+        }
         if (fx >= 1) {
           this.scene.remove(lp.mesh);
           lp.mesh.traverse((m) => (m as THREE.Mesh).geometry?.dispose());
           this.luxatedParts.splice(this.luxatedParts.indexOf(lp), 1);
           if (this.forcepsHold?.part === lp) {
             this.forcepsHold.part = null;
-            this.forcepsHold.carry = [d[0] * exitMm, d[1] * exitMm, d[2] * exitMm];
+            this.forcepsHold.carry = out;
           }
           continue;
         }

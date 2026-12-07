@@ -12,6 +12,11 @@ export interface CaseLandmarks {
   /** Long axes (point at CEJ centre, unit direction towards the occlusal surface). */
   axis37: { point: Vec3; direction: Vec3 };
   axis38: { point: Vec3; direction: Vec3 };
+  /**
+   * Proposed plane separating the roots of the 38 (after the crown), with its size along the
+   * roots and bucco-lingually. Absent in cases without it.
+   */
+  rootSectionPlane?: { point: Vec3; normal: Vec3; sizeMm: [number, number] };
   /** Apices of the 38 roots. */
   apices38: Vec3[];
   canalCenterline: Vec3[];

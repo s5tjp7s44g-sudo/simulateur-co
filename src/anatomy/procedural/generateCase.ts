@@ -68,6 +68,8 @@ function boxOf(points: Vec3[], margin: number): Box {
 
 /** A tooth expressed in its own frame: m (mesio-distal, +distal), u (long axis, +occlusal), w (+buccal). */
 interface ToothModel {
+  /** Fill the neck between the root trunk and the crown's equator (see sdRoots). */
+  cervicalCollar?: boolean;
   cej: Vec3;
   m: Vec3;
   u: Vec3;
@@ -102,6 +104,14 @@ function sdCrown(t: ToothModel, l: Vec3): number {
   return d + t.occlusalRelief * top * top * Math.max(fossa, 0.6 * grooves);
 }
 function sdRoots(t: ToothModel, l: Vec3): number {
+  const d = sdRootsRaw(t, l);
+  if (!t.cervicalCollar || l[1] <= 0) return d;
+  // Root trunk carried up to the height of contour of the crown: the ellipsoid crown narrows
+  // below its equator, and the tooth would otherwise be narrower at its neck than its roots
+  // (an undercut that no real tooth has, which held the roots in the bone at extraction).
+  return Math.min(d, Math.max(sdRootsRaw(t, [l[0], 0, l[2]]), l[1] - t.crownCenterU));
+}
+function sdRootsRaw(t: ToothModel, l: Vec3): number {
   let d = Infinity;
   const q: Vec3 = [l[0], l[1], l[2] / t.rootBlScale];
   for (const path of t.roots) {
@@ -230,6 +240,7 @@ export function generateProceduralCase(
   const u38: Vec3 = [-Math.sin(ang), Math.cos(ang), 0];
   const m38: Vec3 = [Math.cos(ang), Math.sin(ang), 0];
   const t38: ToothModel = {
+    cervicalCollar: true,
     cej: [0, 0, 0],
     m: m38,
     u: u38,
@@ -490,6 +501,13 @@ export function generateProceduralCase(
   let ramusFront = distal37;
   while (sdBone(ramusFront, occlusalY, ramusCz) > 0 && ramusFront < size[0]) ramusFront += 0.02;
 
+  // Plane between the two roots (Binya, question 50: the roots are separated from each other
+  // after the crown): through the middle of the furcation, along the shared distal curve.
+  const rootL = num(T8, 'rootLengthMm');
+  const curve = num(T8, 'rootDistalCurvatureMm');
+  const splitPoint = toWorld(t38, [curve * 0.25, 0.5 - (rootL + 0.5) * 0.5, 0]);
+  const splitNormal = normalize(add(scale(t38.m, rootL + 0.5), scale(t38.u, curve)));
+
   const info: CaseInfo = {
     formatVersion: 1,
     id: P.id,
@@ -502,6 +520,11 @@ export function generateProceduralCase(
       occlusalPlane: { point: [t37.cej[0], occlusalY, cz], normal: [0, 1, 0] },
       axis37: { point: t37.cej, direction: t37.u },
       axis38: { point: t38.cej, direction: t38.u },
+      rootSectionPlane: {
+        point: splitPoint,
+        normal: splitNormal,
+        sizeMm: [rootL + 1, 2 * t38.rootR0 * t38.rootBlScale + 1],
+      },
       apices38,
       canalCenterline: canalLine,
       canalRadiusMm: canalR,

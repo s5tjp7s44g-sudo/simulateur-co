@@ -125,4 +125,54 @@ describe('elevator found in a drilled gap, then luxation', () => {
     expect(r.status).toBe('luxated');
     if (r.status === 'luxated') expect(r.parts).toHaveLength(2);
   });
+
+  it('between the crown and the roots, luxates the crown only (question 50)', () => {
+    // The same two parts, the gap now read as the section at the cervical line: the tooth's
+    // occlusal axis is +X, its cervical plane x = 10 (crown x >= 10.5, roots x < 9.5).
+    const vol = twoParts();
+    const fit = bladeFit(vol, [10.6, 12, 10], down, [1, 0, 0], 3, 0.5, 3);
+    const cervical = { point: [10, 0, 0] as Vec3, axis: [1, 0, 0] as Vec3 };
+    const r = luxate(vol, toothBox(vol), fit!.tip, down, fit!.dir, { ...params, cervical });
+    expect(r.status).toBe('luxated');
+    if (r.status !== 'luxated') return;
+    expect(r.parts).toHaveLength(1);
+    expect(r.parts[0]!.origin[0]).toBeGreaterThan(9.5);
+    // The roots stay in the volume, for their separation.
+    expect(vol.labels[vol.index(Math.round(8 / H), Math.round(8 / H), Math.round(10 / H))]).toBe(
+      Label.Dentin38,
+    );
+    // Both parts on the same side of the cervical plane (two roots): both are luxated.
+    const vol2 = twoParts();
+    const fit2 = bladeFit(vol2, [10.6, 12, 10], down, [1, 0, 0], 3, 0.5, 3);
+    const r2 = luxate(vol2, toothBox(vol2), fit2!.tip, down, fit2!.dir, {
+      ...params,
+      cervical: { point: [20, 0, 0], axis: [1, 0, 0] },
+    });
+    expect(r2.status === 'luxated' && r2.parts.length).toBe(2);
+  });
 });
+
+/** Two 38 parts (x < 9.5 and x >= 10.5) in bone, separated by a drilled 1 mm gap. */
+function twoParts(): VoxelVolume {
+  const labels = new Uint8Array(N * N * N);
+  const density = new Uint8Array(N * N * N);
+  for (let k = 0; k < N; k++)
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const x = i * H;
+        const y = j * H;
+        const z = k * H;
+        const idx = i + N * (j + N * k);
+        const tooth = x >= 6 && x < 14 && y >= 4 && y < 12 && z >= 6 && z < 14;
+        const gap = x >= 9.5 && x < 10.5 && y >= 3 && z >= 6 && z < 14;
+        if (gap) continue;
+        if (tooth) {
+          labels[idx] = Label.Dentin38;
+          density[idx] = 255;
+        } else if (y < 12) {
+          labels[idx] = Label.Cancellous;
+          density[idx] = 255;
+        }
+      }
+  return new VoxelVolume({ dims: [N, N, N], spacingMm: H, originMm: [0, 0, 0], labels, density });
+}

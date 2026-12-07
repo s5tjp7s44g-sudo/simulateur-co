@@ -11,7 +11,7 @@
     "softTissueTransparent": "Gencive transparente",
     "boneTransparent": "Os transparent",
     "canal": "Canal mandibulaire (transparence)",
-    "landmarks": "Repères (nerf lingual, axes, plan de section proposé)"
+    "landmarks": "Repères (nerf lingual, axes, plans de section proposés : couronne en violet, racines en orange)"
   },
   "resetView": "Recentrer la vue",
   "help": "Commandes",
