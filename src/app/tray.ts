@@ -5,7 +5,6 @@ import type { ErrorRecord } from '../sim/events';
 export interface TrayCallbacks {
   onBur(id: string | null): void;
   onHandpiece(id: string): void;
-  onIrrigation(on: boolean): void;
   onForce(f: number): void;
   /** Toggle the latched tilt mode (touch: "Incliner" then drag). */
   onTiltMode(on: boolean): void;
@@ -27,7 +26,6 @@ function el<K extends keyof HTMLElementTagNameMap>(
 export class Tray {
   private burButtons = new Map<string, HTMLButtonElement>();
   private hpButtons = new Map<string, HTMLButtonElement>();
-  private irrigationBtn: HTMLButtonElement;
   private forceInput: HTMLInputElement;
   private forceValue: HTMLElement;
   private note: HTMLElement;
@@ -106,14 +104,6 @@ export class Tray {
     }
     tray.append(hp);
 
-    this.irrigationBtn = el('button', {
-      class: 'btn tool',
-      id: 'btn-irrigation',
-      'aria-pressed': 'false',
-    });
-    this.irrigationBtn.addEventListener('click', () => cb.onIrrigation(!this.state.irrigation));
-    tray.append(this.irrigationBtn);
-
     const forceLabel = el('label', { class: 'force', for: 'force' });
     this.forceValue = el('span', { class: 'force-value' });
     forceLabel.append(el('span', {}, ui.tray.force), this.forceValue);
@@ -155,8 +145,6 @@ export class Tray {
       b.setAttribute('aria-pressed', String((s.toolId ?? 'none') === id));
     for (const [id, b] of this.hpButtons)
       b.setAttribute('aria-pressed', String(s.handpieceId === id));
-    this.irrigationBtn.textContent = s.irrigation ? ui.tray.irrigationOn : ui.tray.irrigationOff;
-    this.irrigationBtn.setAttribute('aria-pressed', String(s.irrigation));
     this.forceInput.value = String(Math.round(s.force * 100));
     this.forceValue.textContent = `${Math.round(s.force * 100)} %`;
     this.note.hidden = s.toolId === null;

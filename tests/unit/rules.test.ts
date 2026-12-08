@@ -51,20 +51,10 @@ describe('RuleEngine (M1 errors)', () => {
     run(eng, { minDist37: -0.05 }, 0.2);
     expect(ids(eng)).toEqual(['ADJACENT_TOOTH']);
   });
-  it('NO_IRRIGATION after the dry-drilling threshold', () => {
+  it('no irrigation error any more: irrigation is always on (Binya, 8/12/2026)', () => {
     const eng = make();
-    run(eng, { irrigation: false }, 0.9);
+    run(eng, { irrigation: false }, 5);
     expect(eng.records).toHaveLength(0);
-    run(eng, { irrigation: false }, 0.2, 0.9);
-    expect(ids(eng)).toEqual(['NO_IRRIGATION']);
-  });
-  it('NO_IRRIGATION needs continuous dry drilling, not short bursts added up', () => {
-    const eng = make();
-    run(eng, { irrigation: false }, 0.6);
-    run(eng, { irrigation: false }, 0.6, 5); // separate burst, long pause before
-    expect(ids(eng)).not.toContain('NO_IRRIGATION');
-    run(eng, { irrigation: false }, 1.2, 10);
-    expect(ids(eng)).toContain('NO_IRRIGATION');
   });
   it('LINGUAL_PLATE_PERFORATION when the bur cuts the outer lingual cortex', () => {
     const eng = make();

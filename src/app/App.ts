@@ -22,6 +22,7 @@ import { Joypad } from './joypad';
 import { joystickStep, pivotHolds } from '../input/joysticks';
 import {
   applyDrill,
+  drillToward,
   chunksAffected,
   extractBox,
   speedTable,
@@ -183,6 +184,13 @@ export class App {
   /** Tip about which the right stick tilts the instrument, during one push of the stick. */
   /** Joysticks: the point of the bur's axis at depth 0 while drilling (where it was put down). */
   private joyDepthZero: Vec3 | null = null;
+  /** The head of the handpiece holds the bur up (it would go deeper). */
+  private headStopped = false;
+  /** Finger on the field (joysticks): last position, and the move not yet made (px). */
+  private fieldFinger: [number, number] | null = null;
+  private fieldMove: [number, number] = [0, 0];
+  /** The bur removed matter at the last simulation step (the drilling indicator). */
+  private cutting = false;
   /** « Démo du geste » (design 2026-12-07): the player drives the joypad. */
   private demo: DemoPlayer | null = null;
   /** Simulation steps per frame during the demo (×1 or ×4). */
@@ -476,10 +484,6 @@ export class App {
         this.tools.resetTilt();
         this.tray.refresh();
       },
-      onIrrigation: (on) => {
-        if (this.demo) return this.tray.refresh();
-        this.setIrrigation(on);
-      },
       onForce: (f) => {
         if (this.demo) return this.tray.refresh();
         this.tools.setForce(f);
@@ -487,11 +491,10 @@ export class App {
       },
     });
     const J = tuning.input;
-    this.joypad = new Joypad(
-      root,
-      { radiusPx: J.joystickRadiusPx.value, deadZone: J.joystickDeadZone.value },
-      { max: J.joystickDepthMaxMm.value, initial: J.joystickDepthInitialMm.value },
-    );
+    this.joypad = new Joypad(root, {
+      radiusPx: J.joystickRadiusPx.value,
+      deadZone: J.joystickDeadZone.value,
+    });
     this.tray.setRemoved(0);
     this.bus.on('error', (r) => this.tray.addError(r));
     this.bus.on('reminder', (r) => this.tray.addReminder(r.id));
@@ -525,6 +528,17 @@ export class App {
         },
         tool: (phase, x, y, pressure) => {
           if (this.demo) return;
+          if (this.joyOn) {
+            // Joysticks: a finger on the field moves the instrument by as much as it slides
+            // (it need not cover the instrument); « Fraiser » presses it (Binya, 8/12/2026).
+            const last = this.fieldFinger;
+            if (phase === 'move' && last) {
+              this.fieldMove[0] += x - last[0];
+              this.fieldMove[1] += y - last[1];
+            }
+            this.fieldFinger = phase === 'up' ? null : [x, y];
+            return;
+          }
           this.pointer.x = x;
           this.pointer.y = y;
           this.pointer.pressure = pressure;
@@ -535,22 +549,21 @@ export class App {
       tuning.input.zoomPerWheelStep.value,
     );
     canvas.addEventListener('pointermove', (e) => {
-      // While tilting, the tip stays where it was. The demo holds the instrument.
-      if (this.input.tilting || this.demo) return;
+      // While tilting, the tip stays where it was. The demo holds the instrument. With the
+      // joysticks, the finger moves the instrument by its slide, not to where it is.
+      if (this.input.tilting || this.demo || this.joyOn) return;
       this.pointer.x = e.clientX;
       this.pointer.y = e.clientY;
       this.pointer.inside = true;
     });
     canvas.addEventListener('pointerleave', () => {
-      if (!this.demo) this.pointer.inside = false;
+      if (!this.demo && !this.joyOn) this.pointer.inside = false;
     });
     window.addEventListener('keydown', (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
       if (e.key === 'r' || e.key === 'R') this.cam?.reset();
       if (e.key === 'Escape') this.ui.showHelp(false);
       if (e.key === 'm' || e.key === 'M') this.toggleTray();
-      if (!this.demo && (e.key === 'i' || e.key === 'I'))
-        this.setIrrigation(!this.tools.irrigation);
       // While the demo is open, the keys below would change the demo's instrument.
       if (this.demo) return;
       if ((e.key === 'a' || e.key === 'A') && !e.repeat) {
@@ -915,14 +928,26 @@ export class App {
     if (!this.joyOn || !this.joypad.visible) return;
     const j = this.joypad;
     j.setTiltDeg((this.tools.tiltAngle * 180) / Math.PI);
-    const moving = j.move[0] !== 0 || j.move[1] !== 0;
+    const I = tuning.input;
+    // A finger on the field: hovering, the instrument follows it at once; drilling, at most as
+    // fast as the stick did, the rest waiting (capped) for the bur to cut its way.
+    const fm = this.fieldMove;
+    const cap = I.fieldMovePendingMaxPx.value;
+    const fl = Math.hypot(fm[0], fm[1]);
+    if (fl > cap) {
+      fm[0] *= cap / fl;
+      fm[1] *= cap / fl;
+    }
+    const stepMax = this.pointer.pressed ? I.joystickMovePxPerS.value * dt : Infinity;
+    const k = Math.min(1, stepMax / (Math.hypot(fm[0], fm[1]) || 1));
+    const field: [number, number] = [fm[0] * k, fm[1] * k];
+    const moving = j.move[0] !== 0 || j.move[1] !== 0 || Math.hypot(field[0], field[1]) > 0.01;
     const aiming = j.aim[0] !== 0 || j.aim[1] !== 0;
     if (!aiming) {
       this.joyPivot = null;
       this.joyPivotDrawn = null;
     }
     if (!moving && !aiming && j.action === this.joyAction) return;
-    const I = tuning.input;
     const r = joystickStep(
       this.pointer,
       this.tools.tilt,
@@ -935,6 +960,12 @@ export class App {
       },
       this.renderer.domElement.getBoundingClientRect(),
     );
+    if (field[0] || field[1]) {
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      r.x = Math.min(rect.right, Math.max(rect.left, r.x + field[0]));
+      r.y = Math.min(rect.bottom, Math.max(rect.top, r.y + field[1]));
+    }
+    let made = false;
     // The edge of the jaw stops the instrument, as a wall would: a move or a tilt that would
     // take the tip off the matter is not made (the instrument would vanish from the view).
     // While pressed, the tip stays at its depth and needs no surface under it.
@@ -952,8 +983,13 @@ export class App {
         if (after === null || (after > tuning.input.joystickLeadMm.value && after > before)) {
           this.pointer.x = px;
           this.pointer.y = py;
-        }
-      }
+        } else made = true;
+      } else made = true;
+    }
+    // The finger's move is made, or it went off the jaw (forgotten); drilling, it waits.
+    if (made || !free) {
+      fm[0] -= field[0];
+      fm[1] -= field[1];
     }
     this.pointer.inside = true;
     if (aiming) {
@@ -1305,24 +1341,47 @@ export class App {
           (e[2] - tipBase[2]) * axis[2]
         : 0;
       const pen = tuning.drilling.penetrationMm.value;
-      let u = Math.max(this.hold?.u ?? 0, uEntry + pen);
+      // While held, the bur follows the matter as it cuts it (it sinks by itself). Moved
+      // sideways, the Zekrya (fissure) bur keeps its depth and cuts with its side; the ball bur
+      // rides back up onto the matter beside it (Binya, 8/12/2026).
+      const keepsDepth = this.tools.bur?.shape.kind !== 'ball';
+      let u = keepsDepth ? Math.max(this.hold?.u ?? 0, uEntry + pen) : uEntry + pen;
       const stop = headStop(this.vol, tipBase, axis, geo, back, geo.reachMm + 5);
-      if (this.joyOn) {
-        // Joysticks: the depth is the slider's, below the surface where the bur was put down.
+      if (this.joyOn && this.demo) {
+        // The demo (on hold) still asks a depth below the surface where the bur was put down.
         const u0 = this.hold ? (this.hold.u0 ??= uEntry + pen) : uEntry + pen;
         if (this.hold) u = u0 + this.joypad.depthMm;
         this.joyDepthZero = this.hold
           ? [tipBase[0] + axis[0] * u0, tipBase[1] + axis[1] * u0, tipBase[2] + axis[2] * u0]
           : null;
-        // The head of the handpiece stops the bur short of the depth asked: say so, and where.
-        this.joypad.setDepthStop(stop < u0 + this.joypad.depthMm ? stop - u0 : null);
       }
+      // The head of the handpiece stops the plunge: the pad says so while drilling.
+      this.headStopped = !!this.hold && u > stop;
       u = Math.min(u, stop);
       if (this.hold) this.hold.u = u;
       tip = [tipBase[0] + axis[0] * u, tipBase[1] + axis[1] * u, tipBase[2] + axis[2] * u];
+      // Riding up onto the matter means the whole bur rests on it: on a slope, its neck would
+      // otherwise hit the matter above the ball and the bur could not follow the hand.
+      if (!keepsDepth && this.hold) tip = this.settled({ tip, axis }).tip;
     }
     this.handleDir = frame.handle;
     return { tip, axis };
+  }
+
+  /** The bur put down on the matter (see settleBur), reused while nothing changes. */
+  private settled(pose: BurPose): BurPose {
+    const bur = this.tools.bur;
+    if (!bur || !this.vol) return pose;
+    const key = [
+      bur.id,
+      this.tools.handpiece.id,
+      ...pose.tip.map((v) => Math.round(v * 100)),
+      ...pose.axis.map((v) => Math.round(v * 2000)),
+      this.volEdits,
+    ].join(',');
+    if (key !== this.settleCache?.key)
+      this.settleCache = { key, pose: settleBur(this.vol, bur.shape, pose, this.burBody()) };
+    return this.settleCache.pose;
   }
 
   /** How far the hand's bur is from the drawn bur, sideways (mm); null without either. */
@@ -1400,20 +1459,15 @@ export class App {
     if (!this.pointer.pressed || !target) {
       // Hovering: the bur rests on the matter, never in it.
       if (target) {
-        const key = [
-          bur.id,
-          this.tools.handpiece.id,
-          ...target.tip.map((v) => Math.round(v * 100)),
-          ...target.axis.map((v) => Math.round(v * 2000)),
-          this.volEdits,
-        ].join(',');
-        if (key !== this.settleCache?.key)
-          this.settleCache = { key, pose: settleBur(this.vol, bur.shape, target, this.burBody()) };
-        this.pose = this.settleCache.pose;
+        this.pose = this.settled(target);
       } else this.pose = null;
       this.burDrawn = null;
       this.burPressedAt = null;
-      if (this.joyOn) this.joypad.setDepthReached(null);
+      this.cutting = false;
+      if (this.joyOn) {
+        this.joypad.setCutting(false);
+        this.joypad.setHeadStop(false);
+      }
       this.rules.idle(this.simTime);
       return;
     }
@@ -1423,15 +1477,7 @@ export class App {
       ? moveBur(this.vol, bur.shape, this.burDrawn, target, this.burBody())
       : settleBur(this.vol, bur.shape, target, this.burBody());
     this.pose = this.burDrawn;
-    if (this.joyOn) {
-      const z = this.joyDepthZero;
-      const { tip, axis } = this.pose;
-      this.joypad.setDepthReached(
-        z
-          ? (tip[0] - z[0]) * axis[0] + (tip[1] - z[1]) * axis[1] + (tip[2] - z[2]) * axis[2]
-          : null,
-      );
-    }
+    if (this.joyOn) this.joypad.setHeadStop(this.headStopped);
     // The bur starts cutting a moment after it is put down (Binya, 7/12/2026): until then it
     // rests on the matter without removing anything.
     if (this.burPressedAt === null) {
@@ -1447,7 +1493,17 @@ export class App {
       return;
     }
     const force = this.pointer.pressure !== 0.5 ? this.pointer.pressure : this.tools.force;
-    const r = applyDrill(this.vol, bur.shape, this.pose, dt, force, this.drillParams);
+    // The matter in the way of the hand is cut ahead of the bur, so it follows smoothly.
+    const r = drillToward(
+      this.vol,
+      bur.shape,
+      this.pose,
+      target,
+      tuning.drilling.pushAheadMm.value,
+      dt,
+      force,
+      this.drillParams,
+    );
     let hard = 0;
     let total = 0;
     let bone = 0;
@@ -1459,6 +1515,8 @@ export class App {
       if (TOOTH38_TISSUE.has(label)) tooth += v;
     });
     this.removedTotal += total;
+    this.cutting = total > 0;
+    if (this.joyOn) this.joypad.setCutting(this.cutting);
     this.dirtyBox = unionBox(this.dirtyBox, r.changed);
     this.volEdits++;
     for (const l of r.labelsTouched) {
@@ -1730,6 +1788,7 @@ export class App {
       this.pose,
       this.pointer.pressed,
       bur?.exposedLengthMm,
+      this.pointer.pressed && this.cutting,
     );
     const hp = this.tools.handpiece;
     this.handpieceRenderer.update(

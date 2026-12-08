@@ -80,6 +80,10 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 62\. **Entrée de la fraise fissure pour la section de la couronne** : la bouche ouverte (cône d'accès de 50°) oblige à tenir la fraise à environ 70° de l'axe d'accès pour qu'elle reste dans le plan du collet ; elle entre alors en vestibulaire, à hauteur du collet, et traverse la paroi externe de la gouttière (la corticale vestibulaire, environ 2 à 3 mm) avant d'atteindre la couronne. La démo coupe ce petit tunnel avec la fraise fissure, passe après passe (3 mm par passe, moins que les 6 mm de partie travaillante). Est-ce ainsi que tu fais, ou faut-il d'abord abaisser la corticale vestibulaire à la fraise boule (gouttière plus large, en biseau) ou couper la couronne en oblique ?
 63\. **Direction de la fraise pour séparer les racines** : dans le plan de séparation, la direction la plus proche de l'axe d'accès fait passer le manche de la fraise dans la 37. La démo tourne la fraise dans le plan jusqu'à ce que son manche reste à l'écart de la 37 et que la tête du contre-angle puisse descendre. Convient-il ?
 
+## Fraisage tactile simplifié (8/12/2026)
+
+64\. **Dimensions de la fraise Zekrya** : la fraise fissure est renommée « fraise Zekrya » à ta demande, avec les dimensions déjà validées (Ø 1,6 mm, partie travaillante 6 mm, 10 mm hors de la tête). Les fraises Zekrya chirurgicales sont souvent plus longues et coniques. Quels diamètre, longueur de partie travaillante et longueur hors de la tête prendre (référence du fabricant) ? La réponse touche aussi la question 60 (butée de la tête).
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).

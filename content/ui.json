@@ -29,17 +29,15 @@
     "whyBlocked": "la couronne reste bloquée malgré l'élargissement de la gouttière"
   },
   "joypad": {
-    "move": "Position",
     "aim": "Angulation",
-    "depth": "Profondeur de fraisage",
     "drill": "Fraiser",
     "engage": "Engager",
     "grasp": "Saisir",
-    "depthHint": "Tiens « Fraiser » : la fraise descend le long de son axe jusqu'à cette profondeur (0 = posée sur la surface). Plus loin : relâche, puis appuie de nouveau.",
-    "depthReached": "Atteinte : {mm} mm",
+    "cutting": "Fraisage",
+    "moveHint": "Glisse un doigt sur le champ pour déplacer l'instrument ; deux doigts pour la vue.",
     "tilt": "Inclinaison : {deg}°",
     "tiltBlocked": "(butée : le contre-angle toucherait l'os ou une dent)",
-    "depthStop": "Butée à {mm} mm : la tête du contre-angle touche une dent ou l'os. Change l'angulation pour descendre plus."
+    "headStop": "La tête du contre-angle touche une dent ou l'os : change l'angulation pour descendre plus."
   },
   "toggles": {
     "softTissue": "Gencive / muqueuse",
@@ -102,7 +100,6 @@
       "1 doigt sur le fragment luxé + glisser vers le sens de sortie"
     ],
     ["Force", "Molette pendant le fraisage, ou curseur", "Curseur, ou pression du stylet"],
-    ["Irrigation", "Touche I, ou bouton", "Bouton"],
     [
       "Tourner la vue",
       "Clic droit + glisser (ou clic gauche en navigation)",
@@ -118,8 +115,6 @@
     "title": "Instruments",
     "navigation": "Navigation (aucun instrument)",
     "handpiece": "Pièce à main",
-    "irrigationOn": "Irrigation : marche",
-    "irrigationOff": "Irrigation : arrêt",
     "force": "Force",
     "flapNote": "Lambeau simulé : la gencive est masquée et ignorée par la fraise (incision et lambeau au jalon M3).",
     "removed": "Volume retiré",

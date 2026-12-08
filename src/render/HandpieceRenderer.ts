@@ -44,13 +44,19 @@ export class HandpieceRenderer {
     this.root.renderOrder = 7;
   }
 
+  /** Opacity drawn now (tests). */
+  get opacity(): number {
+    return this.material.opacity;
+  }
+
   update(v: HandpieceView | null, active: boolean): void {
     if (!v) {
       this.root.visible = false;
       return;
     }
     this.root.visible = true;
-    this.material.opacity = active ? 0.4 : 0.22;
+    // More opaque than at first (0.4 / 0.22), Binya 8/12/2026: the field stays visible behind.
+    this.material.opacity = active ? 0.65 : 0.45;
     const back = new THREE.Vector3(-v.axis[0], -v.axis[1], -v.axis[2]);
     const head = new THREE.Vector3(...v.head);
     // Head: from the bur exit backwards along the bur axis.

@@ -13,6 +13,14 @@ export class BurRenderer {
     transparent: true,
   });
   private shapeKey = '';
+  private static readonly STEEL = 0xc9ced6;
+  /** The bur is cutting matter (Binya, 8/12/2026: show whether I am drilling). */
+  private static readonly CUTTING = 0xff8a1f;
+
+  /** Colour shown now (tests). */
+  get colorHex(): number {
+    return this.metal.color.getHex();
+  }
 
   constructor() {
     // Unit length, scaled to reach the head of the handpiece.
@@ -26,9 +34,16 @@ export class BurRenderer {
 
   /**
    * Show the bur at `pose`. `active` = currently cutting (opaque), else preview.
-   * `exposedMm` = bur out of the head (the shank ends there).
+   * `exposedMm` = bur out of the head (the shank ends there). `cutting` = it removes matter now:
+   * drawn orange and glowing.
    */
-  update(shape: BurShape | null, pose: BurPose | null, active: boolean, exposedMm = 22): void {
+  update(
+    shape: BurShape | null,
+    pose: BurPose | null,
+    active: boolean,
+    exposedMm = 22,
+    cutting = false,
+  ): void {
     if (!shape || !pose) {
       this.root.visible = false;
       return;
@@ -58,6 +73,8 @@ export class BurRenderer {
     }
     this.shank.scale.y = Math.max(0.1, exposedMm - this.shank.position.y);
     this.metal.opacity = active ? 1 : 0.55;
+    this.metal.color.setHex(cutting ? BurRenderer.CUTTING : BurRenderer.STEEL);
+    this.metal.emissive.setHex(cutting ? 0x7a3000 : 0x000000);
     this.root.visible = true;
     // Local +Y points from the tip towards the handpiece, i.e. -axis.
     this.root.position.set(pose.tip[0], pose.tip[1], pose.tip[2]);

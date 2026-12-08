@@ -59,6 +59,12 @@ export class Ui {
     header.append(toggleBtn);
 
     const panel = el('aside', { class: 'panel', id: 'panel' });
+    // Open at first on a wide screen (tablet, computer), closed on a phone; the « Options »
+    // button hides or shows it everywhere (Binya, 8/12/2026).
+    if (typeof matchMedia === 'function' && matchMedia('(min-width: 721px)').matches) {
+      panel.classList.add('open');
+      toggleBtn.setAttribute('aria-expanded', 'true');
+    }
     toggleBtn.addEventListener('click', () => {
       const open = panel.classList.toggle('open');
       toggleBtn.setAttribute('aria-expanded', String(open));

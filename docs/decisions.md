@@ -192,3 +192,17 @@ Format : date — décision — raison. Les choix cliniques ne sont jamais tranc
 - Le bouton « Démo du geste » est retiré du volet d'options : l'utilisateur ne voit plus la démo. Le code, les textes et les tests restent dans le dépôt ; la démo ne s'ouvre plus qu'en ajoutant `?demo=1` à l'adresse, pour les tests.
 - Les corrections faites en chemin et utiles à tous restent actives : inclinaison autour de la pointe acceptée quand la fraise revient vers le point d'appui, volet d'options au-dessus des instruments sur téléphone.
 - Pour reprendre la démo : questions 60 à 63.
+
+## Fraisage tactile simplifié — 8 décembre 2026
+
+Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-design.md`.
+
+- **Irrigation (décision clinique de Binya)** : plus de commande d'irrigation ; l'irrigation est considérée comme toujours en marche. L'erreur « fraisage sans irrigation » (NO_IRRIGATION) est désactivée dans `content/errors.json`.
+- **Fraise fissure renommée « Fraise Zekrya Ø 1,6 mm »** (Binya). Ses dimensions restent celles de la fraise fissure : question 64.
+- **Profondeur (Binya)** : plus de curseur de profondeur. Tant que « Fraiser » est tenu, la fraise s'enfonce seule à mesure qu'elle coupe.
+  - Fraise Zekrya : décalée en fraisant, elle garde sa profondeur sous la surface et coupe avec son flanc.
+  - Fraise boule : décalée, elle remonte et se pose sur la matière à côté (toute la fraise, col compris, repose sur la surface).
+- **Fluidité (Binya : « il faut que tout soit fluide »)** : la matière sur le chemin de la main est coupée jusqu'à 0,25 mm devant la fraise (`tuning.drilling.pushAheadMm`), si bien que la fraise suit le doigt au rythme de la coupe. La 37 et le canal ne sont jamais coupés par cette poussée : seule la fraise là où elle est dessinée peut les toucher, comme avant.
+- **Déplacement (Binya : « Doigt sur le champ »)** : le joystick Position est retiré. Un doigt glissé sur le champ déplace l'instrument ; deux doigts déplacent et zooment la vue ; trois doigts la font tourner quand un instrument est tenu.
+- **Indicateur de fraisage** : une pastille orange « Fraisage » s'affiche et la fraise devient orange tant qu'elle retire de la matière. Le contre-angle est plus opaque (65 % tenu, 45 % au repos).
+- **Volet Options (Binya : tablette)** : le bouton « Options » masque ou affiche le volet sur tablette et ordinateur, comme sur téléphone ; les joysticks reviennent au bord droit quand il est masqué.

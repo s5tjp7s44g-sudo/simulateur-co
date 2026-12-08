@@ -201,7 +201,8 @@ body {
   vertical-align: top;
 }
 
-.panel-toggle {
+/* The options panel shows only when opened (open at first on wide screens). */
+.panel:not(.open) {
   display: none;
 }
 @media (max-width: 720px) {
@@ -211,11 +212,7 @@ body {
   .topbar h1 {
     font-size: 0.9rem;
   }
-  .panel-toggle {
-    display: inline-block;
-  }
   .panel {
-    display: none;
     left: 12px;
     right: 12px;
     width: auto;
@@ -274,9 +271,6 @@ body {
   border: 1px solid #6a7a92;
   border-radius: 4px;
   padding: 0 5px;
-}
-#btn-irrigation[aria-pressed='true'] {
-  background: #1d6b74;
 }
 .force {
   display: flex;
@@ -408,8 +402,7 @@ body {
   gap: 10px;
 }
 .stick,
-.joy-action,
-.joy-depth {
+.joy-action {
   pointer-events: auto;
   touch-action: none;
   user-select: none;
@@ -454,31 +447,12 @@ body {
   background: var(--accent);
   color: #0b1220;
 }
-.joy-depth {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  max-width: 220px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--panel);
-  border: 1px solid #36445a;
-  font-size: 0.8rem;
-}
-.joy-depth[hidden] {
-  display: none;
-}
-.joy-depth input {
-  width: 100%;
-}
-.joy-depth-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-weight: 600;
-}
 .joy-hint {
+  max-width: 200px;
+  margin: 0 12px 4px 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--panel);
   color: var(--muted);
   font-size: 0.72rem;
   line-height: 1.25;
@@ -492,24 +466,20 @@ body {
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
-.joy-depth output {
-  min-width: 4.2em;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-/* Wide screens: the left stick stays clear of the tray, the right column of the options panel. */
-.tray:not([hidden]) ~ .joypad .stick-move {
+/* Wide screens: the hint stays clear of the tray, the right column of the options panel. */
+.tray:not([hidden]) ~ .joypad .joy-hint {
   margin-left: 270px;
 }
 @media (min-width: 721px) {
   .joypad {
     padding-right: 328px;
   }
+  /* Options hidden: the pad goes back to the right edge. */
+  body:has(.panel:not(.open)) .joypad {
+    padding-right: 16px;
+  }
 }
 @media (max-width: 720px) {
-  .tray:not([hidden]) ~ .joypad .stick-move {
-    margin-left: 0;
-  }
   /* On a phone the tray, when open, takes the bottom of the screen. */
   .tray:not([hidden]) ~ .joypad {
     display: none;
@@ -520,11 +490,26 @@ body {
   font-size: 0.75rem;
   line-height: 1.25;
 }
-.joy-reached {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+.joy-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 220px;
 }
-.joy-reached[hidden],
+/* Shown while the bur removes matter (the bur turns orange too). */
+.joy-cutting {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ff8a1f;
+  color: #1a0d00;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+.joy-action.cutting {
+  box-shadow: 0 0 0 3px #ff8a1f;
+}
+.joy-cutting[hidden],
 .joy-stop[hidden] {
   display: none;
 }
@@ -579,7 +564,7 @@ body {
 .joypad.driven {
   opacity: 0.85;
 }
-/* The demo holds the controls: the depth help would only hide the field. */
+/* The demo holds the controls: the help would only hide the field. */
 .joypad.driven .joy-hint {
   display: none;
 }

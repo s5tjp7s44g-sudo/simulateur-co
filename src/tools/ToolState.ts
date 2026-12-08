@@ -114,7 +114,8 @@ export class ToolState {
   /** Selected instrument (bur, elevator or forceps id); null = navigation. */
   toolId: string | null = null;
   handpieceId: string = toolsJson.defaultHandpiece;
-  irrigation = false;
+  /** Always on: no irrigation control any more (Binya, 8/12/2026). */
+  irrigation = true;
   force: number;
   /** Tilt of each instrument (kept when switching instruments). */
   private tilts = new Map<string, [number, number]>();

@@ -65,7 +65,7 @@ type BurDebug = {
 
 type DrillDebug = { simDebug: { removedMm3: number; errors: { id: string }[] } };
 
-test('fraisage : retire du volume et signale le fraisage sans irrigation', async ({
+test('fraisage : retire du volume, sans commande ni erreur d’irrigation', async ({
   page,
   isMobile,
 }) => {
@@ -79,8 +79,8 @@ test('fraisage : retire du volume et signale le fraisage sans irrigation', async
     { timeout: 60_000 },
   );
   await page.locator('[data-tool="ball-2.3"]').click();
-  // Irrigation is off by default: the dry-drilling rule must fire.
-  await expect(page.locator('#btn-irrigation')).toHaveAttribute('aria-pressed', 'false');
+  // No irrigation control any more: irrigation is always on (Binya, 8/12/2026).
+  await expect(page.locator('#btn-irrigation')).toHaveCount(0);
   // The pointer holds the handle: aim the bur at the top of the crown of the 38.
   const [cx, cy] = await page.evaluate(() => {
     const d = (window as unknown as { simDebug: SimPointer }).simDebug;
@@ -89,10 +89,10 @@ test('fraisage : retire du volume et signale le fraisage sans irrigation', async
   });
   await page.mouse.move(cx, cy);
   await page.mouse.down();
-  // Keep drilling until the rule fires (simulated time may run slower than wall time on CI).
-  // The drawn bur never goes through intact matter (it only crosses what it has drilled).
+  // Drill for a few seconds (past the 1 s start delay). The drawn bur never goes through
+  // intact matter (it only crosses what it has drilled).
   let maxOverlap = 0;
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 50; i++) {
     await page.mouse.move(cx + Math.sin(i / 3) * 12, cy + Math.cos(i / 3) * 8);
     await page.waitForTimeout(80);
     maxOverlap = Math.max(
@@ -102,10 +102,6 @@ test('fraisage : retire du volume et signale le fraisage sans irrigation', async
         return d.pose ? (d.burOverlap(d.pose)[0] ?? 0) : 0;
       }),
     );
-    const fired = await page.evaluate(() =>
-      (window as unknown as DrillDebug).simDebug.errors.some((e) => e.id === 'NO_IRRIGATION'),
-    );
-    if (fired && i >= 10) break;
   }
   await page.mouse.up();
   await page.waitForFunction(
@@ -116,9 +112,8 @@ test('fraisage : retire du volume et signale le fraisage sans irrigation', async
   const ids = await page.evaluate(() =>
     (window as unknown as DrillDebug).simDebug.errors.map((e) => e.id),
   );
-  expect(ids).toContain('NO_IRRIGATION');
+  expect(ids).not.toContain('NO_IRRIGATION');
   expect(maxOverlap).toBe(0);
-  await expect(page.locator('#error-list li').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -198,27 +193,86 @@ test('le volet des instruments se masque et se réaffiche', async ({ page }) => 
   await expect(tray).toBeVisible();
 });
 
-type JoyDebug = {
+const ready = (page: import('@playwright/test').Page) =>
+  page.waitForFunction(
+    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
+    null,
+    { timeout: 60_000 },
+  );
+/** Touch on an element (pointer id, offset from its centre); returns the release. */
+const touch = async (
+  page: import('@playwright/test').Page,
+  sel: string,
+  id: number,
+  dx = 0,
+  dy = 0,
+) => {
+  const b = (await page.locator(sel).boundingBox())!;
+  const at = { clientX: b.x + b.width / 2 + dx, clientY: b.y + b.height / 2 + dy };
+  const init = { pointerId: id, pointerType: 'touch', isPrimary: id === 1, bubbles: true };
+  await page.locator(sel).dispatchEvent('pointerdown', { ...init, ...at });
+  return async () => page.locator(sel).dispatchEvent('pointerup', { ...init, ...at });
+};
+/** One finger dragged on the field by (dx, dy) px, in `n` moves `ms` apart. */
+const dragField = async (
+  page: import('@playwright/test').Page,
+  dx: number,
+  dy: number,
+  n = 10,
+  ms = 30,
+) => {
+  const b = (await page.locator('canvas').first().boundingBox())!;
+  const x0 = b.x + b.width * 0.3;
+  const y0 = b.y + b.height * 0.3;
+  const init = { pointerId: 21, pointerType: 'touch', isPrimary: false, bubbles: true };
+  const c = page.locator('canvas').first();
+  await c.dispatchEvent('pointerdown', { ...init, clientX: x0, clientY: y0 });
+  for (let i = 1; i <= n; i++) {
+    await page.waitForTimeout(ms);
+    await c.dispatchEvent('pointermove', {
+      ...init,
+      clientX: x0 + (dx * i) / n,
+      clientY: y0 + (dy * i) / n,
+    });
+  }
+  await c.dispatchEvent('pointerup', { ...init, clientX: x0 + dx, clientY: y0 + dy });
+};
+type P = { tip: number[]; axis: number[] };
+type JoyBurDebug = {
   simDebug: {
     pointer: { x: number; y: number; pressed: boolean };
     tools: { tilt: [number, number] };
+    pose: P | null;
+    burTarget: P | null;
     removedMm3: number;
     reminders: { id: string }[];
+    project: (p: number[]) => number[];
   };
 };
+const burState = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => {
+    const d = (window as unknown as JoyBurDebug).simDebug;
+    return {
+      x: d.pointer.x,
+      y: d.pointer.y,
+      tilt: [...d.tools.tilt],
+      pose: d.pose,
+      target: d.burTarget,
+      removed: d.removedMm3,
+      pressed: d.pointer.pressed,
+    };
+  });
+/** Signed distance (mm) from `a` to `b` along the axis of `a` (positive: deeper). */
+const deeper = (a: P, b: P) => b.tip.reduce((t, x, k) => t + (x - a.tip[k]!) * a.axis[k]!, 0);
 
-test('joysticks tactiles : position, angulation, profondeur et fraisage', async ({
+test('joysticks tactiles : un doigt sur le champ déplace la fraise, angulation et fraisage', async ({
   page,
   isMobile,
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await page.waitForFunction(
-    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
-    null,
-    { timeout: 60_000 },
-  );
+  await ready(page);
   const pad = page.locator('#joypad');
   // On by default on a touch screen; an option on a computer.
   if (!isMobile) await page.locator('#tg-joysticks').check();
@@ -226,81 +280,50 @@ test('joysticks tactiles : position, angulation, profondeur et fraisage', async 
   await page.locator('[data-tool="ball-2.3"]').click();
   await expect(pad).toBeVisible();
   await expect(page.locator('#joy-action')).toHaveText('Fraiser');
-  await expect(page.locator('#joy-depth')).toBeVisible();
-  // On a phone, the tray closes once the instrument is chosen.
+  // No position stick and no depth slider any more (Binya, 8/12/2026).
+  await expect(page.locator('#joy-move')).toHaveCount(0);
+  await expect(page.locator('#joy-depth')).toHaveCount(0);
   if (isMobile) await expect(page.locator('nav.tray')).toBeHidden();
-  // The bur appears on the 38, ready to be steered (not lost off the jaw).
-  await page.waitForFunction(
-    () => (window as unknown as { simDebug: { pose: unknown } }).simDebug.pose !== null,
-  );
-  const dbg = () =>
-    page.evaluate(() => {
-      const d = (window as unknown as JoyDebug).simDebug;
-      return { x: d.pointer.x, y: d.pointer.y, tilt: [...d.tools.tilt], removed: d.removedMm3 };
-    });
-  const hold = async (sel: string, dx: number, dy: number, ms: number) => {
-    const b = (await page.locator(sel).boundingBox())!;
-    const at = { clientX: b.x + b.width / 2 + dx, clientY: b.y + b.height / 2 + dy };
-    const init = { pointerId: 11, pointerType: 'touch', isPrimary: true, bubbles: true };
-    await page.locator(sel).dispatchEvent('pointerdown', { ...init, ...at });
-    await page.waitForTimeout(ms);
-    await page.locator(sel).dispatchEvent('pointerup', { ...init, ...at });
-  };
-  const a = await dbg();
-  await hold('#joy-move', 60, 0, 250); // left stick right: the instrument goes right
-  const b = await dbg();
-  expect(b.x).toBeGreaterThan(a.x + 10);
-  expect(Math.abs(b.y - a.y)).toBeLessThan(2);
-  const tipOnScreen = () =>
-    page.evaluate(() => {
-      const d = (
-        window as unknown as {
-          simDebug: { pose: { tip: number[] } | null; project: (p: number[]) => number[] };
-        }
-      ).simDebug;
-      return d.pose ? d.project(d.pose.tip) : null;
-    });
-  const t0 = (await tipOnScreen())!;
-  await hold('#joy-aim', 0, -60, 600); // right stick up: the handle tilts up
-  const c = await dbg();
-  expect(c.tilt[1]!).toBeGreaterThan(b.tilt[1]! + 0.1);
-  // The instrument pivots about its tip: the tip stays where it is on screen.
-  const t1 = (await tipOnScreen())!;
-  expect(Math.hypot(t1[0]! - t0[0]!, t1[1]! - t0[1]!)).toBeLessThan(6);
-  // The tilt reached is shown on the pad.
-  await expect(page.locator('#joy-info')).toContainText('°');
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { simDebug: { pose: unknown } }).simDebug.pose !== null,
-    ),
-  ).toBe(true);
-  // Pushed far towards the edge, the instrument stops at the edge of the jaw: still drawn.
-  await hold('#joy-move', 0, 60, 4000);
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { simDebug: { pose: unknown } }).simDebug.pose !== null,
-    ),
-  ).toBe(true);
-  await hold('#joy-move', 0, -60, 1500);
-  // Action held: the bur cuts after its start delay, to the depth of the slider.
-  await page.locator('#joy-depth').fill('2');
-  await expect(page.locator('.joy-depth output')).toHaveText('2,0 mm');
-  await hold('#joy-action', 0, 0, 2500);
-  await page.waitForFunction(() => (window as unknown as JoyDebug).simDebug.removedMm3 > 0, null, {
-    timeout: 10_000,
+  await page.waitForFunction(() => (window as unknown as JoyBurDebug).simDebug.pose !== null);
+  const a = await burState(page);
+  // One finger dragged anywhere on the field moves the instrument the same way, without cutting.
+  await dragField(page, 40, 0);
+  const b = await burState(page);
+  expect(b.x).toBeGreaterThan(a.x + 20);
+  expect(Math.abs(b.y - a.y)).toBeLessThan(3);
+  expect(b.pressed).toBe(false);
+  expect(b.removed).toBe(0);
+  const tip0 = await page.evaluate(() => {
+    const d = (window as unknown as JoyBurDebug).simDebug;
+    return d.project(d.pose!.tip);
   });
-  expect(await page.evaluate(() => (window as unknown as JoyDebug).simDebug.pointer.pressed)).toBe(
-    false,
-  );
-  // The finger rest: a reminder at the first drilling (question 59).
+  let release = await touch(page, '#joy-aim', 11, 0, -60);
+  await page.waitForTimeout(600);
+  await release();
+  const c = await burState(page);
+  expect(c.tilt[1]!).toBeGreaterThan(b.tilt[1]! + 0.1);
+  const tip1 = await page.evaluate(() => {
+    const d = (window as unknown as JoyBurDebug).simDebug;
+    return d.project(d.pose!.tip);
+  });
+  expect(Math.hypot(tip1[0]! - tip0[0]!, tip1[1]! - tip0[1]!)).toBeLessThan(6);
+  await expect(page.locator('#joy-info')).toContainText('°');
+  // Action held: the bur cuts after its start delay, and the pad says so while it cuts.
+  await expect(page.locator('#joy-cutting')).toBeHidden();
+  release = await touch(page, '#joy-action', 1);
+  await expect(page.locator('#joy-cutting')).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator('#joy-cutting')).toHaveText('Fraisage');
+  await release();
+  await expect(page.locator('#joy-cutting')).toBeHidden();
+  expect((await burState(page)).removed).toBeGreaterThan(0);
   const ids = await page.evaluate(() =>
-    (window as unknown as JoyDebug).simDebug.reminders.map((r) => r.id),
+    (window as unknown as JoyBurDebug).simDebug.reminders.map((r) => r.id),
   );
   expect(ids).toContain('REST_POINT');
   expect(errors).toEqual([]);
 });
 
-test('joysticks : la fraise fissure coupe de côté sur sa longueur, la main l’attend', async ({
+test('joysticks : la fraise Zekrya s’enfonce seule et garde sa profondeur en se décalant', async ({
   page,
   isMobile,
 }) => {
@@ -308,65 +331,82 @@ test('joysticks : la fraise fissure coupe de côté sur sa longueur, la main l�
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
-  await page.waitForFunction(
-    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
-    null,
-    { timeout: 60_000 },
-  );
+  await ready(page);
   await page.locator('[data-tool="fissure"]').click();
-  await page.waitForFunction(
-    () => (window as unknown as { simDebug: { pose: unknown } }).simDebug.pose !== null,
-  );
-  await page.locator('#joy-depth').fill('6');
-  // On the 38, the head of the contra-angle meets the 37 long before 6 mm: the pad says so.
-  await expect(page.locator('#joy-stop')).toBeVisible();
-  await expect(page.locator('#joy-stop')).toContainText('tête du contre-angle');
-  type P = { tip: number[]; axis: number[] };
-  const state = () =>
-    page.evaluate(() => {
-      const d = (
-        window as unknown as {
-          simDebug: { pose: P | null; burTarget: P | null; removedMm3: number };
-        }
-      ).simDebug;
-      return { pose: d.pose, target: d.burTarget, removed: d.removedMm3 };
-    });
-  const down = async (sel: string, id: number, dx: number, dy: number) => {
-    const b = (await page.locator(sel).boundingBox())!;
-    const at = { clientX: b.x + b.width / 2 + dx, clientY: b.y + b.height / 2 + dy };
-    const init = { pointerId: id, pointerType: 'touch', isPrimary: id === 1, bubbles: true };
-    await page.locator(sel).dispatchEvent('pointerdown', { ...init, ...at });
-    return async () => page.locator(sel).dispatchEvent('pointerup', { ...init, ...at });
-  };
+  await expect(page.locator('[data-tool="fissure"]').first()).toContainText('Zekrya');
+  await page.waitForFunction(() => (window as unknown as JoyBurDebug).simDebug.pose !== null);
   // A more upright handpiece clears the 37 and lets the bur go deeper.
-  let release = await down('#joy-aim', 3, 0, -60);
+  const release = await touch(page, '#joy-aim', 3, 0, -60);
   await page.waitForTimeout(500);
   await release();
-  const releaseAction = await down('#joy-action', 1, 0, 0);
-  await page.waitForTimeout(4000); // start delay, then the plunge
-  // The pad shows how deep the bur has gone.
-  await expect(page.locator('#joy-reached')).toBeVisible();
-  await expect(page.locator('#joy-reached')).toContainText('mm');
-  const a = await state();
-  release = await down('#joy-move', 2, 0, -40);
+  const releaseAction = await touch(page, '#joy-action', 1);
+  await page.waitForTimeout(1500); // start delay
+  const a0 = await burState(page);
+  await page.waitForTimeout(3000); // the bur sinks by itself as it cuts
+  const a = await burState(page);
+  expect(deeper(a0.pose!, a.pose!)).toBeGreaterThan(1);
   let maxLead = 0;
+  const drag = dragField(page, 0, -40, 12, 200);
   for (let i = 0; i < 6; i++) {
     await page.waitForTimeout(400);
-    const s = await state();
+    const s = await burState(page);
     const v = s.target!.tip.map((x, k) => x - s.pose!.tip[k]!);
     const along = v.reduce((t, x, k) => t + x * s.pose!.axis[k]!, 0);
     maxLead = Math.max(maxLead, Math.hypot(...v.map((x, k) => x - along * s.pose!.axis[k]!)));
   }
-  const b = await state();
-  await release();
+  await drag;
+  const b = await burState(page);
   await releaseAction();
-  await expect(page.locator('#joy-reached')).toBeHidden();
-  // The bur went sideways at depth, cutting with its side as it went...
+  // It went sideways at its depth, cutting with its side...
   const moved = Math.hypot(...b.pose!.tip.map((x, k) => x - a.pose!.tip[k]!));
   expect(moved).toBeGreaterThan(1.5);
+  expect(deeper(a.pose!, b.pose!)).toBeGreaterThan(-0.5);
   expect(b.removed - a.removed).toBeGreaterThan(8);
   // ...and the hand never ran ahead of it (it would jump there on release).
   expect(maxLead).toBeLessThan(1);
+  expect(errors).toEqual([]);
+});
+
+test('joysticks : la fraise boule remonte à la surface quand on la décale', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'gestures measured on the phone, where Binya tests');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await ready(page);
+  await page.locator('[data-tool="ball-2.3"]').click();
+  await page.waitForFunction(() => (window as unknown as BurDebug).simDebug.pose !== null);
+  // The intact surface where the bur will be moved to (not drilled: the finger only steers).
+  const start = await burState(page);
+  await dragField(page, 0, -60, 15, 30);
+  const surface = await burState(page);
+  await dragField(page, 0, 60, 15, 30);
+  const back = await burState(page);
+  expect(Math.hypot(back.x - start.x, back.y - start.y)).toBeLessThan(2);
+  // Held still, it sinks as it cuts.
+  const releaseAction = await touch(page, '#joy-action', 1);
+  await page.waitForTimeout(1500);
+  const a0 = await burState(page);
+  await page.waitForTimeout(3000);
+  const a = await burState(page);
+  expect(deeper(a0.pose!, a.pose!)).toBeGreaterThan(0.8);
+  // Moved there while drilling: it rides on the surface there, not at the depth of its pit.
+  await dragField(page, 0, -60, 15, 100);
+  await page.waitForFunction(
+    ([x, y]) => {
+      const p = (window as unknown as JoyBurDebug).simDebug.pointer;
+      return Math.hypot(p.x - x!, p.y - y!) < 2;
+    },
+    [surface.x, surface.y],
+    { timeout: 8_000 },
+  );
+  const b = await burState(page);
+  await releaseAction();
+  // On the intact surface there, much shallower than it had sunk into its pit.
+  expect(deeper(surface.pose!, b.pose!)).toBeLessThan(0.7);
+  expect(deeper(surface.pose!, b.pose!)).toBeLessThan(deeper(a0.pose!, a.pose!) - 0.3);
   expect(errors).toEqual([]);
 });
 
@@ -564,7 +604,7 @@ test('démo : bouton, légende, commandes', async ({ page, isMobile }) => {
   );
   // Demo on hold (Binya, 7/12/2026): no button in the panel; it opens only with ?demo=1.
   const open = page.locator('.panel-toggle');
-  if (await open.isVisible()) await open.click();
+  if ((await open.getAttribute('aria-expanded')) !== 'true') await open.click();
   await expect(page.locator('#panel')).toBeVisible();
   await expect(page.locator('#btn-demo')).toHaveCount(0);
   // Above the tray on phones: opaque, or the tray's labels show through the legend.
@@ -612,14 +652,19 @@ test('démo : le doigt de l’utilisateur ne bouge pas l’instrument pendant la
       return [p.x, p.y];
     });
   const before = await at();
-  const b = (await page.locator('#joy-move').boundingBox())!;
-  const xy = { clientX: b.x + b.width / 2 + 60, clientY: b.y + b.height / 2 };
-  const init = { pointerId: 11, pointerType: 'touch', isPrimary: true, bubbles: true };
-  await page.locator('#joy-move').dispatchEvent('pointerdown', { ...init, ...xy });
+  const tilt = () =>
+    page.evaluate(() => [
+      ...(window as unknown as { simDebug: { tools: { tilt: number[] } } }).simDebug.tools.tilt,
+    ]);
+  const tilt0 = await tilt();
+  // A finger on the field and on the angulation stick: neither moves the demo's instrument.
+  await dragField(page, 60, 0);
+  const release = await touch(page, '#joy-aim', 11, 60, 0);
   await page.waitForTimeout(800);
-  await page.locator('#joy-move').dispatchEvent('pointerup', { ...init, ...xy });
+  await release();
   const after = await at();
   expect(Math.hypot(after[0]! - before[0]!, after[1]! - before[1]!)).toBeLessThan(1);
+  expect(await tilt()).toEqual(tilt0);
 });
 
 test('démo : quitter rend la main et l’option inchangée', async ({ page, isMobile }) => {
@@ -742,7 +787,22 @@ test('démo : clavier et volet des instruments ne changent pas l’instrument de
   const before = await read();
   for (const k of ['0', 'i', '2', 'a']) await page.keyboard.press(k);
   await page.locator('#tray [data-tool="none"]').click({ force: true });
-  await page.locator('#btn-irrigation').click({ force: true });
   expect(await read()).toEqual(before);
   await expect(page.locator('#btn-tilt')).not.toHaveAttribute('aria-pressed', 'true');
+});
+
+test('volet Options : masquable sur tablette et ordinateur', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'wide screens: the panel starts open');
+  await page.goto('/');
+  await ready(page);
+  const btn = page.locator('.panel-toggle');
+  const panel = page.locator('#panel');
+  await expect(btn).toBeVisible();
+  await expect(panel).toBeVisible();
+  await expect(btn).toHaveAttribute('aria-expanded', 'true');
+  await btn.click();
+  await expect(panel).toBeHidden();
+  await expect(btn).toHaveAttribute('aria-expanded', 'false');
+  await btn.click();
+  await expect(panel).toBeVisible();
 });

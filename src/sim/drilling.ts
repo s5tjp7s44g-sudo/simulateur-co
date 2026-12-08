@@ -167,6 +167,69 @@ export function applyDrill(
   };
 }
 
+/** Labels the push of the hand never cuts: only the bur where it is drawn cuts them. */
+const PUSH_PROTECTED = [Label.Tooth37, Label.Canal];
+const tableCache = new WeakMap<Float32Array, [Float32Array, Float32Array]>();
+
+/** The speed table split in two: without the protected labels, and with only them. */
+function splitTable(t: Float32Array): [Float32Array, Float32Array] {
+  let pair = tableCache.get(t);
+  if (!pair) {
+    const free = t.slice();
+    const prot = new Float32Array(t.length);
+    for (const l of PUSH_PROTECTED) {
+      free[l] = 0;
+      prot[l] = t[l] as number;
+    }
+    pair = [free, prot];
+    tableCache.set(t, pair);
+  }
+  return pair;
+}
+
+/**
+ * Drill while the hand pushes the bur: the matter in the way of the hand is cut at the pose moved
+ * from `drawn` towards `target` by at most `aheadMm`, so the bur advances at the cutting rate
+ * instead of creeping through its contact skin (smooth moves while drilling, Binya 8/12/2026).
+ * The 37 and the canal are cut only where the bur is drawn, as by `applyDrill`: pushing against
+ * them never cuts them faster. Same result as `applyDrill` when `target` is `drawn`.
+ */
+export function drillToward(
+  vol: VoxelVolume,
+  shape: BurShape,
+  drawn: BurPose,
+  target: BurPose,
+  aheadMm: number,
+  dt: number,
+  force: number,
+  p: DrillParams,
+): DrillResult {
+  const d: [number, number, number] = [
+    target.tip[0] - drawn.tip[0],
+    target.tip[1] - drawn.tip[1],
+    target.tip[2] - drawn.tip[2],
+  ];
+  const dist = Math.hypot(d[0], d[1], d[2]);
+  if (dist < 1e-6) return applyDrill(vol, shape, drawn, dt, force, p);
+  const f = Math.min(1, aheadMm / dist);
+  const ahead: BurPose = {
+    tip: [drawn.tip[0] + d[0] * f, drawn.tip[1] + d[1] * f, drawn.tip[2] + d[2] * f],
+    axis: drawn.axis,
+  };
+  const [free, prot] = splitTable(p.speedByLabel);
+  const a = applyDrill(vol, shape, drawn, dt, force, { ...p, speedByLabel: prot });
+  const b = applyDrill(vol, shape, ahead, dt, force, { ...p, speedByLabel: free });
+  const removedMm3 = a.removedMm3.map((v, i) => v + (b.removedMm3[i] as number));
+  return {
+    removedMm3,
+    changed: unionBox(a.changed, b.changed),
+    minDist37: a.minDist37,
+    minDistCanal: a.minDistCanal,
+    labelsTouched: new Set([...a.labelsTouched, ...b.labelsTouched]),
+    watchHits: a.watchHits | b.watchHits,
+  };
+}
+
 export function unionBox(a: VoxelBox | null, b: VoxelBox | null): VoxelBox | null {
   if (!a) return b;
   if (!b) return a;

@@ -37,7 +37,8 @@
     },
     {
       "id": "NO_IRRIGATION",
-      "active": true,
+      "active": false,
+      "note": "Désactivée : plus de commande d'irrigation, l'irrigation est considérée comme toujours en marche (choix de Binya le 8/12/2026).",
       "name": "Fraisage sans irrigation",
       "steps": ["ostéotomie", "odontosection"],
       "severity": "majeure",

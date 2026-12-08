@@ -45,7 +45,11 @@ export class PointerInput {
   }
 
   private onDown = (e: PointerEvent): void => {
-    this.el.setPointerCapture(e.pointerId);
+    try {
+      this.el.setPointerCapture(e.pointerId);
+    } catch {
+      // The pointer is already gone (or a synthetic event): nothing to capture.
+    }
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
     if (e.pointerType === 'mouse') {
       if (e.button === 1 || (e.button === 2 && e.shiftKey)) this.mode = 'pan';

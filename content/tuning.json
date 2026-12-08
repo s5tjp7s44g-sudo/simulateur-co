@@ -75,6 +75,10 @@
       "value": 0.75,
       "source": "ergonomie (non clinique) : déplacement de la pointe toléré quand on incline au joystick ; au-delà, de la matière est sur l'axe et l'inclinaison s'arrête (butée)"
     },
+    "fieldMovePendingMaxPx": {
+      "value": 60,
+      "source": "ergonomie (non clinique) : pendant le fraisage, déplacement du doigt sur le champ que la fraise rattrape encore à la vitesse où elle coupe (au-delà, le doigt va plus vite qu'elle et le surplus est oublié) — Binya 8/12/2026, plus de joystick « Position »"
+    },
     "joystickLeadMm": {
       "value": 0.5,
       "source": "ergonomie (non clinique) : pendant le fraisage, avance maximale de la main (joystick « Position ») sur la fraise, de côté ; au-delà, la main attend que la fraise ait coupé (la fraise avance à la vitesse où elle coupe)"
@@ -107,6 +111,10 @@
     "penetrationMm": {
       "value": 0.35,
       "source": "réglage de jeu : enfoncement de la fraise sous la surface touchée ; c'est aussi le contact toléré de la fraise dessinée contre la matière intacte (demande de Binya le 6/12/2026)"
+    },
+    "pushAheadMm": {
+      "value": 0.25,
+      "source": "réglage de jeu : la matière sur le chemin de la main est coupée jusqu'à 0,25 mm (1 voxel) devant la fraise, pour qu'elle suive la main sans à-coups en fraisant (demande de Binya le 8/12/2026 : « il faut que tout soit fluide ») ; jamais la 37 ni le canal"
     },
     "defaultForce": {
       "value": 0.6,
