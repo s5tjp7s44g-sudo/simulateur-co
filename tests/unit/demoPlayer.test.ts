@@ -68,6 +68,8 @@ class FakeHost implements DemoHost {
   extractResults: ('extracted' | 'bone')[] = [];
   private x0 = 0;
   private y0 = 0;
+  /** Sideways kick of the hand when the bur is put down (mm along x), e.g. a tilt corrected. */
+  pressKick = 0;
   burRadiusMm = () => 1;
   hand(): Vec3 {
     const rest = this.surface(this.px, this.py);
@@ -111,6 +113,7 @@ class FakeHost implements DemoHost {
       bounds,
     );
     if (i.action && !this.pressed) {
+      r.x += this.pressKick;
       this.x0 = r.x;
       this.y0 = r.y;
       this.z0 = this.surface(r.x, r.y);
@@ -165,6 +168,14 @@ describe('demo player', () => {
     const log: string[] = [];
     run(host, p, 20, 1 / 60, log);
     expect(log).toEqual(['approach', 'press', 'sweep', 'release', 'done']);
+    expect(p.state.status).toBe('done');
+  });
+
+  it('brings the bur back over the point when it slid sideways as it was put down', () => {
+    const host = new FakeHost();
+    host.pressKick = 0.3;
+    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, 2], [3, 0, 2])]));
+    run(host, p, 30, 1 / 60);
     expect(p.state.status).toBe('done');
   });
 

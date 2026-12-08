@@ -58,17 +58,23 @@ function basis(axis: Vec3): [Vec3, Vec3] {
   return [e1, e2];
 }
 
-/** Sample points in the instrument frame: [along (from the tip, backwards), radius, angle]. */
-type Sample = [number, number, number];
+/**
+ * Sample points in the instrument frame: [along (from the tip, backwards), radius, angle, neck].
+ * Neck points (neck = 1) are moved, in `burOverlap`, to fixed places along the line of the axis.
+ */
+type Sample = [number, number, number, number?];
+
+/** Spacing of the rings of the neck (mm). */
+const NECK_STEP_MM = 0.5;
 
 const sampleCache = new Map<string, Sample[]>();
 
-function ring(out: Sample[], along: number, r: number, n: number, phase = 0): void {
+function ring(out: Sample[], along: number, r: number, n: number, phase = 0, neck = 0): void {
   if (r <= 1e-6) {
-    out.push([along, 0, 0]);
+    out.push([along, 0, 0, neck]);
     return;
   }
-  for (let q = 0; q < n; q++) out.push([along, r, phase + (q / n) * 2 * Math.PI]);
+  for (let q = 0; q < n; q++) out.push([along, r, phase + (q / n) * 2 * Math.PI, neck]);
 }
 
 /**
@@ -102,7 +108,9 @@ function samples(shape: BurShape, body: BurBody): Sample[] {
     back = shape.length;
   }
   const rn = Math.max(0, body.neckRadiusMm - tol);
-  for (let a = back + 0.25; a < body.reachMm; a += 1) ring(out, a, rn, 6);
+  // Every 0.5 mm: coarser, a neck turned in a hole could sit in matter between two rings. Each
+  // ring is moved by up to half a step, in `burOverlap`: from back + 0.25 + [-0.25, 0.25).
+  for (let a = back + 0.25; a < body.reachMm; a += NECK_STEP_MM) ring(out, a, rn, 6, 0, 1);
   if (body.headRadiusMm > 0) {
     const rh = Math.max(0, body.headRadiusMm - tol);
     out.push([body.reachMm + tol, 0, 0]);
@@ -127,8 +135,15 @@ export function burOverlap(
   const [e1, e2] = basis(pose.axis);
   const [ax, ay, az] = pose.axis;
   const [tx, ty, tz] = pose.tip;
+  // The rings of the neck sit at fixed places along the line of the axis, not at fixed distances
+  // from the tip: moved along its own line (a plunge, a back-out), the neck meets only what is
+  // at those places, whatever the step. Fixed to the tip, a neck crossing matter between two
+  // rings would find it after a step of a quarter ring and could not back out of its hole.
+  const t = tx * ax + ty * ay + tz * az;
+  const shift = t - NECK_STEP_MM * Math.round(t / NECK_STEP_MM);
   let n = 0;
-  for (const [along, r, ang] of samples(shape, body)) {
+  for (const [a, r, ang, neck] of samples(shape, body)) {
+    const along = neck ? a + shift : a;
     const c = r * Math.cos(ang);
     const s = r * Math.sin(ang);
     const x = tx - ax * along + e1[0] * c + e2[0] * s;

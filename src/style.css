@@ -506,6 +506,20 @@ body {
   font-weight: 700;
   font-size: 0.8rem;
 }
+/* The angulation turned by itself (head or shank against bone or tooth). */
+.joy-autotilt {
+  max-width: 220px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--accent);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-align: right;
+}
+.joy-autotilt[hidden] {
+  display: none;
+}
 .joy-action.cutting {
   box-shadow: 0 0 0 3px #ff8a1f;
 }

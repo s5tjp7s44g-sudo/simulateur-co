@@ -82,6 +82,22 @@
     "joystickLeadMm": {
       "value": 0.5,
       "source": "ergonomie (non clinique) : pendant le fraisage, avance maximale de la main (joystick « Position ») sur la fraise, de côté ; au-delà, la main attend que la fraise ait coupé (la fraise avance à la vitesse où elle coupe)"
+    },
+    "autoTiltStepDeg": {
+      "value": 2,
+      "source": "réglage de jeu : pas de recherche de l'angulation corrigée automatiquement quand la tête du contre-angle ou la tige de la fraise bute sur l'os ou une dent (demande de Binya le 8/12/2026)"
+    },
+    "autoTiltRangeDeg": {
+      "value": 30,
+      "source": "réglage de jeu : écart maximal entre l'angulation de l'étudiant et l'angulation corrigée automatiquement (demande de Binya le 8/12/2026) ; au-delà, la fraise reste bloquée et le message de butée s'affiche"
+    },
+    "autoTiltDegPerS": {
+      "value": 90,
+      "source": "réglage de jeu : vitesse à laquelle l'angulation se corrige d'elle-même (visible, sans saut)"
+    },
+    "autoTiltMarginMm": {
+      "value": 0.5,
+      "source": "réglage de jeu : la tête et la tige doivent laisser la fraise descendre encore de 0,5 mm (2 voxels) pour que l'angulation soit jugée acceptable"
     }
   },
   "drilling": {

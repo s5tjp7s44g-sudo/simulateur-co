@@ -483,6 +483,23 @@ export class DemoPlayer {
     return { move, aim, action: false, depthMm: this.depth };
   }
 
+  /** The move stick that puts the hand's axis through the point `t` (the depth does the rest). */
+  private steer(t: PathPoint, dt: number): [number, number] {
+    const h = this.host;
+    const hand = h.handTip();
+    if (!hand) return [0, 0];
+    const ax = h.axis() ?? t.axis;
+    const q: Vec3 = [0, 1, 2].map((i) => hand[i]! + ax[i]! * dot(sub(t.tip, hand), ax)) as Vec3;
+    const pt = h.project(t.tip);
+    const ph = h.project(q);
+    const T = this.tuning;
+    return moveStick([pt[0] - ph[0], pt[1] - ph[1]], {
+      movePxPerS: T.movePxPerS,
+      dt,
+      deadZone: T.deadZone,
+    });
+  }
+
   /** Depth of the slider that puts the hand's tip at `p` along the axis. */
   private depthFor(p: Vec3): number {
     const z = this.host.depthZero();
@@ -521,7 +538,9 @@ export class DemoPlayer {
           this.idx++;
           this.go(this.idx < pts.length ? 'sweep' : 'release');
         } else if (this.watch(e, dt, () => this.whyShort(t.tip))) return this.idle();
-        return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
+        // Put down, the bur may slide a little sideways off the point (a slope, the angulation
+        // corrected by itself): bring it back over the point while it sinks.
+        return { move: this.steer(t, dt), aim: [0, 0], action: true, depthMm: this.depth };
       }
       case 'sweep': {
         const hand = h.handTip();
@@ -546,18 +565,7 @@ export class DemoPlayer {
           return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
         }
         if (this.watch(e, dt, () => this.whyShort(t.tip))) return this.idle();
-        // The hand's axis through the point (the depth slider does the rest).
-        const ax = h.axis() ?? t.axis;
-        const q: Vec3 = [0, 1, 2].map((i) => hand[i]! + ax[i]! * dot(sub(t.tip, hand), ax)) as Vec3;
-        const pt = h.project(t.tip);
-        const ph = h.project(q);
-        const T = this.tuning;
-        const move = moveStick([pt[0] - ph[0], pt[1] - ph[1]], {
-          movePxPerS: T.movePxPerS,
-          dt,
-          deadZone: T.deadZone,
-        });
-        return { move, aim: [0, 0], action: true, depthMm: this.depth };
+        return { move: this.steer(t, dt), aim: [0, 0], action: true, depthMm: this.depth };
       }
       default: {
         // release

@@ -146,3 +146,30 @@ describe('ball bur put down by its tip (Binya, 8/12/2026)', () => {
     expect(burOverlap(vol, ball, p, { ...body, workingPart: false })).toBe(0);
   });
 });
+
+describe('neck sampled at fixed places along its line', () => {
+  /** A full plane of matter one voxel thick, at y = 20, and nothing else. */
+  function plate(): VoxelVolume {
+    const labels = new Uint8Array(N * N * N);
+    const density = new Uint8Array(N * N * N);
+    const j = 80; // y = 20 mm
+    for (let k = 0; k < N; k++)
+      for (let i = 0; i < N; i++) {
+        labels[i + N * (j + N * k)] = Label.Cortical;
+        density[i + N * (j + N * k)] = 255;
+      }
+    return new VoxelVolume({ dims: [N, N, N], spacingMm: H, originMm: [0, 0, 0], labels, density });
+  }
+
+  it('a straight back-out does not find matter between two rings of the neck', () => {
+    // The neck crosses a thin plate; backed out along its own line, it sweeps the same line:
+    // what it overlaps does not change with the step (a neck that crossed matter between two
+    // rings and could not back out wedged the ball bur in its hole).
+    const vol = plate();
+    const neck: BurBody = { ...body, headRadiusMm: 0, workingPart: false };
+    const counts = [0, 0.125, 0.25, 0.375, 0.5].map((k) =>
+      burOverlap(vol, ball, pose([10, 12 + k, 10]), neck),
+    );
+    expect(new Set(counts).size).toBe(1);
+  });
+});

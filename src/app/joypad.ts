@@ -36,6 +36,7 @@ export class Joypad {
   private readonly status: HTMLElement;
   private readonly cutting: HTMLElement;
   private readonly headStop: HTMLElement;
+  private readonly autoTilt: HTMLElement;
   private readonly info: HTMLElement;
   private tiltShown = -1;
   private blockedShown = false;
@@ -116,7 +117,9 @@ export class Joypad {
     this.cutting.hidden = true;
     this.headStop = el('span', { class: 'joy-stop', id: 'joy-stop' }, ui.joypad.headStop);
     this.headStop.hidden = true;
-    this.status.append(this.cutting, this.headStop);
+    this.autoTilt = el('span', { class: 'joy-autotilt', id: 'joy-autotilt' }, ui.joypad.autoTilt);
+    this.autoTilt.hidden = true;
+    this.status.append(this.cutting, this.autoTilt, this.headStop);
     this.info = el('div', { class: 'joy-info', id: 'joy-info', 'aria-live': 'off' });
 
     const right = el('div', { class: 'joy-right' });
@@ -174,6 +177,7 @@ export class Joypad {
       this.action = false;
       this.setCutting(false);
       this.setHeadStop(false);
+      this.setAutoTilt(false);
       return;
     }
     this.actionBtn.textContent =
@@ -199,6 +203,12 @@ export class Joypad {
   }
 
   /** The head of the handpiece stops the bur: it cannot go deeper at this angulation. */
+  /** The angulation turns by itself: the head or the shank touched bone or tooth. */
+  setAutoTilt(on: boolean): void {
+    if (this.autoTilt.hidden === !on) return;
+    this.autoTilt.hidden = !on;
+  }
+
   setHeadStop(on: boolean): void {
     if (this.headStop.hidden === !on) return;
     this.headStop.hidden = !on;

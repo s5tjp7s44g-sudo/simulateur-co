@@ -38,7 +38,8 @@
     "moveHint": "Glisse un doigt sur le champ pour déplacer l'instrument ; deux doigts pour la vue.",
     "tilt": "Inclinaison : {deg}°",
     "tiltBlocked": "(butée : le contre-angle toucherait l'os ou une dent)",
-    "headStop": "La tête du contre-angle touche une dent ou l'os : change l'angulation pour descendre plus."
+    "autoTilt": "Angulation corrigée : la tête du contre-angle ou la tige de la fraise touchait l'os ou une dent.",
+    "headStop": "La tête du contre-angle touche une dent ou l'os, et aucune angulation proche ne la dégage : change de position pour descendre plus."
   },
   "toggles": {
     "softTissue": "Gencive / muqueuse",

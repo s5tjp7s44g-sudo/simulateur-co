@@ -212,3 +212,15 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 - **Fraise Zekrya (Binya)** : fiche technique de la fraise chirurgicale Zekrya CHIR-151L-Z-PRIMA-10 (diamètre de la tête 1,6 mm, longueur de la tête 11 mm, longueur totale 28 mm). Appliqué : Ø 1,6 mm, partie travaillante 11 mm (au lieu de 6 mm). La longueur hors de la tête du contre-angle passe provisoirement de 10 à 11 mm, en attendant la mesure (question 65).
 - **Fraise boule (Binya)** : « le bout de la fraise qui touche la dent peut s'enfoncer avant que le reste de la surface n'ait touché ». Tenue sur place, la fraise boule s'enfonce par sa pointe : seuls son col et la tête du contre-angle la retiennent. Décalée sur le côté de plus de 0,125 mm (`tuning.drilling.ballRideUpLeadMm`), toute la fraise remonte se poser sur la matière (décision du matin).
 - **Message d'erreur à l'ouverture de l'artefact** : la version publiée le matin manquait d'un fichier (celui qui construit la 3D), oublié dans la liste envoyée. Republication avec tous les fichiers. Si la vue 3D (WebGL) ne peut pas démarrer sur un appareil, un message en français l'explique désormais.
+
+## Angulation corrigée automatiquement — 8 décembre 2026 (soir)
+
+- **Demande (Binya)** : « Quand la tête de la fraise ou le mandrin butent sur de l'os ou de la dent, change automatiquement la position du contre-angle vers une acceptable. »
+- **Appliqué** : pendant le fraisage, si la tête du contre-angle ou la tige de la fraise touche l'os ou une dent, l'angulation tourne d'elle-même vers l'angulation libre la plus proche. La pointe de la fraise reste où elle est. Une pastille « Angulation corrigée » s'affiche pendant 2 s.
+- **Réglages de jeu (non cliniques, `content/tuning.json`)** :
+  - recherche jusqu'à 30° autour de l'angulation tenue, par pas de 2° ;
+  - rotation à 90°/s au plus ;
+  - marge de 0,5 mm : l'angulation retenue laisse la fraise descendre encore de 0,5 mm, et la tige peut ressortir par où elle est entrée.
+- **Limite** : l'inclinaison maximale de l'instrument reste respectée. Si aucune angulation proche ne dégage la tête, rien ne tourne et le message « La tête du contre-angle touche une dent ou l'os… » s'affiche comme avant.
+- **Correction technique liée** : la tige de la fraise est vérifiée à des endroits fixes le long de son axe, et non plus à des distances fixes de la pointe. Sans cela, après un enfoncement pendant lequel l'angulation avait tourné, la fraise boule restait coincée dans son trou au lieu de remonter vers le doigt.
+- **Démo (`?demo=1`, toujours masquée)** : pendant l'enfoncement, la démo ramène aussi la fraise au-dessus du point si elle a glissé sur le côté. Elle s'arrête toujours à la section de couronne, faute de longueur de fraise (question 60).

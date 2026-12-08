@@ -32,6 +32,7 @@ import {
 } from '../sim/drilling';
 import { axialEntry, raycastVolume, type RayHit } from '../sim/raycast';
 import { burOverlap, moveBur, settleBur, type BurBody } from '../sim/burProxy';
+import { instrumentClear, nearestFreeTilt, stepTilt } from '../sim/autoTilt';
 import { shankRadius, type BurPose } from '../sim/bur';
 import {
   EventBus,
@@ -111,7 +112,6 @@ export interface AppDebug {
   burTarget?: BurPose | null;
   /** Overlap of the drawn bur with matter, by part (validation scripts). */
   burOverlap?: (pose: BurPose) => number[];
-  /** The ball bur rides up onto the matter (moved sideways while drilling). */
   ballRideUp?: boolean;
   /** Client-space position of a world point (mm), for tests and screenshots. */
   project?: (p: Vec3) => [number, number];
@@ -161,6 +161,9 @@ interface LuxatedEntry {
   extracting?: { t0: number; dir: Vec3 };
 }
 
+/** How long the pad keeps saying that the angulation was corrected (s), to be read. */
+const AUTO_TILT_NOTE_S = 2;
+
 export class App {
   readonly debug: AppDebug = { ready: false };
   readonly bus = new EventBus<SimEvents>();
@@ -188,6 +191,15 @@ export class App {
   private joyDepthZero: Vec3 | null = null;
   /** The head of the handpiece holds the bur up (it would go deeper). */
   private headStopped = false;
+  /**
+   * Shift of the hand's tip while pressed, so that the tip stays put when the angulation turns
+   * by itself (see autoTilt).
+   */
+  private tipShift: Vec3 = [0, 0, 0];
+  /** The angulation turned by itself at the last step. */
+  private autoTilted = false;
+  /** Simulated time until which the pad says the angulation was corrected (readable). */
+  private autoTiltNoteUntil = -Infinity;
   /** Finger on the field (joysticks): last position, and the move not yet made (px). */
   private fieldFinger: [number, number] | null = null;
   private fieldMove: [number, number] = [0, 0];
@@ -410,6 +422,7 @@ export class App {
         burOverlap(this.vol, bur.shape, pose, b),
         burOverlap(this.vol, bur.shape, pose, { ...b, headRadiusMm: 0 }),
         burOverlap(this.vol, bur.shape, pose, { ...b, headRadiusMm: 0, reachMm: 0 }),
+        burOverlap(this.vol, bur.shape, pose, { ...b, workingPart: false }),
       ];
     };
     this.debug.pointerForTip = (p) => {
@@ -1189,8 +1202,8 @@ export class App {
    * Instrument axis (handle → tip): the view ray, tilted by the instrument tilt. The tilt
    * vector is the direction the handle moves on screen, so the tip direction goes the other way.
    */
-  private toolAxis(view: Vec3): Vec3 {
-    const [tx, ty] = this.tools.tilt;
+  private toolAxis(view: Vec3, tilt: [number, number] = this.tools.tilt): Vec3 {
+    const [tx, ty] = tilt;
     const a = Math.hypot(tx, ty);
     if (a < 1e-6) return view;
     const m = this.camera3.matrixWorld.elements;
@@ -1265,10 +1278,11 @@ export class App {
     let tipBase: Vec3;
     if (this.pointer.pressed && this.hold) {
       const d = this.hold.gripDepth;
+      const sh = this.tipShift;
       tipBase = [
-        ray.origin[0] + ray.dir[0] * d + v[0],
-        ray.origin[1] + ray.dir[1] * d + v[1],
-        ray.origin[2] + ray.dir[2] * d + v[2],
+        ray.origin[0] + ray.dir[0] * d + v[0] + sh[0],
+        ray.origin[1] + ray.dir[1] * d + v[1] + sh[1],
+        ray.origin[2] + ray.dir[2] * d + v[2] + sh[2],
       ];
     } else {
       const h = this.hoverTip(this.pointer.x, this.pointer.y);
@@ -1285,6 +1299,7 @@ export class App {
       this.hold = this.pointer.pressed
         ? { gripDepth: g[0] * ray.dir[0] + g[1] * ray.dir[1] + g[2] * ray.dir[2], u: 0 }
         : null;
+      this.tipShift = [0, 0, 0];
     }
     const elev = this.tools.elevator;
     let tip: Vec3;
@@ -1374,6 +1389,46 @@ export class App {
     }
     this.handleDir = frame.handle;
     return { tip, axis };
+  }
+
+  /**
+   * While drilling, the head of the handpiece or the shank of the bur against bone or tooth turns
+   * the angulation, a little at each step, towards the nearest one where they are free again
+   * (Binya, 8/12/2026). The tip stays where it is. True if the angulation turned.
+   */
+  private autoTilt(dt: number): boolean {
+    const bur = this.tools.bur;
+    const vol = this.vol;
+    const drawn = this.burDrawn;
+    if (!bur || !vol || !drawn || !this.hold) return (this.autoTilted = false);
+    const T = tuning.input;
+    const body = this.burBody();
+    const view = this.viewRay(this.pointer.x, this.pointer.y).dir;
+    const margin = T.autoTiltMarginMm.value;
+    const back = tuning.section.axialBackMm.value;
+    const free = (t: [number, number]) =>
+      instrumentClear(vol, bur.shape, body, drawn.tip, this.toolAxis(view, t), margin, back);
+    const cur = this.tools.tilt;
+    const deg = Math.PI / 180;
+    const goal = nearestFreeTilt(
+      cur,
+      this.tools.maxTilt,
+      T.autoTiltStepDeg.value * deg,
+      T.autoTiltRangeDeg.value * deg,
+      free,
+    );
+    if (!goal || goal === cur) return (this.autoTilted = false);
+    const before = this.computePose();
+    const next = stepTilt(cur, goal, T.autoTiltDegPerS.value * deg * dt);
+    this.tools.setTilt(next[0], next[1]);
+    const after = this.computePose();
+    if (before && after)
+      for (let q = 0; q < 3; q++)
+        this.tipShift[q] =
+          (this.tipShift[q] as number) + (before.tip[q] as number) - (after.tip[q] as number);
+    if (this.joyOn) this.joypad.setTiltDeg((this.tools.tiltAngle * 180) / Math.PI);
+    this.tray.refresh();
+    return (this.autoTilted = true);
   }
 
   /**
@@ -1469,7 +1524,7 @@ export class App {
       return;
     }
     if (!bur) return;
-    const target = this.computePose();
+    let target = this.computePose();
     this.debug.burTarget = target;
     if (!this.pointer.pressed || !target) {
       // Hovering: the bur rests on the matter, never in it.
@@ -1479,20 +1534,30 @@ export class App {
       this.burDrawn = null;
       this.burPressedAt = null;
       this.cutting = false;
+      this.autoTilted = false;
+      this.autoTiltNoteUntil = -Infinity;
       if (this.joyOn) {
         this.joypad.setCutting(false);
         this.joypad.setHeadStop(false);
+        this.joypad.setAutoTilt(false);
       }
       this.rules.idle(this.simTime);
       return;
     }
+    // Head or shank against bone or tooth: the angulation turns by itself (Binya, 8/12/2026).
+    if (this.autoTilt(dt)) target = this.computePose() ?? target;
     // The hand gives the target; the bur goes there only through free or drilled space, and
     // drills where it is drawn.
     this.burDrawn = this.burDrawn
       ? moveBur(this.vol, bur.shape, this.burDrawn, target, this.burBody())
       : settleBur(this.vol, bur.shape, target, this.burBody());
     this.pose = this.burDrawn;
-    if (this.joyOn) this.joypad.setHeadStop(this.headStopped);
+    if (this.autoTilted) this.autoTiltNoteUntil = this.simTime + AUTO_TILT_NOTE_S;
+    if (this.joyOn) {
+      const note = this.simTime < this.autoTiltNoteUntil;
+      this.joypad.setHeadStop(this.headStopped && !note);
+      this.joypad.setAutoTilt(note);
+    }
     // The bur starts cutting a moment after it is put down (Binya, 7/12/2026): until then it
     // rests on the matter without removing anything.
     if (this.burPressedAt === null) {
