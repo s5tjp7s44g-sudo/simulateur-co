@@ -116,6 +116,10 @@
       "value": 0.25,
       "source": "réglage de jeu : la matière sur le chemin de la main est coupée jusqu'à 0,25 mm (1 voxel) devant la fraise, pour qu'elle suive la main sans à-coups en fraisant (demande de Binya le 8/12/2026 : « il faut que tout soit fluide ») ; jamais la 37 ni le canal"
     },
+    "ballRideUpLeadMm": {
+      "value": 0.125,
+      "source": "réglage de jeu : la fraise boule s'enfonce par sa pointe tant que la main la garde sur place (Binya le 8/12/2026) ; décalée de plus de 0,125 mm (un demi-voxel) sur le côté, toute la fraise remonte se poser sur la matière (Binya le 8/12/2026 : « la fraise boule, qui remontera à la surface »)"
+    },
     "defaultForce": {
       "value": 0.6,
       "source": "réglage de jeu"

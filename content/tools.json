@@ -43,11 +43,11 @@
       "kind": "fissure",
       "diameterMm": {
         "value": 1.6,
-        "source": "validé par Binya le 5/12/2026 (Spec §8.2)"
+        "source": "validé par Binya le 5/12/2026 (Spec §8.2) ; confirmé le 8/12/2026 par la fiche technique de la fraise chirurgicale Zekrya CHIR-151L-Z-PRIMA-10 transmise par Binya (diamètre de la tête 016, soit 1,6 mm)"
       },
       "lengthMm": {
-        "value": 6,
-        "source": "validé par Binya le 5/12/2026 (longueur de la partie travaillante)"
+        "value": 11,
+        "source": "fiche technique de la fraise chirurgicale Zekrya CHIR-151L-Z-PRIMA-10 transmise par Binya le 8/12/2026 : longueur de la tête (partie travaillante) 11 mm ; longueur totale 28 mm"
       },
       "shortcut": "3",
       "tissue": {
@@ -55,8 +55,8 @@
         "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent. Une fraise inadaptée donne un rappel, pas une erreur."
       },
       "exposedLengthMm": {
-        "value": 10,
-        "source": "validé par Binya le 6/12/2026 (question 39) — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
+        "value": 11,
+        "source": "PROVISOIRE (question 65) : au moins la partie travaillante de 11 mm (fiche Zekrya CHIR-151L-Z-PRIMA-10, longueur totale 28 mm, transmise par Binya le 8/12/2026) ; la longueur qui dépasse réellement de la tête du contre-angle reste à mesurer. Remplace les 10 mm validés le 6/12/2026 (question 39), plus courts que la partie travaillante"
       }
     }
   ],

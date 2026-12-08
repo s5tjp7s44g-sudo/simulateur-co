@@ -39,7 +39,7 @@ describe('ToolState tilt', () => {
     const t = new ToolState(0.6);
     expect(t.geometry).toBeNull();
     t.toolId = 'fissure';
-    expect(t.geometry).toMatchObject({ reachMm: 10, handle: 'perpendicular', headRadiusMm: 5 });
+    expect(t.geometry).toMatchObject({ reachMm: 11, handle: 'perpendicular', headRadiusMm: 5 });
     t.handpieceId = 'straight';
     expect(t.geometry).toMatchObject({ handle: 'axial', headRadiusMm: 4 });
     t.toolId = 'syndesmotome-straight';

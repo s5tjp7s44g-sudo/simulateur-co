@@ -111,6 +111,8 @@ export interface AppDebug {
   burTarget?: BurPose | null;
   /** Overlap of the drawn bur with matter, by part (validation scripts). */
   burOverlap?: (pose: BurPose) => number[];
+  /** The ball bur rides up onto the matter (moved sideways while drilling). */
+  ballRideUp?: boolean;
   /** Client-space position of a world point (mm), for tests and screenshots. */
   project?: (p: Vec3) => [number, number];
   /**
@@ -1360,16 +1362,25 @@ export class App {
       u = Math.min(u, stop);
       if (this.hold) this.hold.u = u;
       tip = [tipBase[0] + axis[0] * u, tipBase[1] + axis[1] * u, tipBase[2] + axis[2] * u];
-      // Riding up onto the matter means the whole bur rests on it: on a slope, its neck would
-      // otherwise hit the matter above the ball and the bur could not follow the hand.
-      if (!keepsDepth && this.hold) tip = this.settled({ tip, axis }).tip;
+      // Held where it is, the ball sinks by its tip, which may go in before the rest of the ball
+      // touches (Binya, 8/12/2026): only its neck and the head lift it. Moved sideways, the
+      // whole bur rides up onto the matter, or its neck, below the surface after a plunge,
+      // would rub against the side of the pit and it could not follow the hand.
+      if (!keepsDepth && this.hold) {
+        const moved = (this.lead({ tip, axis }) ?? 0) > tuning.drilling.ballRideUpLeadMm.value;
+        this.debug.ballRideUp = moved;
+        tip = this.settled({ tip, axis }, moved).tip;
+      }
     }
     this.handleDir = frame.handle;
     return { tip, axis };
   }
 
-  /** The bur put down on the matter (see settleBur), reused while nothing changes. */
-  private settled(pose: BurPose): BurPose {
+  /**
+   * The bur put down on the matter (see settleBur), reused while nothing changes; without its
+   * working part, only the neck and the head lift it.
+   */
+  private settled(pose: BurPose, workingPart = true): BurPose {
     const bur = this.tools.bur;
     if (!bur || !this.vol) return pose;
     const key = [
@@ -1378,9 +1389,13 @@ export class App {
       ...pose.tip.map((v) => Math.round(v * 100)),
       ...pose.axis.map((v) => Math.round(v * 2000)),
       this.volEdits,
+      workingPart,
     ].join(',');
     if (key !== this.settleCache?.key)
-      this.settleCache = { key, pose: settleBur(this.vol, bur.shape, pose, this.burBody()) };
+      this.settleCache = {
+        key,
+        pose: settleBur(this.vol, bur.shape, pose, { ...this.burBody(), workingPart }),
+      };
     return this.settleCache.pose;
   }
 

@@ -1,8 +1,21 @@
 import './style.css';
 import { App } from './app/App';
 
+import ui from '../content/ui.json';
+
 const root = document.getElementById('app') as HTMLElement;
-const app = new App(root);
+let app: App;
+try {
+  app = new App(root);
+} catch (err) {
+  // Without WebGL (too many 3D pages open, or none on this device) nothing can run: say so.
+  const p = document.createElement('p');
+  p.className = 'fatal';
+  p.setAttribute('role', 'alert');
+  p.textContent = `${ui.webglError} ${(err as Error).message}`;
+  root.replaceChildren(p);
+  throw err;
+}
 (window as unknown as { simDebug: unknown }).simDebug = app.debug;
 const caseId = new URLSearchParams(location.search).get('cas') ?? 'procedural';
 // Standalone build (VITE_CASE_IN_BROWSER=1): the procedural case is generated in the browser

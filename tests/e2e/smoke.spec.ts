@@ -404,9 +404,11 @@ test('joysticks : la fraise boule remonte à la surface quand on la décale', as
   );
   const b = await burState(page);
   await releaseAction();
-  // On the intact surface there, much shallower than it had sunk into its pit.
-  expect(deeper(surface.pose!, b.pose!)).toBeLessThan(0.7);
-  expect(deeper(surface.pose!, b.pose!)).toBeLessThan(deeper(a0.pose!, a.pose!) - 0.3);
+  // On the intact surface there (held still again, it has begun to sink by its tip), much
+  // shallower than it had sunk into its pit.
+  expect(deeper(surface.pose!, b.pose!)).toBeLessThan(1);
+  // Both measured below the intact surface: there, and where the pit was dug (`back`).
+  expect(deeper(surface.pose!, b.pose!)).toBeLessThan(deeper(back.pose!, a.pose!) - 0.3);
   expect(errors).toEqual([]);
 });
 

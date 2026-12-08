@@ -127,3 +127,22 @@ describe('drawn bur put down on the matter', () => {
     expect(p.tip[1]).toBeGreaterThan(9.65);
   });
 });
+
+describe('ball bur put down by its tip (Binya, 8/12/2026)', () => {
+  it('only the neck and the head lift the bur: its tip may sink before the rest of the ball touches', () => {
+    const vol = block();
+    // Ball sunk 0.8 mm into the bone (more than the tolerance), neck well clear of it.
+    const sunk = pose([4, 9.2, 4]);
+    expect(settleBur(vol, ball, sunk, body).tip[1]).toBeGreaterThan(9.2 + 0.2);
+    expect(settleBur(vol, ball, sunk, { ...body, workingPart: false }).tip).toEqual(sunk.tip);
+  });
+
+  it('still lifts the bur when its neck would be in the matter', () => {
+    const vol = block();
+    // Sunk 3 mm: the neck (from 2.55 mm behind the tip) is in the bone.
+    const deep = pose([4, 7, 4]);
+    const p = settleBur(vol, ball, deep, { ...body, workingPart: false });
+    expect(p.tip[1]).toBeGreaterThan(7.25);
+    expect(burOverlap(vol, ball, p, { ...body, workingPart: false })).toBe(0);
+  });
+});

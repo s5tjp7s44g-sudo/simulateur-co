@@ -4,6 +4,7 @@
   "loading": "Préparation du cas…",
   "loadingMeshing": "Construction des surfaces…",
   "loadError": "Impossible de charger le cas :",
+  "webglError": "La vue 3D n'a pas pu démarrer sur cet appareil (WebGL indisponible). Ferme d'autres onglets ou applications, puis recharge la page. Détail :",
   "caseWarning": "Cas procédural : anatomie simplifiée, paramètres en cours de validation clinique.",
   "options": "Options",
   "trayToggle": {

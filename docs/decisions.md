@@ -206,3 +206,9 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 - **Déplacement (Binya : « Doigt sur le champ »)** : le joystick Position est retiré. Un doigt glissé sur le champ déplace l'instrument ; deux doigts déplacent et zooment la vue ; trois doigts la font tourner quand un instrument est tenu.
 - **Indicateur de fraisage** : une pastille orange « Fraisage » s'affiche et la fraise devient orange tant qu'elle retire de la matière. Le contre-angle est plus opaque (65 % tenu, 45 % au repos).
 - **Volet Options (Binya : tablette)** : le bouton « Options » masque ou affiche le volet sur tablette et ordinateur, comme sur téléphone ; les joysticks reviennent au bord droit quand il est masqué.
+
+## Retours sur le fraisage tactile — 8 décembre 2026 (après-midi)
+
+- **Fraise Zekrya (Binya)** : fiche technique de la fraise chirurgicale Zekrya CHIR-151L-Z-PRIMA-10 (diamètre de la tête 1,6 mm, longueur de la tête 11 mm, longueur totale 28 mm). Appliqué : Ø 1,6 mm, partie travaillante 11 mm (au lieu de 6 mm). La longueur hors de la tête du contre-angle passe provisoirement de 10 à 11 mm, en attendant la mesure (question 65).
+- **Fraise boule (Binya)** : « le bout de la fraise qui touche la dent peut s'enfoncer avant que le reste de la surface n'ait touché ». Tenue sur place, la fraise boule s'enfonce par sa pointe : seuls son col et la tête du contre-angle la retiennent. Décalée sur le côté de plus de 0,125 mm (`tuning.drilling.ballRideUpLeadMm`), toute la fraise remonte se poser sur la matière (décision du matin).
+- **Message d'erreur à l'ouverture de l'artefact** : la version publiée le matin manquait d'un fichier (celui qui construit la 3D), oublié dans la liste envoyée. Republication avec tous les fichiers. Si la vue 3D (WebGL) ne peut pas démarrer sur un appareil, un message en français l'explique désormais.

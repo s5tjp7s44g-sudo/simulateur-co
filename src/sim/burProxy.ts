@@ -32,6 +32,12 @@ export interface BurBody {
   reachMm: number;
   /** Radius of the head (mm); 0 = no head. */
   headRadiusMm: number;
+  /**
+   * Whether the working part counts (default true). Without it only the neck and the head stop
+   * the bur: the ball bur is put down by its tip, which may sink before the rest of the ball
+   * touches (Binya, 8/12/2026).
+   */
+  workingPart?: boolean;
 }
 
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -70,14 +76,17 @@ function ring(out: Sample[], along: number, r: number, n: number, phase = 0): vo
  * that deep), the neck and shank on their axis and a ring, the front of the head.
  */
 function samples(shape: BurShape, body: BurBody): Sample[] {
-  const key = `${shape.kind}-${shape.radius}-${shape.length}-${body.toleranceMm}-${body.neckRadiusMm}-${body.reachMm}-${body.headRadiusMm}`;
+  const working = body.workingPart !== false;
+  const key = `${shape.kind}-${shape.radius}-${shape.length}-${body.toleranceMm}-${body.neckRadiusMm}-${body.reachMm}-${body.headRadiusMm}-${working}`;
   const cached = sampleCache.get(key);
   if (cached) return cached;
   const tol = body.toleranceMm;
   const out: Sample[] = [];
   const ri = Math.max(0, shape.radius - tol);
   let back: number;
-  if (shape.kind === 'ball') {
+  if (!working) {
+    back = shape.kind === 'ball' ? 2 * shape.radius : shape.length;
+  } else if (shape.kind === 'ball') {
     const c = shape.radius;
     out.push([c, 0, 0]);
     // Shrunk sphere: poles and 3 latitude rings.

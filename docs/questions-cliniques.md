@@ -82,7 +82,9 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 
 ## Fraisage tactile simplifié (8/12/2026)
 
-64\. **Dimensions de la fraise Zekrya** : la fraise fissure est renommée « fraise Zekrya » à ta demande, avec les dimensions déjà validées (Ø 1,6 mm, partie travaillante 6 mm, 10 mm hors de la tête). Les fraises Zekrya chirurgicales sont souvent plus longues et coniques. Quels diamètre, longueur de partie travaillante et longueur hors de la tête prendre (référence du fabricant) ? La réponse touche aussi la question 60 (butée de la tête).
+64\. **Dimensions de la fraise Zekrya** : la fraise fissure est renommée « fraise Zekrya » à ta demande, avec les dimensions déjà validées (Ø 1,6 mm, partie travaillante 6 mm, 10 mm hors de la tête). Les fraises Zekrya chirurgicales sont souvent plus longues et coniques. Quels diamètre, longueur de partie travaillante et longueur hors de la tête prendre (référence du fabricant) ? La réponse touche aussi la question 60 (butée de la tête). - **Réponse de Binya (8/12/2026)** : fiche technique de la fraise chirurgicale Zekrya CHIR-151L-Z-PRIMA-10 : diamètre de la tête 1,6 mm, longueur de la tête 11 mm, longueur totale 28 mm, 120 000 à 180 000 tr/min au contre-angle. Appliqué : Ø 1,6 mm, partie travaillante 11 mm. La forme reste cylindrique dans le simulateur.
+
+65\. **Longueur de la Zekrya qui dépasse de la tête du contre-angle** : la fraise fait 28 mm au total, mais une partie est prise dans la tête. Combien de millimètres dépassent de la tête une fois la fraise montée (tu peux la mesurer) ? En attendant, le simulateur prend 11 mm (juste la partie travaillante : la tête bute dès que toute la partie travaillante est enfoncée). La réponse change aussi la question 60 (butée de la tête près de la 37).
 
 ## Reste de la liste §14 (pas encore utilisé)
 
