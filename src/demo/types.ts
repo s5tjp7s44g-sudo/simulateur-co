@@ -1,5 +1,5 @@
 /** Content of the reference-gesture demo (`content/demo.json`). */
-export type DemoStepKind = 'trough' | 'section' | 'fracture' | 'luxate' | 'extract';
+export type DemoStepKind = 'trough' | 'bevel' | 'section' | 'fracture' | 'luxate' | 'extract';
 
 export interface Sourced<T> {
   value: T;
@@ -23,10 +23,23 @@ export interface DemoStep {
   plane?: 'crown' | 'roots';
   /** Tooth left on the lingual side (mm); absent = cut through. */
   lingualMarginMm?: Sourced<number>;
+  /** Bevel: id of the section step whose contra-angle head needs the room. */
+  forStep?: string;
   /** Trough steps. */
   arc?: 'buccal' | 'distal';
-  /** Trough: depth gained at each pass (mm). */
+  /** Trough and bevel: depth gained at each pass (mm). */
   passDepthMm?: Sourced<number>;
+  /**
+   * Luxation: where the elevator goes in. `trough`: the buccal trough, beside the crown;
+   * `crown-slot`: the crown section, between the crown and the roots; `distal-root` /
+   * `mesial-root`: beside that root, between it and the bone.
+   */
+  leverAt?: 'trough' | 'crown-slot' | 'distal-root' | 'mesial-root';
+  /**
+   * Extraction of a root: the way out is chosen (the 37 clear, the least bone, no lingual cortex)
+   * and the bone in its way is taken with the ball bur first.
+   */
+  root?: 'distal' | 'mesial';
   /** Extraction: widen the trough distally when the crown is blocked by bone. */
   widenOnBlock?: Sourced<boolean>;
 }

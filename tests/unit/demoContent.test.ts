@@ -16,15 +16,20 @@ function toolIds(): Set<string> {
 }
 
 describe('demo content', () => {
-  it('lists the seven steps of the reference gesture in order', () => {
+  it('lists the steps of the reference gesture in order', () => {
     expect(demo.steps.map((s) => s.id)).toEqual([
       'trough-buccal',
       'trough-distal',
+      'buccal-bevel',
       'crown-section',
       'crown-fracture',
       'crown-luxation',
       'crown-extract',
       'roots-section',
+      'distal-root-luxation',
+      'distal-root-extract',
+      'mesial-root-luxation',
+      'mesial-root-extract',
     ]);
   });
 
@@ -49,10 +54,23 @@ describe('demo content', () => {
     for (const s of demo.steps) expect(ids.has(s.tool)).toBe(true);
     expect(step('trough-buccal').tool).toBe('ball-2.3');
     expect(step('trough-distal').tool).toBe('ball-2.3');
+    expect(step('buccal-bevel').tool).toBe('ball-2.3');
+    expect(step('buccal-bevel').forStep).toBe('crown-section');
     expect(step('crown-section').tool).toBe('fissure');
     expect(step('roots-section').tool).toBe('fissure');
     expect(step('crown-fracture').tool).toBe('syndesmotome-straight');
     expect(step('crown-luxation').tool).toBe('elevator-straight');
-    expect(step('crown-extract').tool).toBe('forceps-third-molar');
+    // The crown is already separated: forceps with fine beaks (question 49).
+    expect(step('crown-extract').tool).toBe('forceps-roots');
+    expect(step('crown-luxation').leverAt).toBe('crown-slot');
+  });
+
+  it('takes the distal root out first, then the mesial one (question 66)', () => {
+    expect(step('distal-root-luxation').leverAt).toBe('distal-root');
+    expect(step('distal-root-extract').root).toBe('distal');
+    expect(step('mesial-root-luxation').leverAt).toBe('mesial-root');
+    expect(step('mesial-root-extract').root).toBe('mesial');
+    for (const id of ['distal-root-extract', 'mesial-root-extract'])
+      expect(step(id).tool).toBe('forceps-roots');
   });
 });

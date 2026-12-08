@@ -852,6 +852,22 @@ export class App {
       // The camera's access axis points out of the mouth; the instruments go the other way.
       accessAxis: acc.map((x) => -x / al) as Vec3,
       burRadiusMm: () => this.tools.bur?.shape.radius ?? null,
+      burRadiusFor: (id) => {
+        const b = BURS.find((x) => x.id === id);
+        return b ? b.shape.radius : null;
+      },
+      headFor: (id) => {
+        const b = BURS.find((x) => x.id === id);
+        const hp = this.tools.handpiece;
+        if (!b || hp.headRadiusMm <= 0) return null;
+        // As the head stop of `reachable` sees it, with a quarter millimetre to spare.
+        return {
+          reachMm: b.exposedLengthMm,
+          radiusMm: hp.headRadiusMm + 0.25,
+          backMm: tuning.section.axialBackMm.value,
+          frontMm: 1.5,
+        };
+      },
       handTip: () => (this.tools.bur ? this.debug.burTarget?.tip : this.pose?.tip) ?? null,
       drawnTip: () => this.pose?.tip ?? null,
       axis: () => this.pose?.axis ?? null,
@@ -863,8 +879,9 @@ export class App {
         return headStop(vol, p.tip, p.axis, geo, tuning.section.axialBackMm.value, 2) >= 1;
       },
       depthZero: () => (this.pointer.pressed ? this.joyDepthZero : null),
-      lookAlong: (axis) => {
+      lookAlong: (axis, at) => {
         this.cam?.look([-axis[0], -axis[1], -axis[2]]);
+        if (at) this.cam?.centre(at);
         this.syncCamera();
       },
       restTip: (p) => {
@@ -875,6 +892,16 @@ export class App {
         return r === pose ? null : r.tip;
       },
       pointer: () => [this.pointer.x, this.pointer.y],
+      gripAt: (tip) => {
+        const geo = this.tools.geometry;
+        if (!geo) return null;
+        const c = this.camera3.position;
+        const d = [tip[0] - c.x, tip[1] - c.y, tip[2] - c.z];
+        const l = Math.hypot(d[0]!, d[1]!, d[2]!) || 1;
+        const dir = d.map((x) => x / l) as Vec3;
+        const v = instrumentFrame(this.toolAxis(dir), dir, this.screenDown(), geo).gripToTip;
+        return project([tip[0] - v[0], tip[1] - v[1], tip[2] - v[2]]);
+      },
       project,
       tiltError: (want) => {
         const t = this.tiltFor(want);
@@ -901,6 +928,38 @@ export class App {
         const a = project(c);
         const b = project([c[0] + dir[0] * 5, c[1] + dir[1] * 5, c[2] + dir[2] * 5]);
         return [b[0] - a[0], b[1] - a[1]];
+      },
+      pullPx: (dir) => {
+        const c = partCentre();
+        if (!c || !this.pose) return null;
+        // The App pulls along the drag with its handle component taken out: drag in the screen
+        // plane so that what is left of it across the handle is `dir`.
+        const H = this.pose.axis;
+        const V = this.towardViewer();
+        const hv = H[0] * V[0] + H[1] * V[1] + H[2] * V[2];
+        const dv = dir[0] * V[0] + dir[1] * V[1] + dir[2] * V[2];
+        const k = Math.abs(hv) > 1e-3 ? dv / hv : 0;
+        const drag = [0, 1, 2].map((q) => (dir[q] as number) - k * (H[q] as number)) as Vec3;
+        const a = project(c);
+        const b = project([c[0] + drag[0] * 5, c[1] + drag[1] * 5, c[2] + drag[2] * 5]);
+        return [b[0] - a[0], b[1] - a[1]];
+      },
+      currentPart: () => {
+        const lp = this.luxatedParts.find((o) => !o.extracting);
+        if (!lp) return null;
+        const X = tuning.extraction;
+        return {
+          part: lp.part,
+          arc: lp.arc,
+          others: this.luxatedParts
+            .filter((o) => o !== lp && !o.extracting)
+            .map((o) => ({ part: o.part, offset: o.part.offset })),
+          exit: {
+            sweepMm: X.sweepMm.value,
+            blockFraction: X.blockFraction.value,
+            minBlockVoxels: X.minBlockVoxels.value,
+          },
+        };
       },
       extractions: () => {
         const last = this.extractions[this.extractions.length - 1];
@@ -991,9 +1050,11 @@ export class App {
     let made = false;
     // The edge of the jaw stops the instrument, as a wall would: a move or a tilt that would
     // take the tip off the matter is not made (the instrument would vanish from the view).
-    // While pressed, the tip stays at its depth and needs no surface under it.
+    // While pressed, the tip stays at its depth and needs no surface under it. Already off the
+    // matter (the view turned under it), the stick brings it back.
     const free = this.pointer.pressed;
-    if (moving && (free || this.hoverTip(r.x, r.y))) {
+    const lost = !this.hoverTip(this.pointer.x, this.pointer.y);
+    if (moving && (free || lost || this.hoverTip(r.x, r.y))) {
       const px = this.pointer.x;
       const py = this.pointer.y;
       this.pointer.x = r.x;

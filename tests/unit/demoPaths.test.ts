@@ -13,6 +13,7 @@ import {
 import { VoxelVolume } from '../../src/anatomy/VoxelVolume';
 import { Label } from '../../src/anatomy/labels';
 import type { CaseInfo, Vec3 } from '../../src/anatomy/caseFormat';
+import { buildWatchMask, crownOnly, WATCH_LINGUAL_TOOTH_FACE } from '../../src/sim/lingualMasks';
 import { applyDrill, speedTable, type DrillParams } from '../../src/sim/drilling';
 import type { BurShape } from '../../src/sim/bur';
 import {
@@ -312,6 +313,29 @@ describe('sections', () => {
     const r = lingualRemainderMm(vol, l, 'crown', into);
     expect(r).toBeGreaterThan(0.5);
     expect(r).toBeLessThan(1.5);
+  });
+
+  it('crown section never cuts the watched lingual face of the crown, even at its ends', () => {
+    const vol = fresh();
+    const l = info.landmarks;
+    const watch = buildWatchMask(vol, 60, crownOnly(l));
+    const face: number[] = [];
+    for (let n = 0; n < watch.length; n++)
+      if ((watch[n]! & WATCH_LINGUAL_TOOTH_FACE) !== 0) face.push(n);
+    const before = face.map((n) => vol.density[n]!);
+    carve(
+      vol,
+      sectionPasses(vol, l, {
+        plane: 'crown',
+        burRadiusMm: 0.8,
+        lingualMarginMm: 1,
+        accessAxis: into,
+      }),
+      // The Zekrya: 11 mm of working part (Binya, 8/12/2026).
+      { kind: 'fissure', radius: 0.8, length: 11 },
+    );
+    const cut = face.filter((n, i) => vol.density[n]! < before[i]!);
+    expect(cut).toEqual([]);
   });
 
   it('the fissure neck runs in the slot already cut: passes start at the bone, ≤ 6 mm each', () => {

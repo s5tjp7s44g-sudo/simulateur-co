@@ -18,6 +18,10 @@ import {
   type Pass,
   type PathPoint,
 } from './paths';
+import { bevelForBall, headRegion, regionPasses, type HeadShape } from './region';
+import { rootExit, rootLeverPoint } from './roots';
+import type { LuxatedPart } from '../sim/luxation';
+import type { PartArc } from '../sim/extraction';
 import type { DemoContent, DemoStep } from './types';
 
 export interface DemoInputs {
@@ -36,6 +40,10 @@ export interface DemoHost {
   /** Direction of advance of the instruments into the tissue. */
   accessAxis: Vec3;
   burRadiusMm(): number | null;
+  /** Radius of the bur `toolId` (mm), whatever the instrument in hand; null if not a bur. */
+  burRadiusFor(toolId: string): number | null;
+  /** Head of the contra-angle holding the bur `toolId` (null: not a bur, or no head). */
+  headFor(toolId: string): HeadShape | null;
   /** Tip of the instrument held by the hand (the target of the drawn bur). */
   handTip(): Vec3 | null;
   /** Tip of the instrument as drawn (where the bur cuts). */
@@ -51,6 +59,11 @@ export interface DemoHost {
   restTip(p: PathPoint): Vec3 | null;
   /** Pointer (client px), for when no instrument is over the matter. */
   pointer(): [number, number];
+  /**
+   * Where the pointer goes so that the instrument, tilted as it is, has its tip at `tip`: the
+   * pointer holds the handle, off the tip on screen.
+   */
+  gripAt(tip: Vec3): [number, number] | null;
   project(p: Vec3): [number, number];
   /** Tilt still to give to reach the axis `want` (rad, in the joystick tilt frame). */
   tiltError(want: Vec3): [number, number];
@@ -58,13 +71,22 @@ export interface DemoHost {
   setIrrigation(on: boolean): void;
   setView(v: 'access' | 'axis38'): void;
   /** Turn the view to look along `axis` (direction of advance), within the access cone. */
-  lookAlong(axis: Vec3): void;
+  lookAlong(axis: Vec3, at?: Vec3): void;
   fragments(): number;
   luxated(): number;
   /** Centre of the first luxated part not extracted. */
   partCentre(): Vec3 | null;
   /** Screen direction of the freest way out of that part. */
   bestPullPx(): [number, number] | null;
+  /** Screen drag that pulls that part along `dir` (at right angles to the handle). */
+  pullPx(dir: Vec3): [number, number] | null;
+  /** That part, its curve, the other luxated parts, and the extraction's settings. */
+  currentPart(): {
+    part: LuxatedPart;
+    arc: PartArc | null;
+    others: { part: LuxatedPart; offset: Vec3 }[];
+    exit: { sweepMm: number; blockFraction: number; minBlockVoxels: number };
+  } | null;
   extractions(): { count: number; last: string | null };
   errors(): number;
 }
@@ -76,6 +98,11 @@ export interface DemoPaths {
   slot: typeof sectionSlot;
   point: typeof troughPoint;
   remainder: typeof lingualRemainderMm;
+  headRegion: typeof headRegion;
+  region: typeof regionPasses;
+  bevel: typeof bevelForBall;
+  lever: typeof rootLeverPoint;
+  rootExit: typeof rootExit;
 }
 export const defaultPaths: DemoPaths = {
   trough: troughPasses,
@@ -83,6 +110,11 @@ export const defaultPaths: DemoPaths = {
   slot: sectionSlot,
   point: troughPoint,
   remainder: lingualRemainderMm,
+  headRegion,
+  region: regionPasses,
+  bevel: bevelForBall,
+  lever: rootLeverPoint,
+  rootExit,
 };
 
 export type DemoState = {
@@ -98,6 +130,8 @@ export type DemoState = {
   stallAt?: { hand: Vec3 | null; drawn: Vec3 | null };
   /** Approach: where the instrument is brought to tilt, the walls stopping it elsewhere. */
   entry?: Vec3 | null;
+  /** The way out chosen for the part being taken out, and the bone in it (voxels). */
+  exit?: { dir: Vec3; boneVoxels: number; lingualCortexVoxels: number };
 };
 
 type Action =
@@ -115,13 +149,27 @@ type Action =
       done: (before: number) => boolean;
       count: () => number;
     }
-  | { kind: 'pull'; widen: boolean }
+  /** `dir`: the way out chosen (roots); else the part's own way out, as the App finds it. */
+  | { kind: 'pull'; widen: boolean; dir?: Vec3 }
   /** The step cannot be finished with the controls: stop there and say why. */
   | { kind: 'stop'; why: string };
 
 /** Reach tolerances of the approach: 0.25 mm sideways, 2° of tilt. */
 const REACH_MM = 0.25;
 const REACH_RAD = (2 * Math.PI) / 180;
+/**
+ * No closer to be had (the edge of the jaw stops a hovering move, the walls of a slot the last
+ * degrees of tilt): the instrument is put down within this distance (mm) and tilt.
+ */
+const NEAR_MM = 0.5;
+/** The forceps take the part they rest on: their beaks need not be over its very centre. */
+const GRIP_NEAR_MM = 1.5;
+/**
+ * The forceps pull across their handle: a handle a little off the right angle to the way out
+ * still pulls within this angle of it (the App drags along the way out, less its handle part).
+ */
+const GRIP_NEAR_RAD = (15 * Math.PI) / 180;
+const NEAR_RAD = (5 * Math.PI) / 180;
 /** Aiming without progress for this long (s): the walls stop the tilt here. */
 const AIM_STUCK_S = 0.5;
 /** The drawn bur is at a point of the sweep within this distance (mm). */
@@ -135,6 +183,10 @@ const MAX_WIDEN = 3;
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const len = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
+const unit = (a: Vec3): Vec3 => {
+  const l = len(a) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
 /**
  * How far the drawn tip `d` is from the point `p` (mm): sideways, plus what it is short of it
  * along the axis. Deeper than `p` counts as there: above the bone (in the hidden gingiva) there
@@ -185,6 +237,7 @@ export class DemoPlayer {
     if (this.target) s.target = this.target;
     if (this.stallAt) s.stallAt = this.stallAt;
     if (this.moveFirst) s.entry = this.entry;
+    if (this.exit) s.exit = this.exit;
     return s;
   }
 
@@ -297,6 +350,9 @@ export class DemoPlayer {
           ),
         ];
         break;
+      case 'bevel':
+        this.queue = [setup(() => this.bevelPasses(s))];
+        break;
       case 'section':
         this.queue = [
           setup(() => {
@@ -328,7 +384,13 @@ export class DemoPlayer {
       case 'fracture':
         this.bridgeMm = this.paths.remainder(h.vol, h.landmarks, 'crown', h.accessAxis);
         this.queue = [
-          setup(),
+          setup(() => {
+            // The blade goes into the slot along the section bur: look along it, as the section
+            // did (the access view leaves it out of the blade's tilt).
+            const t = this.paths.slot(h.vol, h.landmarks, 'crown', h.accessAxis);
+            if (t) h.lookAlong(t.axis, t.tip);
+            return [];
+          }),
           {
             kind: 'lever',
             target: () => this.paths.slot(h.vol, h.landmarks, 'crown', h.accessAxis),
@@ -337,25 +399,39 @@ export class DemoPlayer {
           },
         ];
         break;
-      case 'luxate':
-        this.queue = [
-          setup(),
-          {
-            kind: 'lever',
-            target: () =>
-              this.paths.point(h.vol, h.landmarks, {
+      case 'luxate': {
+        const at = s.leverAt ?? 'trough';
+        const target = (): PathPoint | null =>
+          at === 'trough'
+            ? this.paths.point(h.vol, h.landmarks, {
                 thetaRad: Math.PI / 2,
                 heightMm: 2,
                 ballRadiusMm: this.troughRadius(),
                 accessAxis: h.accessAxis,
-              }),
+              })
+            : at === 'crown-slot'
+              ? this.paths.slot(h.vol, h.landmarks, 'crown', h.accessAxis)
+              : this.paths.lever(h.vol, h.landmarks, at === 'distal-root' ? 'distal' : 'mesial');
+        this.queue = [
+          setup(() => {
+            // Off the access axis (the slot, along a root): look along the blade, centred on it.
+            if (at !== 'trough') {
+              const t = target();
+              if (t) h.lookAlong(t.axis, t.tip);
+            }
+            return [];
+          }),
+          {
+            kind: 'lever',
+            target,
             count: () => h.luxated(),
             done: (b) => h.luxated() > b,
           },
         ];
         break;
+      }
       case 'extract':
-        this.queue = [setup(), { kind: 'pull', widen: s.widenOnBlock?.value ?? false }];
+        this.queue = [setup(() => this.exitActions(s))];
         break;
     }
     this.go('setup');
@@ -369,9 +445,107 @@ export class DemoPlayer {
     }
     this.stepIdx++;
     this.started = false;
+    this.exit = null;
     this.go('setup');
     return this.idle();
   }
+
+  /**
+   * Bevel (Binya, 8/12/2026, question 62): the bone that stops the head of the contra-angle before
+   * the end of the section `forStep` is taken with the ball, held along the section bur and
+   * coming from its side (held along the access axis, the ball's own head would stop it).
+   */
+  private bevelPasses(s: DemoStep): Action[] {
+    const h = this.host;
+    const sec = this.content.steps.find((x) => x.id === s.forStep);
+    const head = sec ? h.headFor(sec.tool) : null;
+    const br = sec ? h.burRadiusFor(sec.tool) : null;
+    const ballHead = h.headFor(s.tool);
+    const r = h.burRadiusMm();
+    if (!sec || !head || br === null || !ballHead || r === null) return [];
+    const plan = this.paths.section(h.vol, h.landmarks, {
+      plane: sec.plane ?? 'crown',
+      burRadiusMm: br,
+      ...(sec.lingualMarginMm ? { lingualMarginMm: sec.lingualMarginMm.value } : {}),
+      accessAxis: h.accessAxis,
+    });
+    const ends = plan[plan.length - 1]?.points ?? [];
+    const along = ends[0]?.axis;
+    if (!along) return [];
+    const region = this.paths.headRegion(h.vol, ends, head);
+    if (!region.length) return [];
+    const o = { ballRadiusMm: r, passDepthMm: s.passDepthMm?.value ?? 1, axis: along };
+    const bevel = this.paths.bevel(h.vol, region, { ...o, head: ballHead });
+    const passes = this.paths.region(h.vol, bevel, o);
+    // Centred on the region: held this far from the access axis, the handle is well off the tip
+    // on screen, and the pointer that holds it must stay on a phone's screen.
+    const pts = passes.flatMap((p) => p.points);
+    const mid = pts.length
+      ? ([0, 1, 2].map((q) => pts.reduce((a, p) => a + p.tip[q]!, 0) / pts.length) as Vec3)
+      : undefined;
+    h.lookAlong(along, mid);
+    return passes.map((pass): Action => ({
+      kind: 'pass',
+      // Held along the section bur: each point keeps its axis (no `ball` re-aimed by the hand).
+      pass: { points: pass.points.map((q) => ({ tip: q.tip, axis: q.axis })) },
+    }));
+  }
+
+  /**
+   * A part taken out with the forceps (Binya, 8/12/2026, question 66): its way out is chosen
+   * (the 37 clear, the least bone, no lingual cortex); the bone in that way is taken with the
+   * ball, held against the way out (it comes down the way the part will leave), then the forceps
+   * pull along it, at right angles to their handle. A crown still held by bone is then freed by
+   * widening the trough distally (Binya, 7/12/2026); a root stops with the reason.
+   */
+  private exitActions(s: DemoStep): Action[] {
+    const h = this.host;
+    const widen = s.widenOnBlock?.value ?? false;
+    const cp = h.currentPart();
+    const r = cp && this.paths.rootExit(h.vol, h.landmarks, cp.part, cp.arc, cp.others, cp.exit);
+    if (!r) {
+      if (s.root)
+        return [{ kind: 'stop', why: cp ? ui.demo.whyRootBlocked : ui.demo.whyNoProgress }];
+      return [{ kind: 'pull', widen }];
+    }
+    this.exit = { dir: r.dir, boneVoxels: r.bone.length, lingualCortexVoxels: r.lingualCortex };
+    const out: Action[] = [];
+    if (r.bone.length) {
+      const down: Vec3 = [-r.dir[0], -r.dir[1], -r.dir[2]];
+      out.push(
+        {
+          kind: 'setup',
+          tool: this.troughTool(),
+          irrigation: true,
+          view: s.view,
+          then: () => {
+            const radius = h.burRadiusMm() ?? this.troughRadius();
+            const o = { ballRadiusMm: radius, passDepthMm: 1, axis: down };
+            const head = h.headFor(this.troughTool());
+            const region = head ? this.paths.bevel(h.vol, r.bone, { ...o, head }) : r.bone;
+            const passes = this.paths.region(h.vol, region, o);
+            const pts = passes.flatMap((p) => p.points);
+            if (pts.length)
+              h.lookAlong(
+                down,
+                [0, 1, 2].map((q) => pts.reduce((a, p) => a + p.tip[q]!, 0) / pts.length) as Vec3,
+              );
+            return passes.map((pass): Action => ({
+              kind: 'pass',
+              pass: { points: pass.points.map((q) => ({ tip: q.tip, axis: q.axis })) },
+            }));
+          },
+        },
+        { kind: 'setup', tool: s.tool, irrigation: s.irrigation, view: s.view },
+      );
+    }
+    out.push({ kind: 'pull', widen, dir: r.dir });
+    return out;
+  }
+  /** The view has been turned along the handle for this pull. */
+  private pullLooked = false;
+  /** The way out chosen for the current part (state, diagnosis). */
+  private exit: DemoState['exit'] | null = null;
 
   /** The ball bur of the trough steps (the widening uses it too). */
   private troughTool(): string {
@@ -425,7 +599,12 @@ export class DemoPlayer {
   }
 
   /** Bring the instrument over `t`: its axis through the tip, tilted as `t.axis`. */
-  private approach(t0: PathPoint, dt: number): DemoInputs | 'reached' {
+  private approach(
+    t0: PathPoint,
+    dt: number,
+    nearMm = NEAR_MM,
+    nearRad = NEAR_RAD,
+  ): DemoInputs | 'reached' {
     const t = this.resolve(t0);
     this.target = t;
     const h = this.host;
@@ -444,13 +623,27 @@ export class DemoPlayer {
       err = [pt[0] - pq[0], pt[1] - pq[1]];
       side = len(sub(goal, q));
     } else {
-      const pt = h.project(goal);
+      // Off the matter: the pointer holds the handle, so it goes where the tip lands on `goal`.
+      const pt = h.gripAt(goal) ?? h.project(goal);
       const p = h.pointer();
       err = [pt[0] - p[0], pt[1] - p[1]];
     }
     const tilt = h.tiltError(t.axis);
     const tiltErr = Math.hypot(tilt[0], tilt[1]);
     if (!this.moveFirst && side <= REACH_MM && tiltErr <= REACH_RAD) return 'reached';
+    // Hovering, the App refuses a move that takes the tip off the jaw: a point at the edge of the
+    // matter, seen from the side, may be out of reach by a few tenths; in a slot, its walls stop
+    // the last degrees of tilt. Put the instrument down there: the press steers the rest of the
+    // way, the instrument held (the App lets it move pressed).
+    if (hand && axis && tiltErr <= nearRad && this.stillS >= AIM_STUCK_S) {
+      const q: Vec3 = [0, 1, 2].map(
+        (i) => hand[i]! + axis[i]! * dot(sub(t.tip, hand), axis),
+      ) as Vec3;
+      if (len(sub(t.tip, q)) <= nearMm) {
+        this.moveFirst = false;
+        return 'reached';
+      }
+    }
     const T = this.tuning;
     // Aim first, then move: while the aim stick is pushed the App pivots the instrument about
     // its tip and holds the tip in place (a move at the same time would be undone). Where the
@@ -469,9 +662,16 @@ export class DemoPlayer {
     }
     if (!this.moveFirst && this.aimStuckS > AIM_STUCK_S) this.aimStuckS = AIM_STUCK_S / 2;
     const aiming = tiltErr > REACH_RAD / 2 && !this.moveFirst;
+    // A move refused (the edge of the jaw) is tried again shorter: halved every 0.2 s without
+    // progress, so the hand creeps up to the edge.
+    const creep = 0.5 ** Math.min(4, Math.floor(this.stillS / 0.2));
     const move: [number, number] = aiming
       ? [0, 0]
-      : moveStick(err, { movePxPerS: T.movePxPerS, dt, deadZone: T.deadZone });
+      : moveStick([err[0] * creep, err[1] * creep], {
+          movePxPerS: T.movePxPerS,
+          dt,
+          deadZone: T.deadZone,
+        });
     const aim: [number, number] = aiming
       ? aimStick(tilt, { tiltRadPerS: T.tiltRadPerS, dt, deadZone: T.deadZone })
       : [0, 0];
@@ -626,7 +826,20 @@ export class DemoPlayer {
       case 'approach': {
         const c = h.partCentre();
         if (!c) return this.stall(ui.demo.whyNoProgress);
-        const r = this.approach({ tip: c, axis: h.axis() ?? h.accessAxis }, dt);
+        // A chosen way out: the pull goes at right angles to the handle (Binya, 8/12/2026), so
+        // the handle is held across it, as near the access axis as can be; the view looks
+        // along the handle, centred on the part.
+        let axis = h.axis() ?? h.accessAxis;
+        if (a.dir) {
+          const A = h.accessAxis;
+          const k = dot(A, a.dir);
+          axis = unit([0, 1, 2].map((q) => A[q]! - k * a.dir![q]!) as Vec3);
+          if (!this.pullLooked) {
+            this.pullLooked = true;
+            h.lookAlong(axis, c);
+          }
+        }
+        const r = this.approach({ tip: c, axis }, dt, GRIP_NEAR_MM, GRIP_NEAR_RAD);
         if (r !== 'reached') return r;
         this.before = h.extractions().count;
         this.go('pull');
@@ -641,7 +854,7 @@ export class DemoPlayer {
         this.stillS += dt;
         if (this.stillS >= this.content.stallSeconds.value)
           return this.stall(ui.demo.whyNoProgress);
-        const d = h.bestPullPx() ?? [0, -1];
+        const d = (a.dir ? h.pullPx(a.dir) : h.bestPullPx()) ?? [0, -1];
         const l = Math.hypot(d[0], d[1]) || 1;
         return { move: [d[0] / l, d[1] / l], aim: [0, 0], action: true, depthMm: this.depth };
       }
@@ -649,7 +862,10 @@ export class DemoPlayer {
         const last = h.extractions().last;
         this.queue.shift();
         this.pending = 'approach';
+        this.pullLooked = false;
         if (last === 'extracted') return this.idle();
+        if (a.dir && !a.widen)
+          return this.stall(last === 'bone' ? ui.demo.whyRootBlocked : ui.demo.whyNoProgress);
         if (last === 'bone' && a.widen && this.widenings < MAX_WIDEN) {
           this.widenings++;
           const s = this.step;
@@ -676,7 +892,7 @@ export class DemoPlayer {
                   .map((pass): Action => ({ kind: 'pass', pass })),
             },
             { kind: 'setup', tool: s.tool, irrigation: s.irrigation, view: s.view },
-            { kind: 'pull', widen: a.widen },
+            a.dir ? { kind: 'pull', widen: a.widen, dir: a.dir } : { kind: 'pull', widen: a.widen },
           );
           return this.idle();
         }

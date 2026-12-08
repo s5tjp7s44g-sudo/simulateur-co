@@ -38,16 +38,16 @@ const SOLID = 127.5;
 /** Sampling step along rays (mm): half a voxel. */
 const STEP = 0.125;
 /** Clearance kept between the bur surface and the 37 (mm): one voxel past contact. */
-const CLEAR_37 = 0.25;
+export const CLEAR_37 = 0.25;
 /** Clearance kept between the bur surface and the canal (mm): the IAN_CONTACT rule fires at 0.5. */
-const CLEAR_CANAL = 0.6;
+export const CLEAR_CANAL = 0.6;
 /**
  * Gap between the ball and the crown (mm): beyond the bur's contact tolerance (0.35 mm), so the
  * ball runs in bone along the crown without rubbing the enamel.
  */
 const TOOTH_GAP_MM = 0.5;
 /** Path of the ball down to its place, checked clear of the 37 (mm along the axis). */
-const PLUNGE_MM = 4;
+export const PLUNGE_MM = 4;
 /** Angular step of the trough (rad). */
 const ARC_STEP = Math.PI / 36;
 /** The buccal arc ends, and the distal arc starts, at the disto-buccal angle. */
@@ -100,7 +100,7 @@ function isTooth38(vol: VoxelVolume, p: Vec3): boolean {
 }
 
 /** Smallest signed distance from the bur surface to solid voxels with one of `labels`. */
-function clearance(
+export function clearance(
   vol: VoxelVolume,
   shape: BurShape,
   pose: BurPose,
@@ -416,6 +416,19 @@ export function sectionPasses(
       if (!span) continue;
       const [entry, exit] = span;
       let end = o.lingualMarginMm ? exit - o.lingualMarginMm : exit + CLEAR_37;
+      // The margin holds for the whole width of the bur: where the far face is oblique (the ends
+      // of the crown), its rim would reach the face before its axis does.
+      if (o.lingualMarginMm)
+        for (let q = 0; q < 8; q++) {
+          const a = (q / 8) * 2 * Math.PI;
+          const rim = add(
+            add(from, across, o.burRadiusMm * Math.cos(a)),
+            f0.normal,
+            o.burRadiusMm * Math.sin(a),
+          );
+          const sp = toothSpan(vol, rim, along);
+          if (sp) end = Math.min(end, sp[1] - o.lingualMarginMm);
+        }
       const pose = (t: number): BurPose => ({ tip: add(from, along, t), axis: along });
       while (
         end > entry &&

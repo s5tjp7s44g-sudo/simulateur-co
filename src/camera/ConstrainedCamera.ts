@@ -128,6 +128,13 @@ export class ConstrainedCamera {
     ];
   }
 
+  /** Centre the view on `p`, as far as the pan limit allows. */
+  centre(p: Vec3): void {
+    const h = this.home.target;
+    const L = this.limits.panLimit;
+    this.target = [0, 1, 2].map((q) => Math.max(h[q]! - L, Math.min(h[q]! + L, p[q]!))) as Vec3;
+  }
+
   zoom(factor: number): void {
     this.distance = Math.max(
       this.limits.minDistance,

@@ -1,0 +1,131 @@
+/**
+ * Roots of the « Démo du geste » (Binya, 8/12/2026): the roots are taken out one by one, the
+ * distal first along its axis, then the mesial one tipped into the distal socket (question 66).
+ * - rootLeverPoint: where the straight elevator goes in for a root, between it and the bone;
+ * - rootExit: the way out of a luxated root that the 37 and the other parts leave free, with the
+ *   least bone in its way, never through the lingual cortex when another way exists.
+ * Pure functions: they read the volume, never change it.
+ */
+import type { CaseLandmarks, Vec3 } from '../anatomy/caseFormat';
+import type { VoxelVolume } from '../anatomy/VoxelVolume';
+import { Label } from '../anatomy/labels';
+import { boneInPath, exitPath, type PartArc } from '../sim/extraction';
+import { TOOTH38_LABELS } from '../sim/fragments';
+import type { LuxatedPart } from '../sim/luxation';
+import { crownFrame, type PathPoint } from './paths';
+
+const SOLID = 127.5;
+const STEP = 0.125;
+
+const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const unit = (a: Vec3): Vec3 => {
+  const l = Math.hypot(a[0], a[1], a[2]);
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const at = (vol: VoxelVolume, p: Vec3): number => {
+  const [i, j, k] = vol.worldToVoxel(p);
+  return vol.inBounds(i, j, k) ? vol.index(i, j, k) : -1;
+};
+const solid = (vol: VoxelVolume, n: number) => n >= 0 && (vol.density[n] as number) > SOLID;
+const isTooth38 = (vol: VoxelVolume, n: number) =>
+  solid(vol, n) && TOOTH38_LABELS[vol.labels[n] as number] === 1;
+const isBone = (vol: VoxelVolume, n: number) =>
+  solid(vol, n) && (vol.labels[n] === Label.Cortical || vol.labels[n] === Label.Cancellous);
+
+/**
+ * Where the straight elevator goes in for a root: just off its outer face (distal face for the
+ * distal root, buccal face for the mesial one, away from the 37), at the first depth below the
+ * cervical plane where bone stands within 1.5 mm of it; the blade goes down along the tooth
+ * axis. The roots are told apart by the side of the tooth's centre they lie on (mesio-distally).
+ */
+export function rootLeverPoint(
+  vol: VoxelVolume,
+  l: CaseLandmarks,
+  root: 'mesial' | 'distal',
+): PathPoint | null {
+  const f = crownFrame(l);
+  const down: Vec3 = [-f.axis[0], -f.axis[1], -f.axis[2]];
+  const face = root === 'distal' ? f.distal : f.buccal;
+  for (let h = 1.5; h <= 8; h += 0.5) {
+    // The root's centre at this depth: tooth voxels of a slab across the axis, on its side.
+    const c0 = add(f.centre, down, h);
+    let n = 0;
+    const sum: Vec3 = [0, 0, 0];
+    for (let u = -7; u <= 7; u += 0.25)
+      for (let v = -7; v <= 7; v += 0.25) {
+        if ((root === 'distal') !== u > 0) continue;
+        const p = add(add(c0, f.distal, u), f.buccal, v);
+        if (!isTooth38(vol, at(vol, p))) continue;
+        n++;
+        for (let q = 0; q < 3; q++) sum[q] = sum[q]! + p[q]!;
+      }
+    if (n < 16) continue;
+    const c: Vec3 = [sum[0] / n, sum[1] / n, sum[2] / n];
+    let last = -1;
+    for (let t = 0; t <= 8; t += STEP) if (isTooth38(vol, at(vol, add(c, face, t)))) last = t;
+    if (last < 0) continue;
+    let bone = false;
+    for (let t = last + STEP; t <= last + 1.5 && !bone; t += STEP)
+      bone = isBone(vol, at(vol, add(c, face, t)));
+    if (bone) return { tip: add(c, face, last + 0.25), axis: down };
+  }
+  return null;
+}
+
+/**
+ * Way out of a luxated root: directions within 50° of its own way out (along its curve), every
+ * 10° and 30° round it; kept if the 37 and the other parts let it out (bone set aside), then the
+ * one with the least bone in its way, lingual cortex counted a thousand times (the lingual nerve,
+ * Binya 8/12/2026). Returns the direction and the bone in the way (voxel indices).
+ */
+export function rootExit(
+  vol: VoxelVolume,
+  l: CaseLandmarks,
+  part: LuxatedPart,
+  arc: PartArc | null,
+  others: readonly { part: LuxatedPart; offset: Vec3 }[],
+  p: { sweepMm: number; blockFraction: number; minBlockVoxels: number },
+): { dir: Vec3; bone: number[]; lingualCortex: number } | null {
+  const f = crownFrame(l);
+  const base = unit(arc?.exit ?? f.axis);
+  const e1 = unit(Math.abs(base[0]) < 0.9 ? cross(base, [1, 0, 0]) : cross(base, [0, 1, 0]));
+  const e2 = cross(base, e1);
+  let best: { dir: Vec3; bone: number[]; lingualCortex: number; score: number } | null = null;
+  for (let th = 0; th <= 50; th += 10)
+    for (let ph = 0; ph < 360; ph += th === 0 ? 360 : 30) {
+      const t = (th * Math.PI) / 180;
+      const q = (ph * Math.PI) / 180;
+      const d = unit(
+        [0, 1, 2].map(
+          (i) =>
+            Math.cos(t) * base[i]! + Math.sin(t) * (Math.cos(q) * e1[i]! + Math.sin(q) * e2[i]!),
+        ) as Vec3,
+      );
+      const free = exitPath(vol, part, d, others, { ...p, arc, ignoreBone: true });
+      if (free.status !== 'free') continue;
+      const { bone } = boneInPath(vol, part, d, { sweepMm: p.sweepMm, arc });
+      let ling = 0;
+      for (const n of bone) {
+        if (vol.labels[n] !== Label.Cortical) continue;
+        const i = n % vol.nx;
+        const j = Math.floor(n / vol.nx) % vol.ny;
+        const k = Math.floor(n / (vol.nx * vol.ny));
+        const w: Vec3 = [
+          vol.origin[0] + i * vol.spacing,
+          vol.origin[1] + j * vol.spacing,
+          vol.origin[2] + k * vol.spacing,
+        ];
+        if (dot(sub(w, f.centre), f.buccal) < 0) ling++;
+      }
+      const score = bone.length + 1000 * ling;
+      if (!best || score < best.score) best = { dir: d, bone, lingualCortex: ling, score };
+    }
+  return best && { dir: best.dir, bone: best.bone, lingualCortex: best.lingualCortex };
+}
