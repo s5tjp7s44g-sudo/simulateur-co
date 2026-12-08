@@ -95,6 +95,16 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
     - **Racine mésiale d'abord** : 43 mm³ d'os, dont 30 mm³ de corticale linguale. Sans corticale linguale, il en faut 118 mm³. L'ordre compte donc : racine distale d'abord.
     - Ce que le modèle ne fait pas : l'os ne cède pas (pas de dilatation de l'alvéole), la traction est rigide, et l'anatomie est procédurale. Quelle quantité d'os est « trop » ? Ce seuil est à toi de le fixer (question 17).
 
+## Couronne coincée sous la 37 (8/12/2026)
+
+67\. **La couronne sectionnée ne sort pas en un seul morceau** : la démo va jusqu'au bout de la section, de la fracture et de la luxation de la couronne. Ensuite, le moteur d'extraction a testé toutes les directions de traction de la couronne, de 0 à 90° de l'axe de la 38, tous les 15° et 30°.
+    - **Dans l'axe, vers le distal ou le lingual jusqu'à 30–45°** : la 37 bloque. La partie mésiale de la couronne est sous le bombé distal de la 37 (mésio-angulation).
+    - **Plus vers le distal (45–60°)** : ce sont les racines restées en place qui bloquent, à 1 mm.
+    - **Seule sortie libre** : vers le vestibulaire, à 75–90° de l'axe. Il faudrait fraiser environ 200 mm³ d'os vestibulaire, dont 100 mm³ de corticale. La corticale linguale n'est presque pas touchée (0,3 mm³).
+    - Pour comparaison, la gouttière et l'abaissement de la corticale ont déjà enlevé environ 510 mm³ au total (os et dent).
+    - Le modèle ne fait sortir la couronne qu'en ligne droite : pas de rotation, pas d'os qui cède.
+    - **Quelle conduite la démo doit-elle montrer ?** Par exemple, recouper la couronne en deux (moitié distale, puis moitié mésiale), fraiser la sortie vestibulaire, ou autre chose. Les étapes des racines (question 66) sont prêtes, mais ne sont pas atteintes tant que la couronne ne sort pas.
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).
