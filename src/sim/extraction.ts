@@ -363,6 +363,37 @@ export function exitPath(
 }
 
 /**
+ * The matter in the way of `part` pulled out along `dir` (and its curve, `p.arc`): the voxels of
+ * bone (indices in the volume, each once) and the number of voxels of the 37 its surface meets
+ * over `p.sweepMm`. The bone is what an ostectomy for that path would have to remove.
+ */
+export function boneInPath(
+  vol: VoxelVolume,
+  part: LuxatedPart,
+  dir: Vec3,
+  p: { sweepMm: number; arc?: PartArc | null },
+): { bone: number[]; tooth37: number } {
+  const surf = partSurface(part);
+  const bone = new Set<number>();
+  const t37 = new Set<number>();
+  const at0: Vec3 = [0, 0, 0];
+  const step = vol.spacing / 2;
+  for (let s = step; s <= p.sweepMm; s += step) {
+    const move = arcMove(p.arc ?? null, dir, s);
+    for (const q of surf) {
+      const [i, j, k] = vol.worldToVoxel(move(voxelWorld(part, q, at0)));
+      if (!vol.inBounds(i, j, k)) continue;
+      const idx = vol.index(i, j, k);
+      if ((vol.density[idx] as number) <= SOLID) continue;
+      const o = obstacleOf(vol.labels[idx] as number);
+      if (o === 'bone') bone.add(idx);
+      else if (o === 'tooth37') t37.add(idx);
+    }
+  }
+  return { bone: [...bone], tooth37: t37.size };
+}
+
+/**
  * The luxated part between the beaks of the forceps: the first one met by the beaks coming in
  * along `axis` (on the segment from `lengthMm` behind the tip `p` to `p`, within `maxMm` of
  * it). -1 if none.

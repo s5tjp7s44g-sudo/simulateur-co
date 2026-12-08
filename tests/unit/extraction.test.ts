@@ -4,7 +4,14 @@ import { Label } from '../../src/anatomy/labels';
 import type { Vec3 } from '../../src/anatomy/caseFormat';
 import { toothBox } from '../../src/sim/fragments';
 import { luxate, type LuxatedPart } from '../../src/sim/luxation';
-import { exitPath, partArc, partNear, pullAcrossHandle, toothNear } from '../../src/sim/extraction';
+import {
+  boneInPath,
+  exitPath,
+  partArc,
+  partNear,
+  pullAcrossHandle,
+  toothNear,
+} from '../../src/sim/extraction';
 
 const H = 0.25;
 const N = 80; // 20 mm cube
@@ -210,5 +217,33 @@ describe('pull of the forceps: across the handle (Binya, 8/12/2026)', () => {
     const d = pullAcrossHandle([0, 0, 1], [0, 0, 1], [0, 0, -1]);
     expect(Math.hypot(...d)).toBeCloseTo(1, 6);
     expect(d[2]).toBeCloseTo(0, 6);
+  });
+});
+
+describe('bone in the way of a part pulled out (the ostectomy that path needs)', () => {
+  it('none along the axis of its socket', () => {
+    const vol = socket();
+    expect(boneInPath(vol, luxated(vol), up, exitParams).bone.length).toBe(0);
+  });
+
+  it('the overhang of an undercut, at most once per voxel', () => {
+    const vol = socket(true);
+    const r = boneInPath(vol, luxated(vol), up, exitParams);
+    // The overhang is x in [11, 14), y in [10, 12), z in [6, 14): 3 x 2 x 8 mm, 3072 voxels.
+    expect(r.bone.length).toBeGreaterThan(200);
+    expect(r.bone.length).toBeLessThanOrEqual(3072);
+    expect(new Set(r.bone).size).toBe(r.bone.length);
+    for (const idx of r.bone) {
+      const x = (idx % N) * H;
+      const y = (Math.floor(idx / N) % N) * H;
+      expect(x).toBeGreaterThanOrEqual(10.5);
+      expect(y).toBeGreaterThanOrEqual(9.5);
+    }
+    expect(r.tooth37).toBe(0);
+  });
+
+  it('more bone pulled sideways, through the wall of the socket', () => {
+    const vol = socket();
+    expect(boneInPath(vol, luxated(vol), [1, 0, 0], exitParams).bone.length).toBeGreaterThan(500);
   });
 });

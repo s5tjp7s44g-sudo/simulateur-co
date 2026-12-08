@@ -86,6 +86,15 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 
 65\. **Longueur de la Zekrya qui dépasse de la tête du contre-angle** : la fraise fait 28 mm au total, mais une partie est prise dans la tête. Combien de millimètres dépassent de la tête une fois la fraise montée (tu peux la mesurer) ? En attendant, le simulateur prend 11 mm (juste la partie travaillante : la tête bute dès que toute la partie travaillante est enfoncée). La réponse change aussi la question 60 (butée de la tête près de la 37).
 
+## Racines en bloc ou séparées (8/12/2026)
+
+66\. **Mesure sur le cas, couronne déjà retirée** : c'est le moteur d'extraction du simulateur qui a fait la mesure. Pour chaque direction de traction jusqu'à 60° de l'axe de la 38, par pas de 5° et de 15°, il a regardé si la 37 bloque la sortie, puis combien d'os la pièce traverse sur 12 mm de sortie. Les racines suivent leur courbure. « Lingual » veut dire du côté lingual du plan médian de la dent.
+    - **Bloc des deux racines** : la sortie dans l'axe est bloquée par la 37. La direction qui demande le moins d'os est basculée de 35° vers le lingual et le mésial : 74 mm³ d'os, tout en lingual, dont 49 mm³ de corticale linguale. Sans toucher la corticale linguale, il faut 266 mm³, avec une sortie à 45° vers le vestibulaire et le distal.
+    - **Racine distale d'abord**, la mésiale restant en place : elle sort dans son axe avec 2 mm³ d'os. C'est un liseré cortical à 4–6 mm au-dessus du collet, côté distal, dont 0,8 mm³ est du côté lingual.
+    - **Puis la racine mésiale**, basculée de 20° vers le distal dans l'alvéole libérée : 17,6 mm³ d'os spongieux, de 0 à 12 mm sous le collet. Ce sont le septum inter-radiculaire et la paroi de l'alvéole. Il y a 5,5 mm³ du côté lingual, et pratiquement pas de corticale linguale (au plus 0,05 mm³).
+    - **Racine mésiale d'abord** : 43 mm³ d'os, dont 30 mm³ de corticale linguale. Sans corticale linguale, il en faut 118 mm³. L'ordre compte donc : racine distale d'abord.
+    - Ce que le modèle ne fait pas : l'os ne cède pas (pas de dilatation de l'alvéole), la traction est rigide, et l'anatomie est procédurale. Quelle quantité d'os est « trop » ? Ce seuil est à toi de le fixer (question 17).
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).
