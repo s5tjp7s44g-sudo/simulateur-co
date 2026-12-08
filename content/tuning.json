@@ -234,7 +234,7 @@
     },
     "pullPx": {
       "value": 40,
-      "source": "réglage (ergonomie) : glisser de 40 pixels, bouton maintenu, pour tirer ; la direction du glisser oriente la traction"
+      "source": "réglage (ergonomie) : glisser de 40 pixels, bouton maintenu, pour tirer ; la traction part à la perpendiculaire du manche, dans le sens du glisser (Binya, 8/12/2026)"
     },
     "exitMm": {
       "value": 15,
@@ -243,10 +243,6 @@
     "animationSeconds": {
       "value": 0.8,
       "source": "illustration : durée de la sortie du fragment"
-    },
-    "dragSteer": {
-      "value": 1.0,
-      "source": "réglage (ergonomie) : la traction part dans l'axe du manche, orientée par le glisser à l'écran (1 = à mi-chemin, 45°)"
     }
   }
 }

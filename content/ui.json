@@ -99,7 +99,7 @@
     ],
     [
       "Davier : extraire",
-      "Clic maintenu sur un fragment luxé + glisser : la traction suit l'axe du manche, orientée vers le sens du glisser",
+      "Clic maintenu sur un fragment luxé + glisser : la traction part à la perpendiculaire du manche, dans le sens du glisser",
       "1 doigt sur le fragment luxé + glisser vers le sens de sortie"
     ],
     ["Force", "Molette pendant le fraisage, ou curseur", "Curseur, ou pression du stylet"],

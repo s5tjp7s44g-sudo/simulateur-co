@@ -62,7 +62,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 ### Jalon M2c (davier)
 
 46\. **Erreurs à l'extraction** : aucune n'est détectée (un fragment bloqué donne seulement un message et un point rouge). Faut-il une erreur si l'étudiant tire un fragment bloqué par la 37 (risque de luxation de la 37) ?
-47\. **Geste de traction** : la traction part dans l'axe du manche, orientée par le glisser (45°). Convient-il, ou faut-il tirer seulement dans l'axe du manche ?
+47\. **Geste de traction** : la traction part dans l'axe du manche, orientée par le glisser (45°). Convient-il, ou faut-il tirer seulement dans l'axe du manche ? **Réponse de Binya (8/12/2026)** : l'axe d'extraction est à la perpendiculaire de l'axe du manche du davier. Appliqué : la traction part à angle droit du manche, dans le sens du glisser.
 48\. **Textes** (`content/ui.json`, `extraction`) : « bloqué par l'os : dégage l'axe de sortie (ostéotomie) ou change l'axe de traction » ; « bloqué par la 37 : change l'axe de traction ou sectionne davantage » ; « bloqué par un autre fragment : extrais d'abord l'autre fragment » ; « Avulsion terminée : toute la 38 a été extraite ». À relire.
 49\. **Choix du davier** : davier pour dent de sagesse si la 38 n'a pas été sectionnée, davier à racines dès qu'elle l'a été (même pour la couronne). Est-ce la bonne règle ?
 53\. **Collet de la 38** : la couronne du cas est un ellipsoïde ; sous son équateur, elle devenait plus étroite que le tronc des racines (contre-dépouille au collet, qu'aucune vraie dent n'a, et qui retenait les racines dans l'os quelle que soit la traction). Le tronc radiculaire est désormais prolongé jusqu'à l'équateur de la couronne. Les mesures validées du cas ne changent pas. Convient-il ?

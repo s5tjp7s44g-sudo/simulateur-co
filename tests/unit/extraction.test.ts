@@ -4,7 +4,7 @@ import { Label } from '../../src/anatomy/labels';
 import type { Vec3 } from '../../src/anatomy/caseFormat';
 import { toothBox } from '../../src/sim/fragments';
 import { luxate, type LuxatedPart } from '../../src/sim/luxation';
-import { exitPath, partArc, partNear, toothNear } from '../../src/sim/extraction';
+import { exitPath, partArc, partNear, pullAcrossHandle, toothNear } from '../../src/sim/extraction';
 
 const H = 0.25;
 const N = 80; // 20 mm cube
@@ -174,5 +174,41 @@ describe('extraction of a curved root (Binya, question 51: it follows its curve)
     const part = luxated(vol);
     // Cervical plane under the part: it is all "crown".
     expect(partArc(part, [10, 3, 10], up)).toBeNull();
+  });
+});
+
+describe('pull of the forceps: across the handle (Binya, 8/12/2026)', () => {
+  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+  it('keeps the part of the drag across the handle', () => {
+    const d = pullAcrossHandle([0, 0, 1], [1, 0, 1], [0, 1, 0]);
+    expect(d[0]).toBeCloseTo(1, 6);
+    expect(d[1]).toBeCloseTo(0, 6);
+    expect(d[2]).toBeCloseTo(0, 6);
+  });
+
+  it('is always a unit vector at right angles to the handle', () => {
+    const handle: Vec3 = [0.6, -0.48, 0.64];
+    for (const drag of [
+      [1, 0, 0],
+      [0.3, 0.9, -0.2],
+      [-0.5, 0.1, 0.8],
+    ] as Vec3[]) {
+      const d = pullAcrossHandle(handle, drag, [0, 1, 0]);
+      expect(Math.hypot(...d)).toBeCloseTo(1, 6);
+      expect(dot(d, handle)).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('a drag along the handle pulls the way of the fallback, across the handle', () => {
+    const d = pullAcrossHandle([0, 0, 1], [0, 0, 2], [0, 1, 0.5]);
+    expect(d[1]).toBeCloseTo(1, 6);
+    expect(d[2]).toBeCloseTo(0, 6);
+  });
+
+  it('still gives a direction across the handle when nothing else does', () => {
+    const d = pullAcrossHandle([0, 0, 1], [0, 0, 1], [0, 0, -1]);
+    expect(Math.hypot(...d)).toBeCloseTo(1, 6);
+    expect(d[2]).toBeCloseTo(0, 6);
   });
 });

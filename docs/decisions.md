@@ -229,3 +229,10 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 
 - **Bouton « Fraiser » (Binya)** : un appui lance le fraisage, qui continue une fois le doigt levé ; le bouton affiche alors « Arrêter ». Un nouvel appui arrête le fraisage. Changer d'instrument arrête aussi le fraisage. Les boutons des autres instruments (syndesmotome, élévateur, davier) restent à tenir pendant le geste.
 - **Position (Binya)** : sur tablette et ordinateur, le joystick d'angulation et le bouton « Fraiser » restent au bord droit, même quand le volet Options est ouvert. Le volet s'arrête au-dessus d'eux et son contenu défile. Sur téléphone, rien ne change.
+
+## Axe d'extraction perpendiculaire au manche du davier — 8 décembre 2026 (soir)
+
+- **Décision (Binya, réponse à la question 47)** : « il faut que l'axe d'extraction soit à la perpendiculaire de l'axe du manche du davier ».
+- **Appliqué** : la traction au davier part à angle droit du manche, dans le sens du glisser à l'écran (vestibulaire, lingual, mésial, distal ou vers l'occlusal, selon le glisser). Elle ne part plus dans l'axe du manche. Un glisser exactement dans l'axe du manche fait tirer vers l'observateur, toujours à angle droit du manche.
+- Le réglage `extraction.dragSteer` (traction à mi-chemin entre le manche et le glisser) est supprimé.
+- **Pas changé** : le davier reste dessiné comme un instrument droit, ses mors dans l'axe du manche. Un vrai davier mandibulaire a ses mors à angle droit du manche ; le dessiner ainsi n'a pas été demandé.

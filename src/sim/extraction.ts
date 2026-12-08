@@ -47,6 +47,23 @@ const crossV = (a: Vec3, b: Vec3): Vec3 => [
   a[0] * b[1] - a[1] * b[0],
 ];
 
+/**
+ * Pull of the forceps (Binya, 8/12/2026: the extraction axis is at right angles to the handle):
+ * the drag `drag` (world), without its part along the unit `handle`. A drag along the handle
+ * takes the way of `fallback` (e.g. towards the viewer); failing both, any direction across it.
+ */
+export function pullAcrossHandle(handle: Vec3, drag: Vec3, fallback: Vec3): Vec3 {
+  const across = (v: Vec3): Vec3 | null => {
+    const k = dot3(v, handle);
+    const p: Vec3 = [v[0] - handle[0] * k, v[1] - handle[1] * k, v[2] - handle[2] * k];
+    return Math.hypot(p[0], p[1], p[2]) > 1e-6 * (Math.hypot(v[0], v[1], v[2]) || 1)
+      ? unit(p)
+      : null;
+  };
+  const t: Vec3 = Math.abs(handle[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  return across(drag) ?? across(fallback) ?? (across(t) as Vec3);
+}
+
 /** Rotation matrix (row-major) of `angle` radians about the unit `axis`. */
 export function rotationMatrix(axis: Vec3, angle: number): number[] {
   const [x, y, z] = axis;

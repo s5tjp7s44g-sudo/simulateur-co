@@ -46,7 +46,14 @@ import {
 import { fragments, toothBox, tryFracture } from '../sim/fragments';
 import { buildWatchMask, crownOnly } from '../sim/lingualMasks';
 import { luxate, type LuxatedPart } from '../sim/luxation';
-import { exitPath, partArc, partNear, toothNear, type PartArc } from '../sim/extraction';
+import {
+  exitPath,
+  partArc,
+  partNear,
+  pullAcrossHandle,
+  toothNear,
+  type PartArc,
+} from '../sim/extraction';
 import { meshChunk, MesherScratch } from '../meshing/mesher';
 import { CHUNK_SIZE } from '../anatomy/VoxelVolume';
 import { RuleEngine, type ErrorDef } from '../rules/RuleEngine';
@@ -887,9 +894,10 @@ export class App {
         const c = partCentre();
         const exit = this.debug.partExits?.()[0];
         if (!c) return null;
-        // Out along the roots' curve, else straight out along the handle.
-        const dir = exit ?? (this.pose ? (this.pose.axis.map((x) => -x) as Vec3) : null);
-        if (!dir) return null;
+        // Out along the roots' curve, else towards the viewer: across the handle either way.
+        if (!this.pose) return null;
+        const back = this.towardViewer();
+        const dir = pullAcrossHandle(this.pose.axis, exit ?? back, back);
         const a = project(c);
         const b = project([c[0] + dir[0] * 5, c[1] + dir[1] * 5, c[2] + dir[2] * 5]);
         return [b[0] - a[0], b[1] - a[1]];
@@ -1700,18 +1708,20 @@ export class App {
     }
   }
 
-  /** Pull of the forceps: out along the handle (-axis), steered by the drag (dx, dy) on screen. */
+  /**
+   * Pull of the forceps: at right angles to the handle (Binya, 8/12/2026), the way of the drag
+   * (dx, dy) on screen. A drag along the handle pulls towards the viewer, across the handle.
+   */
   private pullDirection(axis: Vec3, dx: number, dy: number): Vec3 {
     const m = this.camera3.matrixWorld.elements;
-    const dl = Math.hypot(dx, dy) || 1;
-    const k = tuning.extraction.dragSteer.value;
-    const raw = [0, 1, 2].map(
-      (q) =>
-        -(axis[q] as number) +
-        k * (((m[q] as number) * dx) / dl - ((m[4 + q] as number) * dy) / dl),
-    );
-    const rl = Math.hypot(raw[0] as number, raw[1] as number, raw[2] as number) || 1;
-    return [(raw[0] as number) / rl, (raw[1] as number) / rl, (raw[2] as number) / rl];
+    const drag = [0, 1, 2].map((q) => (m[q] as number) * dx - (m[4 + q] as number) * dy) as Vec3;
+    return pullAcrossHandle(axis, drag, this.towardViewer());
+  }
+
+  /** Unit vector from the scene towards the viewer (the camera's back). */
+  private towardViewer(): Vec3 {
+    const m = this.camera3.matrixWorld.elements;
+    return [m[8] as number, m[9] as number, m[10] as number];
   }
 
   private attemptExtraction(h: NonNullable<App['forcepsHold']>): void {
