@@ -15,8 +15,10 @@ function el<K extends keyof HTMLElementTagNameMap>(
 /**
  * On-screen touch controls (Binya, 7/12/2026, option 3; simplified 8/12/2026): a stick for the
  * angulation and a button for the action (drill, engage, grasp). A finger on the field moves the
- * instrument; the bur sinks by itself while « Fraiser » is held (no position stick, no depth
- * slider). Each control follows its own finger, so the thumbs can work together.
+ * instrument; the bur sinks by itself while it drills (no position stick, no depth slider).
+ * « Fraiser » is a switch (Binya, 8/12/2026): one tap starts drilling, another stops it; the
+ * other actions last as long as the button is held. Each control follows its own finger, so the
+ * thumbs can work together.
  */
 export class Joypad {
   /** Position: only the demo (on hold) drives it; the user moves the instrument on the field. */
@@ -38,6 +40,7 @@ export class Joypad {
   private readonly headStop: HTMLElement;
   private readonly autoTilt: HTMLElement;
   private readonly info: HTMLElement;
+  private kind: 'bur' | 'blade' | 'forceps' | null = null;
   private tiltShown = -1;
   private blockedShown = false;
 
@@ -92,22 +95,26 @@ export class Joypad {
     let actionId: number | null = null;
     this.actionBtn.addEventListener('pointerdown', (e) => {
       if (this.locked) return;
+      e.preventDefault();
+      // Drilling: each tap switches it on or off.
+      if (this.kind === 'bur') return this.setAction(!this.action);
       actionId = e.pointerId;
       try {
         this.actionBtn.setPointerCapture(e.pointerId);
       } catch {
         // Synthetic events (tests).
       }
-      this.action = true;
-      this.actionBtn.classList.add('active');
-      e.preventDefault();
+      this.setAction(true);
+    });
+    // The keyboard works the switch too (Enter, Space); pointer taps are handled above.
+    this.actionBtn.addEventListener('click', (e) => {
+      if (e.detail === 0 && this.kind === 'bur' && !this.locked) this.setAction(!this.action);
     });
     const release = (e: PointerEvent) => {
       if (e.pointerId !== actionId) return;
       actionId = null;
-      if (this.locked) return;
-      this.action = false;
-      this.actionBtn.classList.remove('active');
+      if (this.locked || this.kind === 'bur') return;
+      this.setAction(false);
     };
     this.actionBtn.addEventListener('pointerup', release);
     this.actionBtn.addEventListener('pointercancel', release);
@@ -145,8 +152,7 @@ export class Joypad {
     const [x, y] = i.aim;
     this.aim = stickValue(x * R, y * R, this.stick);
     this.aimKnob.style.transform = x || y ? `translate(${x * R}px, ${y * R}px)` : '';
-    this.action = i.action;
-    this.actionBtn.classList.toggle('active', i.action);
+    this.setAction(i.action);
     this.driven = i.depthMm;
   }
 
@@ -158,9 +164,18 @@ export class Joypad {
       this.driven = null;
       this.move = [0, 0];
       this.aim = [0, 0];
-      this.action = false;
-      this.actionBtn.classList.remove('active');
+      this.setAction(false);
       this.aimKnob.style.transform = '';
+    }
+  }
+
+  /** Switch the action on or off, and show it on the button. */
+  private setAction(on: boolean): void {
+    this.action = on;
+    this.actionBtn.classList.toggle('active', on);
+    if (this.kind === 'bur') {
+      this.actionBtn.setAttribute('aria-pressed', String(on));
+      this.actionBtn.textContent = on ? ui.joypad.stopDrill : ui.joypad.drill;
     }
   }
 
@@ -171,6 +186,9 @@ export class Joypad {
   /** Show the pad for an instrument (null: hidden). */
   setTool(kind: 'bur' | 'blade' | 'forceps' | null): void {
     this.root.hidden = kind === null;
+    // A new instrument starts at rest: drilling switched on does not carry over.
+    if (kind !== this.kind && !this.locked) this.setAction(false);
+    this.kind = kind;
     if (kind === null) {
       this.move = [0, 0];
       this.aim = [0, 0];
@@ -180,8 +198,13 @@ export class Joypad {
       this.setAutoTilt(false);
       return;
     }
-    this.actionBtn.textContent =
-      kind === 'bur' ? ui.joypad.drill : kind === 'blade' ? ui.joypad.engage : ui.joypad.grasp;
+    if (kind === 'bur') {
+      this.actionBtn.setAttribute('aria-pressed', String(this.action));
+      this.actionBtn.textContent = this.action ? ui.joypad.stopDrill : ui.joypad.drill;
+    } else {
+      this.actionBtn.removeAttribute('aria-pressed');
+      this.actionBtn.textContent = kind === 'blade' ? ui.joypad.engage : ui.joypad.grasp;
+    }
   }
 
   /** Show the tilt of the instrument (degrees from the line of sight). */
@@ -202,13 +225,13 @@ export class Joypad {
     this.actionBtn.classList.toggle('cutting', on);
   }
 
-  /** The head of the handpiece stops the bur: it cannot go deeper at this angulation. */
   /** The angulation turns by itself: the head or the shank touched bone or tooth. */
   setAutoTilt(on: boolean): void {
     if (this.autoTilt.hidden === !on) return;
     this.autoTilt.hidden = !on;
   }
 
+  /** The head of the handpiece stops the bur: it cannot go deeper at this angulation. */
   setHeadStop(on: boolean): void {
     if (this.headStop.hidden === !on) return;
     this.headStop.hidden = !on;

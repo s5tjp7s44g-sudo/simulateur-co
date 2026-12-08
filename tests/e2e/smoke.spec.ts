@@ -213,6 +213,15 @@ const touch = async (
   await page.locator(sel).dispatchEvent('pointerdown', { ...init, ...at });
   return async () => page.locator(sel).dispatchEvent('pointerup', { ...init, ...at });
 };
+/**
+ * « Fraiser » is a switch (Binya, 8/12/2026): one tap starts drilling, which goes on after the
+ * finger is lifted. Returns the tap that stops it.
+ */
+const startDrill = async (page: import('@playwright/test').Page) => {
+  const tap = async () => (await touch(page, '#joy-action', 1))();
+  await tap();
+  return tap;
+};
 /** One finger dragged on the field by (dx, dy) px, in `n` moves `ms` apart. */
 const dragField = async (
   page: import('@playwright/test').Page,
@@ -297,7 +306,7 @@ test('joysticks tactiles : un doigt sur le champ déplace la fraise, angulation 
     const d = (window as unknown as JoyBurDebug).simDebug;
     return d.project(d.pose!.tip);
   });
-  let release = await touch(page, '#joy-aim', 11, 0, -60);
+  const release = await touch(page, '#joy-aim', 11, 0, -60);
   await page.waitForTimeout(600);
   await release();
   const c = await burState(page);
@@ -308,13 +317,24 @@ test('joysticks tactiles : un doigt sur le champ déplace la fraise, angulation 
   });
   expect(Math.hypot(tip1[0]! - tip0[0]!, tip1[1]! - tip0[1]!)).toBeLessThan(6);
   await expect(page.locator('#joy-info')).toContainText('°');
-  // Action held: the bur cuts after its start delay, and the pad says so while it cuts.
+  // One tap on « Fraiser »: the bur cuts after its start delay and goes on cutting with the
+  // finger lifted; the pad says so while it cuts. A second tap stops it (Binya, 8/12/2026).
+  const action = page.locator('#joy-action');
   await expect(page.locator('#joy-cutting')).toBeHidden();
-  release = await touch(page, '#joy-action', 1);
+  await expect(action).toHaveAttribute('aria-pressed', 'false');
+  const stop = await startDrill(page);
+  await expect(action).toHaveAttribute('aria-pressed', 'true');
+  await expect(action).toHaveText('Arrêter');
   await expect(page.locator('#joy-cutting')).toBeVisible({ timeout: 5_000 });
   await expect(page.locator('#joy-cutting')).toHaveText('Fraisage');
-  await release();
+  await page.waitForTimeout(500);
+  await expect(page.locator('#joy-cutting')).toBeVisible();
+  expect((await burState(page)).pressed).toBe(true);
+  await stop();
   await expect(page.locator('#joy-cutting')).toBeHidden();
+  await expect(action).toHaveAttribute('aria-pressed', 'false');
+  await expect(action).toHaveText('Fraiser');
+  expect((await burState(page)).pressed).toBe(false);
   expect((await burState(page)).removed).toBeGreaterThan(0);
   const ids = await page.evaluate(() =>
     (window as unknown as JoyBurDebug).simDebug.reminders.map((r) => r.id),
@@ -339,7 +359,7 @@ test('joysticks : la fraise Zekrya s’enfonce seule et garde sa profondeur en s
   const release = await touch(page, '#joy-aim', 3, 0, -60);
   await page.waitForTimeout(500);
   await release();
-  const releaseAction = await touch(page, '#joy-action', 1);
+  const releaseAction = await startDrill(page);
   await page.waitForTimeout(1500); // start delay
   const a0 = await burState(page);
   await page.waitForTimeout(3000); // the bur sinks by itself as it cuts
@@ -386,7 +406,7 @@ test('joysticks : la fraise boule remonte à la surface quand on la décale', as
   const back = await burState(page);
   expect(Math.hypot(back.x - start.x, back.y - start.y)).toBeLessThan(2);
   // Held still, it sinks as it cuts.
-  const releaseAction = await touch(page, '#joy-action', 1);
+  const releaseAction = await startDrill(page);
   await page.waitForTimeout(1500);
   const a0 = await burState(page);
   await page.waitForTimeout(3000);
@@ -428,7 +448,7 @@ test('fraisage : la tête du contre-angle qui bute change seule l’angulation',
     () => (window as unknown as TiltDebug).simDebug.tools.tiltAngle,
   );
   // Held still, the Zekrya plunges until the head of the handpiece meets the tooth or bone.
-  const releaseAction = await touch(page, '#joy-action', 1);
+  const releaseAction = await startDrill(page);
   await expect(page.locator('#joy-autotilt')).toBeVisible({ timeout: 15_000 });
   await page.waitForFunction(
     (t0) => (window as unknown as TiltDebug).simDebug.tools.tiltAngle > t0 + (10 * Math.PI) / 180,
@@ -842,4 +862,22 @@ test('volet Options : masquable sur tablette et ordinateur', async ({ page, isMo
   await expect(btn).toHaveAttribute('aria-expanded', 'false');
   await btn.click();
   await expect(panel).toBeVisible();
+  // The joystick and « Fraiser » stay at the right edge, below the open panel (Binya, 8/12/2026).
+  await page.locator('#tg-joysticks').check();
+  await page.locator('[data-tool="ball-2.3"]').click();
+  const width = page.viewportSize()!.width;
+  for (const sel of ['#joy-action', '#joy-aim']) {
+    const b = (await page.locator(sel).boundingBox())!;
+    expect(b.x + b.width).toBeGreaterThan(width - 40);
+  }
+  const p = (await panel.boundingBox())!;
+  const top = Math.min(
+    ...(await page.locator('.joy-right > *').evaluateAll((els) =>
+      els
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.height > 0)
+        .map((r) => r.top),
+    )),
+  );
+  expect(p.y + p.height).toBeLessThanOrEqual(top);
 });

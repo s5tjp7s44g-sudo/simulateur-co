@@ -224,3 +224,8 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 - **Limite** : l'inclinaison maximale de l'instrument reste respectée. Si aucune angulation proche ne dégage la tête, rien ne tourne et le message « La tête du contre-angle touche une dent ou l'os… » s'affiche comme avant.
 - **Correction technique liée** : la tige de la fraise est vérifiée à des endroits fixes le long de son axe, et non plus à des distances fixes de la pointe. Sans cela, après un enfoncement pendant lequel l'angulation avait tourné, la fraise boule restait coincée dans son trou au lieu de remonter vers le doigt.
 - **Démo (`?demo=1`, toujours masquée)** : pendant l'enfoncement, la démo ramène aussi la fraise au-dessus du point si elle a glissé sur le côté. Elle s'arrête toujours à la section de couronne, faute de longueur de fraise (question 60).
+
+## « Fraiser » en interrupteur, joysticks à droite — 8 décembre 2026 (soir)
+
+- **Bouton « Fraiser » (Binya)** : un appui lance le fraisage, qui continue une fois le doigt levé ; le bouton affiche alors « Arrêter ». Un nouvel appui arrête le fraisage. Changer d'instrument arrête aussi le fraisage. Les boutons des autres instruments (syndesmotome, élévateur, davier) restent à tenir pendant le geste.
+- **Position (Binya)** : sur tablette et ordinateur, le joystick d'angulation et le bouton « Fraiser » restent au bord droit, même quand le volet Options est ouvert. Le volet s'arrête au-dessus d'eux et son contenu défile. Sur téléphone, rien ne change.

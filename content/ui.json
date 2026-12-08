@@ -32,6 +32,7 @@
   "joypad": {
     "aim": "Angulation",
     "drill": "Fraiser",
+    "stopDrill": "Arrêter",
     "engage": "Engager",
     "grasp": "Saisir",
     "cutting": "Fraisage",

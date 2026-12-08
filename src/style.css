@@ -106,6 +106,10 @@ body {
   background: var(--panel);
   border: 1px solid #36445a;
 }
+/* A short panel scrolls; its rows keep their height. */
+.panel > * {
+  flex-shrink: 0;
+}
 .toggle {
   display: flex;
   align-items: center;
@@ -471,12 +475,11 @@ body {
   margin-left: 270px;
 }
 @media (min-width: 721px) {
-  .joypad {
-    padding-right: 328px;
-  }
-  /* Options hidden: the pad goes back to the right edge. */
-  body:has(.panel:not(.open)) .joypad {
-    padding-right: 16px;
+  /* The pad stays at the right edge (Binya, 8/12/2026); the options panel, when open, ends
+     above it and scrolls. */
+  body:has(#joypad:not([hidden])) .panel {
+    /* 340 px: the angulation stick, « Fraiser », the tilt and the « Fraisage » pill. */
+    max-height: calc(100% - 64px - 340px);
   }
 }
 @media (max-width: 720px) {
