@@ -98,6 +98,11 @@ export interface DemoHost {
       millAboveMm3?: number;
     };
   } | null;
+  /**
+   * Side (+1 right, -1 left) a lever turns to, the one where the screen leaves room: the turn is
+   * a drag of the pointer, which the edge of the screen stops. Absent: right.
+   */
+  turnSign?(): 1 | -1;
   extractions(): { count: number; last: string | null };
   errors(): number;
 }
@@ -970,7 +975,12 @@ export class DemoPlayer {
         if (this.stillS >= this.content.stallSeconds.value)
           return this.stall(ui.demo.whyNoProgress);
         // Turn the instrument: the move stick to the right, as the drag of the mouse would.
-        return { move: [1, 0], aim: [0, 0], action: true, depthMm: this.depth };
+        return {
+          move: [this.host.turnSign?.() ?? 1, 0],
+          aim: [0, 0],
+          action: true,
+          depthMm: this.depth,
+        };
       }
       default:
         if (!a.again?.()) this.queue.shift();

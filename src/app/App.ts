@@ -922,6 +922,10 @@ export class App {
         const r = settleBur(this.vol, bur.shape, pose, this.burBody(), 20);
         return r === pose ? null : r.tip;
       },
+      turnSign: () => {
+        const r = this.renderer.domElement.getBoundingClientRect();
+        return this.pointer.x > r.left + r.width / 2 ? -1 : 1;
+      },
       pointer: () => [this.pointer.x, this.pointer.y],
       gripAt: (tip) => {
         const geo = this.tools.geometry;

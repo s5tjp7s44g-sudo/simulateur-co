@@ -67,6 +67,8 @@ class FakeHost implements DemoHost {
   /** Where the instrument posed as `p` would rest on the matter (its entry). */
   restTip = (p: { tip: Vec3 }): Vec3 | null => p.tip;
   tools: string[] = [];
+  /** Side of the turn of a lever (+1 right): where the screen leaves room. */
+  turnSign?: () => 1 | -1;
   extractCount = 0;
   extractResults: ('extracted' | 'bone')[] = [];
   private x0 = 0;
@@ -418,6 +420,35 @@ describe('demo player', () => {
     // Asked where to go after each turn: the second turn goes where the bridge still holds.
     expect(asked).toContain(2);
     expect(asked).toContain(3);
+  });
+
+  it('turns the instrument to the side where the screen leaves room (narrow screens)', () => {
+    const host = new FakeHost();
+    // The pointer is near the right edge: the turn goes left (the sign does not matter to the
+    // fracture, which counts the angle turned).
+    host.turnSign = () => -1;
+    let turned = 0;
+    let fragments = 1;
+    host.fragments = () => fragments;
+    const apply = host.apply.bind(host);
+    host.apply = (i, dt) => {
+      apply(i, dt);
+      if (i.action && i.move[0] < 0) turned += dt;
+      if (turned > 0.5) fragments = 2;
+    };
+    const ps: DemoPaths = {
+      ...paths([]),
+      slot: () => ({ tip: [0, 0, 1], axis: AX }),
+      bridge: () => null,
+    };
+    const p = new DemoPlayer(
+      host,
+      content([step({ kind: 'fracture', tool: 'syndesmotome-straight' })]),
+      T,
+      ps,
+    );
+    run(host, p, 30, 1 / 30);
+    expect(p.state.status).toBe('done');
   });
 
   it('roots section: nothing cut when the roots are already apart, the step says why', () => {
