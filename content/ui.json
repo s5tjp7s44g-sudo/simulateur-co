@@ -138,6 +138,15 @@
   "errorsPanel": {
     "title": "Erreurs détectées",
     "none": "Aucune erreur pour l'instant.",
+    "notSimulatedTitle": "Non simulées — à garder en tête",
+    "notSimulated": [
+      "ROOT_FRACTURE",
+      "EXCESSIVE_DISTAL_OSTECTOMY",
+      "RETAINED_FRAGMENT",
+      "DISPLACEMENT_SUBMANDIBULAR",
+      "MANDIBLE_FRACTURE_RISK"
+    ],
+    "notSimulatedSource": "Binya le 9/12/2026 : « on oublie ces erreurs, on fera juste un petit encart qui les rappellera »",
     "severity": {
       "critique": "Critique",
       "majeure": "Majeure",

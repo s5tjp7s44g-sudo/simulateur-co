@@ -7,7 +7,8 @@
 import type { Vec3 } from '../anatomy/caseFormat';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
 import { Label } from '../anatomy/labels';
-import type { BurShape } from '../sim/bur';
+import tuning from '../../content/tuning.json';
+import { SHANK_RADIUS_MM, type BurShape } from '../sim/bur';
 import { CLEAR_37, CLEAR_CANAL, PLUNGE_MM, clearance, type Pass, type PathPoint } from './paths';
 
 const SOLID = 127.5;
@@ -270,4 +271,212 @@ export function bevelForBall(
     if (all.size === before) break;
   }
   return [...all];
+}
+
+/**
+ * Bone voxels (indices, the virtual ligament with them) that touch the crown of the 38 — a tooth
+ * voxel at or above the enamel-cement junction (axis38.point, plane across axis38.direction) one
+ * face away. What the ball must take for the bur to reach the junction with no bone left against
+ * the crown (Binya, 9/12/2026).
+ */
+export function crownContactBone(
+  vol: VoxelVolume,
+  l: { axis38: { point: Vec3; direction: Vec3 } },
+): number[] {
+  const a = unit(l.axis38.direction);
+  const c = l.axis38.point;
+  const out = new Set<number>();
+  const faces = [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+  ] as const;
+  for (let k = 0; k < vol.nz; k++)
+    for (let j = 0; j < vol.ny; j++)
+      for (let i = 0; i < vol.nx; i++) {
+        const n = vol.index(i, j, k);
+        const lab = vol.labels[n];
+        if (lab !== Label.Enamel38 && lab !== Label.Dentin38 && lab !== Label.Pulp38) continue;
+        if (dot(sub(vol.voxelToWorld(i, j, k), c), a) < 0) continue;
+        for (const [di, dj, dk] of faces) {
+          if (!vol.inBounds(i + di, j + dj, k + dk)) continue;
+          const m = vol.index(i + di, j + dj, k + dk);
+          if (isBone(vol, m)) out.add(m);
+        }
+      }
+  return [...out];
+}
+
+/** Tooth the ball may cut as it runs along the crown (mm into it): a skin, not a bite. */
+const CROWN_SKIN_MM = 0.15;
+/**
+ * Tilts of the bur tried round the crown (degrees off the hand's axis: away from the crown, then
+ * along it), in order: ergonomics of the demo, not a clinical value. Past 30° the handpiece would
+ * lie on the cheek or the tongue.
+ */
+const TILTS_DEG: [number, number][] = [
+  [0, 0],
+  [15, 0],
+  [30, 0],
+  [15, 15],
+  [15, -15],
+  [30, 15],
+  [30, -15],
+];
+/** How far the ball comes down its axis to a point (mm): the lift of the demo's hand. */
+const DESCENT_MM = 6;
+/**
+ * How far the coming-down ball may graze the crown (mm): under the contact the drawn bur is
+ * allowed (tuning.drilling.penetrationMm, 0.35 mm), so it slides past without cutting.
+ */
+const DESCENT_SKIN_MM = 0.25;
+/** Length of bur behind the ball checked for the neck (mm): up to the head (headStop). */
+const NECK_MM = 10;
+
+/**
+ * Ball passes that take the bone against the crown (crownContactBone) down to the enamel-cement
+ * junction, the ball running along the crown (Binya, 9/12/2026: « la fraise atteigne directement
+ * la jonction émail-cément, sans laisser d'os en contact avec la couronne »). Each ball is laid
+ * against the crown, off the tooth axis, over a point of that bone; balls a point already lies in
+ * are not repeated. Rings round the crown, top down; the bur lifts between points far apart.
+ * Points too close to the 37 or the canal, or out of reach, are left out.
+ */
+export function crownContactPasses(
+  vol: VoxelVolume,
+  l: { axis38: { point: Vec3; direction: Vec3 } },
+  o: {
+    ballRadiusMm: number;
+    axisAt?: (p: Vec3) => Vec3;
+    reachable?: (p: PathPoint) => boolean;
+  },
+): Pass[] {
+  const a = unit(l.axis38.direction);
+  const c0 = l.axis38.point;
+  const r = o.ballRadiusMm;
+  const h = vol.spacing;
+  const ball: BurShape = { kind: 'ball', radius: r, length: 2 * r };
+  const down: Vec3 = [-a[0], -a[1], -a[2]];
+  const isTooth = (p: Vec3) => {
+    const [i, j, k] = vol.worldToVoxel(p);
+    if (!vol.inBounds(i, j, k)) return false;
+    const n = vol.index(i, j, k);
+    const lab = vol.labels[n];
+    return (
+      (lab === Label.Enamel38 || lab === Label.Dentin38 || lab === Label.Pulp38) &&
+      (vol.density[n] as number) > SOLID
+    );
+  };
+  /** How deep a ball centred at `c` goes into the crown (mm; ≤ 0: not at all). */
+  const bite = (c: Vec3) => {
+    let d = Infinity;
+    const m = Math.ceil(r / h);
+    for (let z = -m; z <= m; z++)
+      for (let y = -m; y <= m; y++)
+        for (let x = -m; x <= m; x++) {
+          const e = Math.hypot(x, y, z) * h;
+          if (e > r || e >= d) continue;
+          if (isTooth([c[0] + x * h, c[1] + y * h, c[2] + z * h])) d = e;
+        }
+    return r - d;
+  };
+  const pts = crownContactBone(vol, l)
+    .map((n) => {
+      const p = centreOf(vol, n);
+      const v = sub(p, c0);
+      return { p, ht: dot(v, a), v };
+    })
+    .sort((x, y) => y.ht - x.ht);
+  const centres: { c: Vec3; ht: number; th: number; pose: PathPoint }[] = [];
+  // The neck and shank do not cut: against the crown's bulge (or the 37) they would stop the
+  // bur. Their radius less the contact the drawn bur may have.
+  const rn = Math.min(SHANK_RADIUS_MM, r) - tuning.drilling.penetrationMm.value;
+  const neckOnTooth = (c: Vec3, axis: Vec3) => {
+    const [e1, e2] = basis(axis);
+    for (let s = r + h; s <= NECK_MM; s += h)
+      for (let k = 0; k < 8; k++) {
+        const w = add(
+          add(add(c, axis, -s), e1, rn * Math.cos((k * Math.PI) / 4)),
+          e2,
+          rn * Math.sin((k * Math.PI) / 4),
+        );
+        const [i, j, kk] = vol.worldToVoxel(w);
+        if (!vol.inBounds(i, j, kk)) continue;
+        const lab = vol.labels[vol.index(i, j, kk)];
+        if (
+          lab === Label.Enamel38 ||
+          lab === Label.Dentin38 ||
+          lab === Label.Pulp38 ||
+          lab === Label.Tooth37
+        )
+          return true;
+      }
+    return false;
+  };
+  /**
+   * The ball at `c`, the bur along `base` or, if the head of the contra-angle stops there, tilted
+   * so the head leans away from the crown (TILTS_DEG); null when none gets there.
+   */
+  const poseAt = (c: Vec3, base: Vec3, out: Vec3): PathPoint | null => {
+    // Along the crown, sideways to `out` (round the axis).
+    const side = unit(cross(base, out));
+    for (const [deg, lat] of TILTS_DEG) {
+      const t = Math.tan((deg * Math.PI) / 180);
+      const tl = Math.tan((lat * Math.PI) / 180);
+      const axis = unit(add(add(base, out, -t), side, tl));
+      const pose: PathPoint = { tip: add(c, axis, r), axis, ball: r };
+      if (clearance(vol, ball, pose, [Label.Canal], CLEAR_CANAL) < CLEAR_CANAL) return null;
+      if (clearance(vol, ball, pose, [Label.Tooth37], CLEAR_37) < CLEAR_37 + 0.25) return null;
+      if (neckOnTooth(c, axis)) continue;
+      // The hand brings the ball in along its axis (DemoPlayer, lift): it must come down past
+      // the bulge of the crown, not through it (the ball would have to cut the enamel).
+      let free = true;
+      for (let s2 = 0.5; free && s2 <= DESCENT_MM; s2 += 0.5)
+        free = bite(add(c, axis, -s2)) <= DESCENT_SKIN_MM;
+      if (!free) continue;
+      if (!o.reachable || o.reachable(pose)) return pose;
+    }
+    return null;
+  };
+  const f1 = unit(Math.abs(a[0]) < 0.9 ? cross(a, [1, 0, 0]) : cross(a, [0, 1, 0]));
+  const f2 = cross(a, f1);
+  for (const q of pts) {
+    if (centres.some((b) => Math.hypot(...sub(q.p, b.c)) < r - h / 2)) continue;
+    // Outward from the tooth axis, across it.
+    const rad = sub(q.v, [a[0] * q.ht, a[1] * q.ht, a[2] * q.ht]);
+    if (Math.hypot(...rad) < 1e-6) continue;
+    const out = unit(rad);
+    // The point just inside the ball, then out until the ball only skins the crown.
+    let c = add(q.p, out, r - h);
+    for (let s = 0; s < 1.5 && bite(c) > CROWN_SKIN_MM; s += h / 2) c = add(c, out, h / 2);
+    if (Math.hypot(...sub(q.p, c)) > r - h / 4) continue;
+    const base = o.axisAt ? unit(o.axisAt(c)) : down;
+    const pose = poseAt(c, base, out);
+    if (!pose) continue;
+    const v = sub(c, c0);
+    centres.push({ c, ht: dot(v, a), th: Math.atan2(dot(v, f2), dot(v, f1)), pose });
+  }
+  // Rings 1 mm high, top down, each round the crown; the bur lifts across a gap.
+  const rings = new Map<number, typeof centres>();
+  for (const b of centres) {
+    const k = Math.floor(b.ht);
+    rings.set(k, [...(rings.get(k) ?? []), b]);
+  }
+  const passes: Pass[] = [];
+  for (const k of [...rings.keys()].sort((x, y) => y - x)) {
+    let cur: PathPoint[] = [];
+    let last: Vec3 | null = null;
+    for (const b of rings.get(k)!.sort((x, y) => x.th - y.th)) {
+      if (last && Math.hypot(...sub(b.c, last)) > 2 * r && cur.length) {
+        passes.push({ points: cur });
+        cur = [];
+      }
+      cur.push(b.pose);
+      last = b.c;
+    }
+    if (cur.length) passes.push({ points: cur });
+  }
+  return passes;
 }

@@ -67,5 +67,6 @@ export interface DemoContent {
     moveMmPerS: Sourced<number>;
     tiltDegPerS: Sourced<number>;
     turnDegPerS: Sourced<number>;
+    dwellS: Sourced<number>;
   };
 }

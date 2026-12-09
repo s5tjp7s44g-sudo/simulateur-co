@@ -10,12 +10,25 @@ import { Label } from '../../src/anatomy/labels';
 import type { CaseInfo, Vec3 } from '../../src/anatomy/caseFormat';
 import { applyDrill, speedTable, type DrillParams } from '../../src/sim/drilling';
 import type { BurShape } from '../../src/sim/bur';
-import { sectionPasses, troughPasses, type Pass, type PathPoint } from '../../src/demo/paths';
-import { bevelForBall, headRegion, regionPasses } from '../../src/demo/region';
+import {
+  crownFrame,
+  sectionPasses,
+  troughPasses,
+  type Pass,
+  type PathPoint,
+} from '../../src/demo/paths';
+import {
+  bevelForBall,
+  crownContactBone,
+  crownContactPasses,
+  headRegion,
+  regionPasses,
+} from '../../src/demo/region';
 import { headStop } from '../../src/tools/instrumentPose';
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
+const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = (a: Vec3): Vec3 => {
   const l = Math.hypot(...a);
   return [a[0] / l, a[1] / l, a[2] / l];
@@ -190,5 +203,162 @@ describe('ball passes over a region', () => {
     const removed = before - bone();
     // The block, the bone above it (3 mm), and the rim the ball leaves around: under 5 times the block.
     expect(removed).toBeLessThan(5 * region.length);
+  });
+});
+
+describe('bone against the crown above the enamel-cement junction', () => {
+  const touchesCrown = (vol: VoxelVolume, n: number) => {
+    const l = info.landmarks;
+    const a = norm(l.axis38.direction as Vec3);
+    const i = n % vol.nx;
+    const j = Math.floor(n / vol.nx) % vol.ny;
+    const k = Math.floor(n / (vol.nx * vol.ny));
+    for (const [di, dj, dk] of [
+      [1, 0, 0],
+      [-1, 0, 0],
+      [0, 1, 0],
+      [0, -1, 0],
+      [0, 0, 1],
+      [0, 0, -1],
+    ] as const) {
+      if (!vol.inBounds(i + di, j + dj, k + dk)) continue;
+      const m = vol.index(i + di, j + dj, k + dk);
+      const lab = vol.labels[m];
+      if (lab !== Label.Enamel38 && lab !== Label.Dentin38 && lab !== Label.Pulp38) continue;
+      const w = vol.voxelToWorld(i + di, j + dj, k + dk);
+      const c = l.axis38.point as Vec3;
+      if ((w[0] - c[0]) * a[0] + (w[1] - c[1]) * a[1] + (w[2] - c[2]) * a[2] >= 0) return true;
+    }
+    return false;
+  };
+  it('lists every bone or ligament voxel that touches the crown, and only those', () => {
+    const vol = fresh();
+    const got = crownContactBone(vol, info.landmarks);
+    expect(got.length).toBeGreaterThan(500);
+    const bone = new Set([Label.Cortical, Label.Cancellous, Label.Pdl38] as number[]);
+    for (const n of got) {
+      expect(bone.has(vol.labels[n] as number)).toBe(true);
+      expect(touchesCrown(vol, n)).toBe(true);
+    }
+    let all = 0;
+    for (let n = 0; n < vol.labels.length; n++)
+      if (
+        bone.has(vol.labels[n] as number) &&
+        (vol.density[n] as number) > 127.5 &&
+        touchesCrown(vol, n)
+      )
+        all++;
+    expect(got.length).toBe(all);
+  });
+});
+
+describe('ball passes round the crown down to the enamel-cement junction', () => {
+  it('leave almost no bone against the crown on the buccal and distal sides, skim the crown, never touch the 37', () => {
+    const vol = fresh();
+    const l = info.landmarks;
+    const f = crownFrame(l);
+    /** Contact voxels on the buccal and distal sides (where the ball goes in, Binya 7/12/2026). */
+    const bd = (ns: number[]) =>
+      ns.filter((n) => {
+        const i = n % vol.nx;
+        const j = Math.floor(n / vol.nx) % vol.ny;
+        const k = Math.floor(n / (vol.nx * vol.ny));
+        const w = vol.voxelToWorld(i, j, k);
+        const v = [0, 1, 2].map((q) => w[q]! - f.centre[q]!) as Vec3;
+        const b = dot3(v, f.buccal);
+        const d = dot3(v, f.distal);
+        return Math.abs(b) > Math.abs(d) ? b > 0 : d > 0;
+      }).length;
+    const all0 = crownContactBone(vol, l);
+    const before = bd(all0);
+    const tooth = () =>
+      count(vol, Label.Enamel38) + count(vol, Label.Dentin38) + count(vol, Label.Pulp38);
+    const t0 = tooth();
+    const t37 = count(vol, Label.Tooth37);
+    const passes = crownContactPasses(vol, l, { ballRadiusMm: BALL_R });
+    expect(passes.length).toBeGreaterThan(0);
+    carve(vol, passes, BALL);
+    const left = bd(crownContactBone(vol, l));
+    // Buccal and distal: down to the junction. Mesial (the 37) and lingual (the head of the
+    // contra-angle on the crown and the lingual plate) are out of reach (reported to Binya).
+    expect(left / before).toBeLessThan(0.1);
+    // The ball runs along the crown: a skin of it (under 0.5 mm over its 140 mm² against the
+    // bone), not a bite (mm³). This carving cuts all the ball grazes, more than the App does.
+    expect((t0 - tooth()) * vol.spacing ** 3).toBeLessThan(65);
+    expect(count(vol, Label.Tooth37)).toBe(t37);
+  });
+
+  it('tilt the bur, head away from the crown, where the head of the contra-angle stops it', () => {
+    const vol = fresh();
+    const l = info.landmarks;
+    const a = norm(l.axis38.direction as Vec3);
+    const down: Vec3 = [-a[0], -a[1], -a[2]];
+    const off = (u: Vec3) => (Math.acos(Math.min(1, Math.abs(dot3(u, down)))) * 180) / Math.PI;
+    // A hand that cannot hold the bur straight down.
+    const passes = crownContactPasses(vol, l, {
+      ballRadiusMm: BALL_R,
+      reachable: (p) => off(p.axis) > 10,
+    });
+    const pts = passes.flatMap((p) => p.points);
+    expect(pts.length).toBeGreaterThan(50);
+    // 30° away from the crown and 15° along it at most: atan(√(tan²30° + tan²15°)) ≈ 32.4°.
+    for (const p of pts) expect(off(p.axis)).toBeLessThanOrEqual(32.5);
+  });
+
+  it('keep the neck of the bur off the teeth (it does not cut, it would stop the bur)', () => {
+    const vol = fresh();
+    const passes = crownContactPasses(vol, info.landmarks, { ballRadiusMm: BALL_R });
+    const tooth = new Set([
+      Label.Enamel38,
+      Label.Dentin38,
+      Label.Pulp38,
+      Label.Tooth37,
+    ] as number[]);
+    // Neck (0.8 mm, src/sim/bur.ts) less the contact the drawn bur may have (0.35 mm).
+    const rn = 0.8 - 0.35;
+    let hits = 0;
+    for (const q of passes.flatMap((p) => p.points)) {
+      const u = q.axis;
+      const e1 = norm(Math.abs(u[0]) < 0.9 ? [0, -u[2], u[1]] : [u[2], 0, -u[0]]);
+      const e2: Vec3 = [
+        u[1] * e1[2] - u[2] * e1[1],
+        u[2] * e1[0] - u[0] * e1[2],
+        u[0] * e1[1] - u[1] * e1[0],
+      ];
+      for (let s = 2 * BALL_R + 0.25; s <= 10; s += 0.25)
+        for (let k = 0; k < 8; k++) {
+          const c = Math.cos((k * Math.PI) / 4) * rn;
+          const d = Math.sin((k * Math.PI) / 4) * rn;
+          const p = [0, 1, 2].map((i) => q.tip[i]! - u[i]! * s + e1[i]! * c + e2[i]! * d) as Vec3;
+          const [i, j, kk] = vol.worldToVoxel(p);
+          if (vol.inBounds(i, j, kk) && tooth.has(vol.labels[vol.index(i, j, kk)] as number))
+            hits++;
+        }
+    }
+    expect(hits).toBe(0);
+  });
+
+  it('let each ball come down its axis to its point without cutting into the crown', () => {
+    const vol = fresh();
+    const passes = crownContactPasses(vol, info.landmarks, { ballRadiusMm: BALL_R });
+    const crown = new Set([Label.Enamel38, Label.Dentin38, Label.Pulp38] as number[]);
+    const h = vol.spacing;
+    // The hand comes in 6 mm along the axis (DemoPlayer, LIFT_MM); the drawn ball may touch.
+    const rr = BALL_R - 0.35;
+    const m = Math.ceil(rr / h);
+    let hits = 0;
+    for (const q of passes.flatMap((p) => p.points))
+      for (let s = 0; s <= 6; s += 0.5) {
+        const c = [0, 1, 2].map((i) => q.tip[i]! - q.axis[i]! * (BALL_R + s)) as Vec3;
+        for (let z = -m; z <= m; z++)
+          for (let y = -m; y <= m; y++)
+            for (let x = -m; x <= m; x++) {
+              if (Math.hypot(x, y, z) * h > rr) continue;
+              const [i, j, k] = vol.worldToVoxel([c[0] + x * h, c[1] + y * h, c[2] + z * h]);
+              if (vol.inBounds(i, j, k) && crown.has(vol.labels[vol.index(i, j, k)] as number))
+                hits++;
+            }
+      }
+    expect(hits).toBe(0);
   });
 });

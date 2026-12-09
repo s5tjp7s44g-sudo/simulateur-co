@@ -717,6 +717,7 @@ export class App {
       moveMmPerS: A.moveMmPerS.value,
       tiltRadPerS: (A.tiltDegPerS.value * Math.PI) / 180,
       turnDegPerS: A.turnDegPerS.value,
+      dwellS: A.dwellS.value,
     });
     this.debug.demo = this.demo.state;
     const steps = (demoJson as DemoContent).steps;

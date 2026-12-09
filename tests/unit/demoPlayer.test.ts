@@ -23,6 +23,7 @@ const anim = {
   moveMmPerS: { value: 20, source: 'x' },
   tiltDegPerS: { value: 115, source: 'x' },
   turnDegPerS: { value: 60, source: 'x' },
+  dwellS: { value: 0, source: 'x' },
 };
 
 const step = (over: Partial<DemoStep>): DemoStep => ({
@@ -48,7 +49,7 @@ const pass = (...tips: Vec3[]): Pass => ({ points: tips.map((tip) => ({ tip, axi
 /** Fake App: the drawn bur rests on the matter (z = surface) hovering, follows the hand pressed. */
 class FakeHost implements DemoHost {
   vol = null as never;
-  landmarks = { focus: [0, 0, 0] } as never;
+  landmarks = { focus: [0, 0, 0], axis38: { point: [0, 0, 0], direction: [0, 0, 1] } } as never;
   accessAxis = AX;
   pressed = false;
   hand: HandPose | null = null;
@@ -151,6 +152,7 @@ const paths = (troughs: Pass[]): DemoPaths => ({
   rootExit: () => null,
   bridge: () => null,
   crown: () => ({ part: {} as never, vol: {} as never }),
+  contact: () => [],
 });
 
 describe('demo player', () => {
@@ -825,7 +827,54 @@ describe('demo player', () => {
     expect(seen.region).toEqual([1, 2, 3]);
     // The ball comes down the way the crown will leave.
     expect(seen.axis).toEqual([-0, -1, -0]);
-    expect(host.tools).toEqual(['ball-2.3']);
+    expect(new Set(host.tools)).toEqual(new Set(['ball-2.3']));
+  });
+
+  it('crown way: then runs the ball round the crown down to the junction', () => {
+    const regions: number[][] = [];
+    const seen: { r?: number; reach?: boolean } = {};
+    const ps: DemoPaths = {
+      ...paths([]),
+      crown: () => ({ part: {} as never, vol: {} as never }),
+      // The way out yields: only the bone against the crown is taken.
+      rootExit: () => ({ dir: [0, 1, 0], bone: [1], lingualCortex: 0 }),
+      region: (_v, region) => (regions.push(region), []),
+      contact: (_v, _l, o) => {
+        seen.r = o.ballRadiusMm;
+        seen.reach = o.reachable?.({ tip: [0, 0, 0], axis: [0, 0, 1] });
+        return [pass([0, 0, 1], [1, 0, 1])];
+      },
+    };
+    const host = new FakeHost();
+    host.vol = { spacing: 0.25 } as never;
+    const p = new DemoPlayer(host, content([step({ kind: 'clear' })]), T, ps);
+    const log: string[] = [];
+    run(host, p, 20, 1 / 30, log);
+    expect(regions).toEqual([]);
+    expect(seen.r).toBe(1);
+    expect(seen.reach).toBe(true);
+    expect(log).toContain('sweep');
+    expect(new Set(host.tools)).toEqual(new Set(['ball-2.3']));
+    expect(p.state.status).toBe('done');
+  });
+
+  it('crown way: the ball stays at each point round the crown long enough to cut', () => {
+    const doneAt = (dwellS: number) => {
+      const ps: DemoPaths = {
+        ...paths([]),
+        crown: () => ({ part: {} as never, vol: {} as never }),
+        rootExit: () => null,
+        contact: () => [pass([0, 0, 1], [0.2, 0, 1])],
+      };
+      const host = new FakeHost();
+      host.vol = { spacing: 0.25 } as never;
+      const p = new DemoPlayer(host, content([step({ kind: 'clear' })]), { ...T, dwellS }, ps);
+      let t = 0;
+      for (; t < 30 && p.state.status !== 'done'; t += 1 / 60) host.apply(p.update(1 / 60), 1 / 60);
+      return t;
+    };
+    // Two points, each held 1 s once the drawn ball is there.
+    expect(doneAt(1) - doneAt(0)).toBeGreaterThan(1.9);
   });
 
   it('crown way: says so and goes on when the bone in the way yields to the luxation', () => {

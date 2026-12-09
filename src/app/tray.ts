@@ -1,3 +1,4 @@
+import errorsJson from '../../content/errors.json';
 import ui from '../../content/ui.json';
 import { BURS, ELEVATORS, FORCEPS, HANDPIECES, type ToolState } from '../tools/ToolState';
 import type { ErrorRecord } from '../sim/events';
@@ -123,6 +124,13 @@ export class Tray {
     this.errorList = el('ol', { id: 'error-list' });
     this.errorList.append(el('li', { class: 'empty' }, ui.errorsPanel.none));
     log.append(this.errorList);
+    // Errors the simulator does not detect, kept in mind (Binya, 9/12/2026).
+    const names = new Map(errorsJson.errors.map((e) => [e.id, e.name]));
+    const box = el('aside', { class: 'not-simulated', id: 'not-simulated' });
+    const list = el('ul', {});
+    for (const id of ui.errorsPanel.notSimulated) list.append(el('li', {}, names.get(id) ?? id));
+    box.append(el('strong', {}, ui.errorsPanel.notSimulatedTitle), list);
+    log.append(box);
     tray.append(log);
 
     this.toasts = el('div', { class: 'toasts', role: 'alert', 'aria-live': 'assertive' });

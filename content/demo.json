@@ -16,6 +16,10 @@
     "turnDegPerS": {
       "value": 30,
       "source": "ergonomie (non clinique) : vitesse de rotation de l'élévateur dans la démo"
+    },
+    "dwellS": {
+      "value": 0.7,
+      "source": "réglage de jeu (non clinique) : temps que la fraise boule reste à chaque point autour de la couronne, pour couper l'os collé à la couronne jusqu'à la jonction émail-cément (Binya le 9/12/2026). Calculé : corticale coupée à 2250 × 0,6 × 0,3 ≈ 405 de densité par seconde (content/tuning.json), soit environ 0,63 s pour un voxel"
     }
   },
   "steps": [

@@ -143,6 +143,19 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
   - la démo fraise d'abord à la boule ce qu'elle atteint du septum, dès que l'os sur le chemin dépasse les 12 mm³ qu'une couronne ne repousse pas (« septum réduit à la fraise boule », Binya 8/12/2026) ; puis davier ;
   - **à confirmer** : 30 mm³ est une valeur dérivée de la mesure, pas une valeur clinique.
 
+## Os au contact de la couronne jusqu'à la jonction émail-cément (9/12/2026)
+
+72\. **Côtés mésial et lingual : la fraise boule n'atteint pas la jonction émail-cément.** Binya a demandé : « je veux que dans la démo la fraise atteigne directement la jonction émail-cément, sans laisser d'os en contact avec la couronne ».
+
+- La démo fait maintenant le tour de la couronne à la fraise boule, de haut en bas, jusqu'à la jonction (étape 4). Côtés vestibulaire et distal, la boule y arrive.
+- **Mésial** : la boule ne peut pas passer entre la couronne de la 38 et la 37 sans toucher la 37. L'os mésial reste au contact.
+- **Lingual** : la tête du contre-angle (rayon 5 mm, 10 mm derrière la boule) bute sur la couronne de la 38, même avec la fraise inclinée jusqu'à 30°. Fraiser là exposerait aussi la corticale linguale et le nerf lingual.
+- **Bas du distal** : près de la jonction, la tête bute aussi par endroits.
+- **Que faire de l'os mésial et lingual au contact de la couronne ?** Par exemple :
+  - **le laisser** : il cède à la luxation, ou la section de la couronne le libère ;
+  - **fraise plus longue** (fraise boule à long col) pour descendre le long de la couronne ;
+  - **autre chose**.
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).

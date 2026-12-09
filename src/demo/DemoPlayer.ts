@@ -19,7 +19,13 @@ import {
   type Pass,
   type PathPoint,
 } from './paths';
-import { bevelForBall, headRegion, regionPasses, type HeadShape } from './region';
+import {
+  bevelForBall,
+  crownContactPasses,
+  headRegion,
+  regionPasses,
+  type HeadShape,
+} from './region';
 import { crownBeforeSection, rootExit, rootLeverPoint } from './roots';
 import type { LuxatedPart } from '../sim/luxation';
 import type { PartArc } from '../sim/extraction';
@@ -107,6 +113,8 @@ export interface DemoSpeeds {
   tiltRadPerS: number;
   /** Lever turned (degrees/s). */
   turnDegPerS: number;
+  /** Time the ball stays at each point of a pass that skims a surface (s; default 0). */
+  dwellS?: number;
 }
 
 /** The path functions (injected for the tests). */
@@ -123,6 +131,7 @@ export interface DemoPaths {
   lever: typeof rootLeverPoint;
   rootExit: typeof rootExit;
   crown: typeof crownBeforeSection;
+  contact: typeof crownContactPasses;
 }
 export const defaultPaths: DemoPaths = {
   trough: troughPasses,
@@ -137,6 +146,7 @@ export const defaultPaths: DemoPaths = {
   lever: rootLeverPoint,
   rootExit,
   crown: crownBeforeSection,
+  contact: crownContactPasses,
 };
 
 export type DemoState = {
@@ -165,7 +175,11 @@ type Action =
       then?: () => Action[];
     }
   /** `skipStuck`: a point the bur cannot get to is left (clearing a way out). */
-  | { kind: 'pass'; pass: Pass; skipStuck?: boolean }
+  /**
+   * `dwell`: the bur stays at each point (DemoSpeeds.dwellS) once there: what it skims at the
+   * edge of the ball, which does not hold it back, is cut at half speed or less.
+   */
+  | { kind: 'pass'; pass: Pass; skipStuck?: boolean; dwell?: boolean }
   | {
       kind: 'lever';
       target: () => PathPoint | null;
@@ -647,21 +661,28 @@ export class DemoPlayer {
           ...(again ? { axisAt: (p: Vec3) => h.toolAxisAt(p) } : {}),
           reachable: (p) => h.reachable(p),
         });
-        const pts = passes.flatMap((p) => p.points);
-        if (pts.length)
-          h.lookAlong(
-            down,
-            [0, 1, 2].map((q) => pts.reduce((a, p) => a + p.tip[q]!, 0) / pts.length) as Vec3,
-          );
-        // Deep in the way out, a point the ball cannot get to is left (the pull says whether the
-        // bone left still holds the part).
-        return passes.map((pass): Action => ({
-          kind: 'pass',
-          pass: { points: pass.points.map((q) => ({ tip: q.tip, axis: q.axis })) },
-          skipStuck: true,
-        }));
+        return this.ballPasses(passes, down);
       },
     };
+  }
+
+  /**
+   * The view turned down the bur over the passes, then the passes; a point the ball cannot get to
+   * is left (the pull says whether the bone left still holds the part).
+   */
+  private ballPasses(passes: Pass[], down?: Vec3, dwell = false): Action[] {
+    const pts = passes.flatMap((p) => p.points);
+    if (pts.length)
+      this.host.lookAlong(
+        down ?? pts[0]!.axis,
+        [0, 1, 2].map((q) => pts.reduce((a, p) => a + p.tip[q]!, 0) / pts.length) as Vec3,
+      );
+    return passes.map((pass): Action => ({
+      kind: 'pass',
+      pass: { points: pass.points.map((q) => ({ tip: q.tip, axis: q.axis })) },
+      skipStuck: true,
+      ...(dwell ? { dwell } : {}),
+    }));
   }
 
   /**
@@ -688,12 +709,31 @@ export class DemoPlayer {
     if (r)
       this.exit = { dir: r.dir, boneVoxels: r.bone.length, lingualCortexVoxels: r.lingualCortex };
     const yields = (ex.yieldBoneMm3 ?? 0) / h.vol.spacing ** 3;
+    // Then the bone still against the crown: the ball runs round it down to the enamel-cement
+    // junction (Binya, 9/12/2026), none left touching the crown. Planned once the way out is
+    // milled, on the volume as it is then.
+    const contact: Action = {
+      kind: 'setup',
+      tool: this.troughTool(),
+      irrigation: true,
+      view: s.view,
+      then: () =>
+        this.ballPasses(
+          this.paths.contact(h.vol, h.landmarks, {
+            ballRadiusMm: h.burRadiusMm() ?? this.troughRadius(),
+            axisAt: (p) => h.toolAxisAt(p),
+            reachable: (p) => h.reachable(p),
+          }),
+          undefined,
+          true,
+        ),
+    };
     if (!r || r.bone.length <= yields) {
       this.note = r ? ui.demo.crownWayYields : ui.demo.crownWayNone;
-      return [{ kind: 'wait', seconds: NOTE_S }];
+      return [contact];
     }
     const m = this.millWay(r, s.view, false);
-    return m.kind === 'setup' && m.then ? m.then() : [];
+    return [...(m.kind === 'setup' && m.then ? m.then() : []), contact];
   }
 
   /** Shown instead of the step's caption (the step had nothing to do). */
@@ -733,6 +773,8 @@ export class DemoPlayer {
     this.pending = 'approach';
   }
   private pending: string | null = null;
+  /** Time spent at the current point (dwelling passes). */
+  private dwelt = 0;
 
   private takePending(): void {
     if (this.pending) {
@@ -797,6 +839,7 @@ export class DemoPlayer {
     this.why = undefined;
     this.stallAt = undefined;
     this.idx++;
+    this.dwelt = 0;
     if (this.idx >= pts.length) this.go('release');
     else this.go('approach');
     return this.idle();
@@ -822,6 +865,11 @@ export class DemoPlayer {
         const d = h.drawnTip();
         const e = d ? shortOf(d, t.tip, t.axis) : Infinity;
         if (e <= AT_POINT_MM) {
+          if (a.dwell && this.dwelt < (this.speeds.dwellS ?? 0)) {
+            this.dwelt += dt;
+            return this.held();
+          }
+          this.dwelt = 0;
           this.idx++;
           this.best = Infinity;
           this.stillS = 0;

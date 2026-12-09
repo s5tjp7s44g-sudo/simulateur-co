@@ -865,3 +865,20 @@ test('volet Options : masquable sur tablette et ordinateur', async ({ page, isMo
   );
   expect(p.y + p.height).toBeLessThanOrEqual(top);
 });
+
+test('volet des erreurs : un encart rappelle les erreurs non simulées', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(
+    () => (window as unknown as { simDebug?: { ready: boolean } }).simDebug?.ready === true,
+  );
+  const box = page.locator('#not-simulated');
+  await expect(box).toContainText('Non simulées');
+  for (const name of [
+    'Fracture radiculaire',
+    'Ostéotomie distale excessive',
+    'Fragment oublié',
+    'Déplacement d’un fragment dans l’espace sous-mandibulaire',
+    'Ostéotomie excessive / risque de fracture mandibulaire',
+  ])
+    await expect(box).toContainText(name.replace('’', "'"));
+});
