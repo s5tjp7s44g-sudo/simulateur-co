@@ -950,7 +950,13 @@ export class DemoPlayer {
           );
           return this.idle();
         }
-        return this.stall(last === 'bone' ? ui.demo.whyBlocked : ui.demo.whyNoProgress);
+        return this.stall(
+          last !== 'bone'
+            ? ui.demo.whyNoProgress
+            : a.dir
+              ? ui.demo.whyExitBlocked
+              : ui.demo.whyBlocked,
+        );
       }
     }
   }

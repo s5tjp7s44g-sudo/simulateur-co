@@ -28,6 +28,7 @@
     "whyShortReach": "la tête du contre-angle bute sur l'os avant la fin du trait : il manque {mm} mm de fraise (question 60)",
     "whyNoProgress": "la fraise n'avance plus",
     "whyBlocked": "la couronne reste bloquée malgré l'élargissement de la gouttière",
+    "whyExitBlocked": "la couronne reste bloquée : l'os de son chemin de sortie n'a pas pu être entièrement fraisé",
     "whyRootBlocked": "la racine reste bloquée : pas de sortie libre de la 37, ou l'os de son chemin n'a pas pu être fraisé"
   },
   "joypad": {

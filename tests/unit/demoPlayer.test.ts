@@ -476,6 +476,34 @@ describe('demo player', () => {
     expect(exits).toBe(2);
   });
 
+  it('crown: held along its way out after three clearings, stops and says the way out stays blocked', () => {
+    const dir: Vec3 = [0, 1, 0];
+    const ps: DemoPaths = {
+      ...paths([]),
+      rootExit: () => ({ dir, bone: [1], lingualCortex: 0 }),
+      region: () => [pass([0, 0, 1])],
+    };
+    const host = new FakeHost();
+    host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
+    host.extractResults = ['bone', 'bone', 'bone', 'bone', 'bone'];
+    const p = new DemoPlayer(
+      host,
+      content([
+        step({
+          id: 'crown-extract',
+          kind: 'extract',
+          tool: 'forceps-roots',
+          widenOnBlock: { value: true, source: 'x' },
+        }),
+      ]),
+      T,
+      ps,
+    );
+    run(host, p, 300, 1 / 30);
+    expect(p.state.status).toBe('stalled');
+    expect(p.state.why).toMatch(/chemin de sortie/);
+  });
+
   it('crown: takes the bone in its way out with the ball before the pull, and says how much', () => {
     const dir: Vec3 = [0, 1, 0];
     let regionAxis: Vec3 | undefined;
