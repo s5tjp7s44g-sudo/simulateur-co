@@ -137,6 +137,11 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
   - **section de la racine mésiale** : la sortir en deux morceaux ;
   - **plus d'os qui cède** à la luxation sur une racine (seuil plus haut que 12 mm³) ;
   - autre chose.
+- **Réponse de Binya (9/12/2026)** : plus d'os qui cède à la luxation.
+- **Mise en œuvre** (`content/tuning.json`, `extraction.yieldBoneRootMm3`) :
+  - sur une racine luxée, 30 mm³ d'os cèdent sur son chemin (valeur arrondie au-dessus des 28 mm³ mesurés) ; la couronne garde 12 mm³ (question 68). Une pièce qui contient de l'émail est une couronne ;
+  - la démo fraise d'abord à la boule ce qu'elle atteint du septum, dès que l'os sur le chemin dépasse les 12 mm³ qu'une couronne ne repousse pas (« septum réduit à la fraise boule », Binya 8/12/2026) ; puis davier ;
+  - **à confirmer** : 30 mm³ est une valeur dérivée de la mesure, pas une valeur clinique.
 
 ## Reste de la liste §14 (pas encore utilisé)
 
