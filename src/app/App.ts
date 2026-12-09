@@ -1358,9 +1358,8 @@ export class App {
       ray.origin[1] + v[1] - k * ray.dir[1],
       ray.origin[2] + v[2] - k * ray.dir[2],
     ];
-    // Elevator blades and forceps beaks go into the virtual ligament space round a root
-    // (questions 69, 70): they hover in it, as they work in it.
-    const ignore = this.tools.forceps || this.tools.elevator ? IGNORE_LIGAMENT : IGNORE_SOFT_TISSUE;
+    // The forceps beaks go into the virtual ligament space round a root (questions 69, 70).
+    const ignore = this.tools.forceps ? IGNORE_LIGAMENT : IGNORE_SOFT_TISSUE;
     const hit = raycastVolume(this.vol, o, ray.dir, 500, ignore);
     if (!hit) return null;
     const tip = axialEntry(this.vol, hit.point, axis, tuning.section.axialBackMm.value, 40, ignore);
