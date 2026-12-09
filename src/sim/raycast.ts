@@ -77,15 +77,16 @@ export function axialEntry(
   axis: Vec3,
   minBackMm: number,
   maxBackMm = 40,
+  ignore: Uint8Array = IGNORE_SOFT_TISSUE,
 ): Vec3 | null {
   const at = (d: number): Vec3 => [p[0] - axis[0] * d, p[1] - axis[1] * d, p[2] - axis[2] * d];
   let back = minBackMm;
-  while (isSolidAt(vol, at(back))) {
+  while (isSolidAt(vol, at(back), ignore)) {
     back += vol.spacing;
     if (back > maxBackMm) return null;
   }
   // March well past p: while the button is held, p stays put and the cut goes deeper.
-  const hit = raycastVolume(vol, at(back), axis, back + maxBackMm);
+  const hit = raycastVolume(vol, at(back), axis, back + maxBackMm, ignore);
   return hit ? hit.point : p;
 }
 

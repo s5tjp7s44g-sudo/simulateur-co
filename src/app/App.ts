@@ -30,7 +30,13 @@ import {
   type DrillParams,
   type VoxelBox,
 } from '../sim/drilling';
-import { axialEntry, IGNORE_LIGAMENT, raycastVolume, type RayHit } from '../sim/raycast';
+import {
+  axialEntry,
+  IGNORE_LIGAMENT,
+  IGNORE_SOFT_TISSUE,
+  raycastVolume,
+  type RayHit,
+} from '../sim/raycast';
 import { burOverlap, moveBur, settleBur, type BurBody } from '../sim/burProxy';
 import { instrumentClear, nearestFreeTilt, stepTilt } from '../sim/autoTilt';
 import { shankRadius, type BurPose } from '../sim/bur';
@@ -1352,9 +1358,11 @@ export class App {
       ray.origin[1] + v[1] - k * ray.dir[1],
       ray.origin[2] + v[2] - k * ray.dir[2],
     ];
-    const hit = raycastVolume(this.vol, o, ray.dir);
+    // The forceps beaks go into the virtual ligament space round a root (questions 69, 70).
+    const ignore = this.tools.forceps ? IGNORE_LIGAMENT : IGNORE_SOFT_TISSUE;
+    const hit = raycastVolume(this.vol, o, ray.dir, 500, ignore);
     if (!hit) return null;
-    const tip = axialEntry(this.vol, hit.point, axis, tuning.section.axialBackMm.value);
+    const tip = axialEntry(this.vol, hit.point, axis, tuning.section.axialBackMm.value, 40, ignore);
     return tip ? { tip, ray } : null;
   }
 

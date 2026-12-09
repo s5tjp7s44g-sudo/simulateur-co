@@ -10,6 +10,7 @@ import {
   mesialOf,
   type InstrumentGeometry,
 } from '../../src/tools/instrumentPose';
+import { axialEntry, IGNORE_LIGAMENT } from '../../src/sim/raycast';
 
 const H = 0.25;
 const N = 120; // 30 mm cube
@@ -166,5 +167,20 @@ describe('mandibular forceps handle (question 70)', () => {
     expect(dot(f.handle, beaks)).toBeCloseTo(0, 5);
     expect(f.handle[0]).toBeLessThan(-0.8);
     expect(dot(f.handle, view)).toBeLessThan(0);
+  });
+});
+
+describe('the virtual ligament space (question 69)', () => {
+  // Bone (y < 10) under a 1 mm ligament layer (10 <= y < 11), drawn with it.
+  const lined = volumeOf((_x, y) => {
+    if (y < 10) return [Label.Cancellous, true];
+    if (y < 11) return [Label.Pdl38, true];
+    return [Label.Air, false];
+  });
+
+  it('stops a bur on it, but lets the forceps beaks into it', () => {
+    const p: Vec3 = [15, 14, 15];
+    expect(axialEntry(lined, p, down, 3)![1]).toBeCloseTo(11, 0);
+    expect(axialEntry(lined, p, down, 3, 40, IGNORE_LIGAMENT)![1]).toBeCloseTo(10, 0);
   });
 });
