@@ -10,7 +10,7 @@
  */
 import type { Vec3 } from '../anatomy/caseFormat';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
-import { isSolidAt, raycastVolume } from '../sim/raycast';
+import { IGNORE_SOFT_TISSUE, isSolidAt, raycastVolume } from '../sim/raycast';
 
 export interface InstrumentGeometry {
   /** Tip -> head centre along the axis (mm). */
@@ -114,13 +114,14 @@ export function bladeFit(
   widthMm: number,
   thicknessMm: number,
   minBackMm: number,
+  ignore: Uint8Array = IGNORE_SOFT_TISSUE,
 ): { dir: Vec3; tip: Vec3 } | null {
   const [e1, e2] = perpendicularBasis(axis);
   type Fit = { dir: Vec3; tip: Vec3; d: number };
   const fitAt = (ang: number, side: number): Fit | null => {
     const dir = add(scale(e1, Math.cos(ang)), scale(e2, Math.sin(ang)));
     const q = add(p, scale(cross(axis, dir), side));
-    const tip = bladeEntry(vol, q, axis, dir, widthMm, thicknessMm, minBackMm);
+    const tip = bladeEntry(vol, q, axis, dir, widthMm, thicknessMm, minBackMm, 20, ignore);
     return tip ? { dir, tip, d: dot(add(tip, scale(p, -1)), axis) } : null;
   };
   const maxOf = (fits: (Fit | null)[]) => {
@@ -209,6 +210,7 @@ export function bladeEntry(
   thicknessMm: number,
   minBackMm: number,
   maxBackMm = 20,
+  ignore: Uint8Array = IGNORE_SOFT_TISSUE,
 ): Vec3 | null {
   const across = norm(cross(axis, bladeDir));
   const offsets: Vec3[] = [];
@@ -220,14 +222,20 @@ export function bladeEntry(
     }
   let back = minBackMm;
   const free = (d: number) =>
-    offsets.every((o) => !isSolidAt(vol, add(add(p, o), scale(axis, -d))));
+    offsets.every((o) => !isSolidAt(vol, add(add(p, o), scale(axis, -d)), ignore));
   while (!free(back)) {
     back += vol.spacing;
     if (back > maxBackMm) return null;
   }
   let best = Infinity;
   for (const o of offsets) {
-    const hit = raycastVolume(vol, add(add(p, o), scale(axis, -back)), axis, back + maxBackMm);
+    const hit = raycastVolume(
+      vol,
+      add(add(p, o), scale(axis, -back)),
+      axis,
+      back + maxBackMm,
+      ignore,
+    );
     if (hit) best = Math.min(best, hit.distance);
   }
   if (!Number.isFinite(best)) return null;

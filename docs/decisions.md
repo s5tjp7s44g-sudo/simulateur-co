@@ -254,3 +254,15 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
   - le davier prend la pièce même à 1,5 mm de son centre, et avec un manche jusqu'à 15° de l'angle droit quand les parois l'arrêtent ;
   - pendant le fraisage d'une sortie, la boule peut rester jusqu'à 15° de l'axe de sortie : seul son centre coupe ;
   - un point de ce fraisage que l'instrument n'atteint pas est laissé, et c'est la traction qui dit si l'os restant bloque encore.
+
+## Démo : couronne seule, racines déjà séparées, ligament virtuel — 9 décembre 2026
+
+- **Chemin de sortie de la couronne fraisé à nouveau** : si la couronne reste retenue par l'os après un premier fraisage de sa sortie, la démo fraise à nouveau ce chemin, la boule tenue comme la main arrive (au plus deux fois de plus). Si elle reste bloquée, la démo s'arrête avec « la couronne reste bloquée : l'os de son chemin de sortie n'a pas pu être entièrement fraisé ».
+- **Os qui cède (Binya, question 68)** : jusqu'à 12 mm³ d'os sur le trajet d'un fragment ne le retiennent plus (`extraction.yieldBoneMm3`), pour la démo comme pour l'opérateur.
+- **Deux rotations de l'élévateur dans le trait** : une rotation ne casse le pont de dent que près de la lame. Tant qu'une pièce traverse encore le plan de section, la démo replace l'élévateur au pont restant et tourne à nouveau (quatre rotations au plus). La racine mésiale ne part plus avec la couronne.
+- **Racines déjà séparées** : sur ce cas, la section de la couronne passe au niveau de la furcation. L'étape « séparer les racines » le dit dans la légende, au lieu de fraiser dans le vide, et la démo passe à la luxation de la racine distale.
+- **Élévateur sur une racine** : la lame est posée le long de la face de la racine, tenue comme la main arrive depuis la bouche.
+- **Ligament virtuel (Binya, question 69)** :
+  - autour des 6 mm cervicaux des racines de la 38 (hors de l'espace entre les racines), le ligament a l'épaisseur de la lame de l'élévateur plus deux voxels (1 mm) ;
+  - il est dessiné avec l'os : on ne le voit pas ;
+  - la lame des élévateurs y glisse, et la démo le fraise comme de l'os quand il est sur le passage de la fraise.

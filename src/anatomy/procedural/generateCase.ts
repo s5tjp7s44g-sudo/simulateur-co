@@ -323,6 +323,19 @@ export function generateProceduralCase(
   const follicleT = num(T8, 'follicleSpaceMm');
   const crownCover = num(T8, 'crownBoneCoverMm');
   const pdlT = num(T8, 'pdlThicknessMm');
+  // Virtual space for the elevator (Binya, 9/12/2026, question 69): the ligament around the
+  // cervical part of the roots is as thick as the blade, drawn with the bone (not seen). Not
+  // between the roots: the septum stays, to be milled (question 66).
+  const spaceT = num(T8, 'elevatorSpaceMm');
+  const spaceDepth = num(T8, 'elevatorSpaceDepthMm');
+  const rootSpacing38 = num(T8, 'rootSpacingMm');
+  const rootR038 = num(T8, 'rootRadiusCervicalMm');
+  const inSpace = (l: Vec3): boolean =>
+    l[1] >= -spaceDepth && (Math.abs(l[0]) >= rootSpacing38 || Math.abs(l[2]) >= rootR038);
+  // The space opens up to the height of contour of the crown (the root trunk carried up), so
+  // that the blade reaches it from above once the crown is out.
+  const isLigament = (l: Vec3, dRoots: number): boolean =>
+    inSpace(l) ? dRoots <= spaceT && l[1] <= t38.crownCenterU : dRoots <= pdlT && l[1] <= 0.5;
   const ST = P.softTissue;
   const softT = num(ST, 'thicknessMm');
   const softBottom = crest - num(ST, 'extentBelowCrestMm');
@@ -440,7 +453,7 @@ export function generateProceduralCase(
           label = Label.Canal;
         } else if (dFollicle <= 0 || (dUnion > 0 && dFollicle === dUnion)) {
           label = Label.Follicle;
-        } else if (dRoots > 0 && dRoots <= pdlT && l38[1] <= 0.5 && dBone <= 0) {
+        } else if (dRoots > 0 && isLigament(l38, dRoots) && dBone <= 0) {
           label = Label.Pdl38;
         } else if (dBone <= 0 || (dUnion > 0 && dBone === dUnion)) {
           // Cortical layer: lingual / buccal / basal thickness.

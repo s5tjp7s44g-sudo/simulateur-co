@@ -46,6 +46,16 @@ export const IGNORE_SOFT_TISSUE: Uint8Array = (() => {
   return t;
 })();
 
+/**
+ * Soft tissue and the periodontal ligament: the blade of an elevator slides into the virtual
+ * ligament space around the roots (Binya, 9/12/2026, question 69).
+ */
+export const IGNORE_LIGAMENT: Uint8Array = (() => {
+  const t = IGNORE_SOFT_TISSUE.slice();
+  t[Label.Pdl38] = 1;
+  return t;
+})();
+
 /** True when the point (mm) is inside hard matter (soft tissue ignored). */
 export function isSolidAt(
   vol: VoxelVolume,

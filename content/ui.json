@@ -23,7 +23,7 @@
     "short": { "previous": "◀ Préc.", "next": "Suiv. ▶", "quit": "Quitter", "speed": "×4" },
     "preparing": "Préparation de l'étape…",
     "stalled": "Étape impossible avec les commandes : {why}",
-    "done": "Démo terminée : racines séparées, prêtes à extraire.",
+    "done": "Démo terminée : couronne et racines sont sorties, l'alvéole est vide.",
     "whyHeadStop": "la tête du contre-angle bute avant la profondeur prévue (question 60)",
     "whyShortReach": "la tête du contre-angle bute sur l'os avant la fin du trait : il manque {mm} mm de fraise (question 60)",
     "whyNoProgress": "la fraise n'avance plus",

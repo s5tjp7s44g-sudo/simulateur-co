@@ -83,6 +83,7 @@ function voxelIndex(vol: VoxelVolume, p: Vec3): number {
 const HARD = new Set<number>([
   Label.Cortical,
   Label.Cancellous,
+  Label.Pdl38,
   Label.Enamel38,
   Label.Dentin38,
   Label.Tooth37,
@@ -193,7 +194,8 @@ function runs(points: (PathPoint | null)[]): Pass[] {
   return out;
 }
 
-const BONE = [Label.Cortical, Label.Cancellous];
+// The virtual ligament space (question 69) is drawn as bone: cleared as bone.
+const BONE = [Label.Cortical, Label.Cancellous, Label.Pdl38];
 
 /**
  * Trough passes. A bur digs along its own axis and cannot undercut the crown: the trough is cut

@@ -30,7 +30,7 @@ import {
   type DrillParams,
   type VoxelBox,
 } from '../sim/drilling';
-import { axialEntry, raycastVolume, type RayHit } from '../sim/raycast';
+import { axialEntry, IGNORE_LIGAMENT, raycastVolume, type RayHit } from '../sim/raycast';
 import { burOverlap, moveBur, settleBur, type BurBody } from '../sim/burProxy';
 import { instrumentClear, nearestFreeTilt, stepTilt } from '../sim/autoTilt';
 import { shankRadius, type BurPose } from '../sim/bur';
@@ -1437,6 +1437,8 @@ export class App {
             elev.bladeWidthMm,
             elev.bladeThicknessMm,
             back,
+            // The blade goes into the virtual ligament space round the roots (question 69).
+            IGNORE_LIGAMENT,
           ),
         };
       const fit = this.bladeFitCache.fit;

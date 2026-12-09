@@ -48,7 +48,14 @@ beforeAll(() => {
 function carve(vol: VoxelVolume, passes: Pass[], shape: BurShape): void {
   const p: DrillParams = {
     baseRate: 1e6,
-    speedByLabel: speedTable({ enamel38: 1, dentin38: 1, pulp38: 1, cortical: 1, cancellous: 1 }),
+    speedByLabel: speedTable({
+      enamel38: 1,
+      dentin38: 1,
+      pulp38: 1,
+      cortical: 1,
+      cancellous: 1,
+      pdl38: 1, // the bur cuts the ligament too (content/tuning.json)
+    }),
     watchMargin: 0,
   };
   for (const pass of passes)
@@ -168,15 +175,19 @@ describe('ball passes over a region', () => {
           const [i, j, k] = vol.worldToVoxel([centre[0] + dx, centre[1] + dy, centre[2] + dz]);
           const n = vol.index(i, j, k);
           const lab = vol.labels[n];
-          if (lab === Label.Cortical || lab === Label.Cancellous) region.push(n);
+          // Bone as drawn: the virtual ligament space (question 69) with it.
+          if (lab === Label.Cortical || lab === Label.Cancellous || lab === Label.Pdl38)
+            region.push(n);
         }
     expect(region.length).toBeGreaterThan(500);
     const passes = regionPasses(vol, region, { ballRadiusMm: BALL_R, passDepthMm: 1, axis: into });
-    const before = count(vol, Label.Cortical) + count(vol, Label.Cancellous);
+    const bone = () =>
+      count(vol, Label.Cortical) + count(vol, Label.Cancellous) + count(vol, Label.Pdl38);
+    const before = bone();
     carve(vol, passes, BALL);
     const left = region.filter((n) => (vol.density[n] as number) > 127.5).length;
     expect(left / region.length).toBeLessThan(0.05);
-    const removed = before - count(vol, Label.Cortical) - count(vol, Label.Cancellous);
+    const removed = before - bone();
     // The block, the bone above it (3 mm), and the rim the ball leaves around: under 5 times the block.
     expect(removed).toBeLessThan(5 * region.length);
   });

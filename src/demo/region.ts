@@ -32,8 +32,11 @@ function basis(a: Vec3): [Vec3, Vec3] {
   const e1 = unit(Math.abs(a[0]) < 0.9 ? cross(a, [1, 0, 0]) : cross(a, [0, 1, 0]));
   return [e1, cross(a, e1)];
 }
+// The virtual ligament space (question 69) is drawn as bone: cleared as bone.
 const isBone = (vol: VoxelVolume, n: number) =>
-  (vol.labels[n] === Label.Cortical || vol.labels[n] === Label.Cancellous) &&
+  (vol.labels[n] === Label.Cortical ||
+    vol.labels[n] === Label.Cancellous ||
+    vol.labels[n] === Label.Pdl38) &&
   (vol.density[n] as number) > SOLID;
 const centreOf = (vol: VoxelVolume, n: number): Vec3 => {
   const i = n % vol.nx;

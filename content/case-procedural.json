@@ -192,6 +192,14 @@
     "pdlThicknessMm": {
       "value": 0.25,
       "source": "Spec §4.2 étape 6 (couche d'un voxel)"
+    },
+    "elevatorSpaceMm": {
+      "value": 1.0,
+      "source": "Binya le 9/12/2026 (question 69) : espace prédéfini de la taille de l'élévateur entre la dent et l'os, correspondant au ligament parodontal, virtuel (non visible). Valeur : épaisseur de la lame de l'élévateur droit (0,5 mm) + deux voxels (2 × 0,25 mm) pour que la lame y glisse malgré l'escalier des voxels (racine inclinée par rapport à la grille)"
+    },
+    "elevatorSpaceDepthMm": {
+      "value": 6,
+      "source": "Binya le 9/12/2026 (question 69) : espace de la taille de l'élévateur. Profondeur sous la jonction amélo-cémentaire : longueur de la lame de l'élévateur droit (6 mm, content/tools.json). Hors de l'espace inter-radiculaire, pour garder le septum (question 66)"
     }
   },
   "canal": {
