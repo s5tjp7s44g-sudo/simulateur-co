@@ -742,14 +742,17 @@ export class DemoPlayer {
   /**
    * A point the instrument cannot get to, while clearing a way out: it is left (the pull says
    * whether the bone left still holds the part) and the bur is lifted to go to the next one.
+   * Not got to while hovering, the rest of its pass is left too: its points lie next to it,
+   * behind the same walls (a wait for each would hold the demo for minutes).
    */
   private skipPoint(pts: readonly PathPoint[]): DemoInputs {
+    const hovering = this.phase === 'approach';
     this.status = 'playing';
     this.why = undefined;
     this.stallAt = undefined;
     this.best = Infinity;
     this.stillS = 0;
-    this.idx++;
+    this.idx = hovering ? pts.length : this.idx + 1;
     this.depth = 0;
     if (this.idx >= pts.length) this.go('release');
     else this.pending = 'approach';

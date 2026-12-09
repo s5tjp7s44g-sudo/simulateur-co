@@ -640,6 +640,28 @@ describe('demo player', () => {
     expect(planned).toEqual([5, 6]);
   });
 
+  it('clearing a way out, leaves the rest of a pass whose point is out of reach', () => {
+    const far = pass(...Array.from({ length: 10 }, (_, k) => [60 + k, 0, 1] as Vec3));
+    const ps: DemoPaths = {
+      ...paths([]),
+      rootExit: () => ({ dir: [0, 1, 0], bone: [1], lingualCortex: 0 }),
+      region: () => [far, pass([0, 0, 1])],
+    };
+    const host = new FakeHost();
+    host.canHover = (x) => x <= 30;
+    host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
+    const log: string[] = [];
+    const p = new DemoPlayer(
+      host,
+      content([step({ kind: 'extract', tool: 'forceps-roots', root: 'distal' })]),
+      T,
+      ps,
+    );
+    // Ten points out of reach in one pass: one wait, not ten.
+    run(host, p, 8, 1 / 30, log);
+    expect(log).toContain('press');
+  });
+
   it('root: stops with the reason when no way out is free', () => {
     const host = new FakeHost();
     host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
