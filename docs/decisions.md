@@ -272,3 +272,15 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 - **Racine mésiale (Binya, question 71)** : sur une racine luxée, 30 mm³ d'os cèdent sur son chemin (`extraction.yieldBoneRootMm3`, 12 mm³ pour la couronne). La démo réduit d'abord à la fraise boule ce qu'elle atteint du septum, puis tire au davier ; si la racine reste retenue, elle fraise à nouveau son chemin (comme pour la couronne).
 - **Démo de nouveau visible (Binya : « intègre-la dans le modèle pour montrer à l'opérateur comment faire »)** : le bouton « Démo du geste » revient dans le volet d'options, maintenant que la démo va jusqu'au bout (couronne, racine distale, racine mésiale). Annule la mise en attente du 7 décembre.
 - **Messages d'arrêt de la démo** : « l'instrument n'avance plus » remplace « la fraise n'avance plus », qui s'affichait aussi pour le davier et l'élévateur ; une racine retenue est nommée « la racine ».
+
+## Démo jouée comme une animation, os fraisé avant la section — 9 décembre 2026 (soir)
+
+- **Démo jouée comme une animation (Binya, 9/12/2026)** : Binya restait bloqué à l'étape du davier, sans message. La démo pilotait des joysticks virtuels en pixels d'écran : sur un écran étroit, la rotation de l'élévateur butait sur le bord de l'écran et la démo s'arrêtait. Désormais la démo tient elle-même l'instrument dans le repère du volume : pointe, axe, appui, rotation du levier en degrés, direction de traction du davier. Le simulateur fait son fraisage, sa luxation et son extraction habituels sur cette position, quel que soit l'écran. Entre deux points, la main remonte de 6 mm le long de l'instrument, passe au-dessus du point suivant, puis redescend. Les joysticks sont masqués pendant la démo.
+- **Tout le fraisage osseux avant la section de la couronne (Binya, 9/12/2026)** : « il y a du fraisage osseux qui ne sert à rien et qui est terminé après le fraisage de la dent, alors qu'il devrait être fini directement avant ». Une nouvelle étape 4, « Dégagement de la sortie de la couronne », suit l'abaissement de la corticale vestibulaire :
+  - la sortie de la couronne est calculée alors que la dent est encore entière, sur la couronne telle qu'elle sortira : la 38 au-dessus du plan cervical, au-delà du rayon de la fraise Zekrya ;
+  - la sortie est choisie comme pour le retrait (question 67, jusqu'à 90° de l'axe de la 38), et l'os sur son chemin est fraisé à la fraise boule ;
+  - si cet os cède à la luxation (12 mm³ au plus, question 68), l'étape le dit et ne fraise rien ;
+  - sur le cas actuel, l'étape 4 enlève environ 68 mm³ d'os. Au retrait de la couronne (étape 8), il ne reste que 2,8 mm³ sur son chemin : le davier saisit et tire sans nouveau fraisage.
+  - La boule touche un peu la couronne en dégageant l'os qui la longe (environ 10 mm³ de dent) ; cette dent part avec la couronne.
+- La démo compte maintenant 13 étapes.
+- **Réglages non cliniques** (`animation` dans `content/demo.json`) : main à 15 mm/s, inclinaison à 60°/s, rotation du levier à 30°/s.

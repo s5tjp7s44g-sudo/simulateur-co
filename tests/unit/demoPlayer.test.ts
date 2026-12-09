@@ -86,6 +86,7 @@ class FakeHost implements DemoHost {
   luxated = () => 0;
   partCentre = (): Vec3 | null => [0, 0, 0];
   pullFor = (): Vec3 | null => [0, -1, 0];
+  crownExit = () => ({ sweepMm: 12, blockFraction: 0.01, minBlockVoxels: 8, yieldBoneMm3: 12 });
   currentPart: DemoHost['currentPart'] = () => null;
   extractions = () => ({
     count: this.extractCount,
@@ -149,6 +150,7 @@ const paths = (troughs: Pass[]): DemoPaths => ({
   lever: () => null,
   rootExit: () => null,
   bridge: () => null,
+  crown: () => ({ part: {} as never, vol: {} as never }),
 });
 
 describe('demo player', () => {
@@ -778,6 +780,70 @@ describe('demo player', () => {
     // Ten points out of reach in one pass: one wait, not ten.
     run(host, p, 8, 1 / 30, log);
     expect(log).toContain('press');
+  });
+
+  it('crown way: before the section, takes the bone in the way of the crown still in place', () => {
+    const dir: Vec3 = [0, 1, 0];
+    const seen: { gap?: number; cone?: number; region?: number[]; axis?: Vec3 } = {};
+    const ps: DemoPaths = {
+      ...paths([]),
+      crown: (_v, _l, o) => ((seen.gap = o.gapMm), { part: {} as never, vol: {} as never }),
+      rootExit: (_v, _l, _p, _a, _o, _x, o) => (
+        (seen.cone = o?.coneDeg),
+        { dir, bone: [1, 2, 3], lingualCortex: 0 }
+      ),
+      region: (_v, region, o) => {
+        seen.region = region;
+        seen.axis = o.axis;
+        return [pass([0, 0, 1], [1, 0, 1])];
+      },
+    };
+    const host = new FakeHost();
+    host.vol = { spacing: 1 } as never;
+    // 3 mm³ in the way, over the 1 mm³ that yields here.
+    host.crownExit = () => ({
+      sweepMm: 12,
+      blockFraction: 0.01,
+      minBlockVoxels: 8,
+      yieldBoneMm3: 1,
+    });
+    const steps = [
+      step({ kind: 'clear', exitConeDeg: { value: 90, source: 'x' } }),
+      step({ id: 'cut', kind: 'section', tool: 'fissure', plane: 'crown' }),
+    ];
+    const p = new DemoPlayer(host, content(steps), T, ps);
+    const log: string[] = [];
+    for (let t = 0; t < 60 && p.state.step === 0; t += 1 / 30) {
+      host.apply(p.update(1 / 30), 1 / 30);
+      if (log.at(-1) !== p.state.phase) log.push(p.state.phase);
+    }
+    expect(p.state.step).toBe(1);
+    expect(log).toContain('sweep');
+    // The crown starts past the slot of the section bur (its radius, 0.8 mm here).
+    expect(seen.gap).toBe(0.8);
+    expect(seen.cone).toBe(90);
+    expect(seen.region).toEqual([1, 2, 3]);
+    // The ball comes down the way the crown will leave.
+    expect(seen.axis).toEqual([-0, -1, -0]);
+    expect(host.tools).toEqual(['ball-2.3']);
+  });
+
+  it('crown way: says so and goes on when the bone in the way yields to the luxation', () => {
+    let planned = 0;
+    const ps: DemoPaths = {
+      ...paths([]),
+      crown: () => ({ part: {} as never, vol: {} as never }),
+      rootExit: () => ({ dir: [0, 1, 0], bone: [1], lingualCortex: 0 }),
+      region: () => (planned++, [pass([0, 0, 1])]),
+    };
+    const host = new FakeHost();
+    host.vol = { spacing: 0.25 } as never;
+    const p = new DemoPlayer(host, content([step({ kind: 'clear' })]), T, ps);
+    p.update(1 / 30);
+    expect(p.state.note).toMatch(/céder à la luxation/);
+    run(host, p, 10, 1 / 30);
+    expect(planned).toBe(0);
+    expect(p.state.status).toBe('done');
   });
 
   it('root: stops with the reason when no way out is free', () => {

@@ -65,9 +65,23 @@
       }
     },
     {
+      "id": "crown-way",
+      "kind": "clear",
+      "title": "4. Dégagement de la sortie de la couronne",
+      "caption": "Fraise boule sous irrigation. Avant de couper la dent, on enlève l'os qui gênerait la sortie de la couronne. Ainsi, une fois séparée, la couronne sortira sans nouveau fraisage.",
+      "source": "Binya 9/12/2026 (tout le fraisage osseux avant la section de la couronne) ; chemin de sortie choisi comme pour le retrait de la couronne (question 67) ; l'os qui cède à la luxation est laissé (question 68)",
+      "tool": "ball-2.3",
+      "irrigation": true,
+      "view": "access",
+      "exitConeDeg": {
+        "value": 90,
+        "source": "comme l'étape « Retrait de la couronne » (question 67)"
+      }
+    },
+    {
       "id": "crown-section",
       "kind": "section",
-      "title": "4. Section de la couronne",
+      "title": "5. Section de la couronne",
       "caption": "Fraise Zekrya dans le plan de la ligne cervicale (disque violet des repères). Le trait part du vestibulaire et s'arrête à environ 1 mm de la face linguale de la dent.",
       "source": "Plan : question 31 ; 1 mm laissé côté lingual : Binya 7/12/2026 ; spec §5 étape 4",
       "tool": "fissure",
@@ -82,7 +96,7 @@
     {
       "id": "crown-fracture",
       "kind": "fracture",
-      "title": "5. Fracture contrôlée",
+      "title": "6. Fracture contrôlée",
       "caption": "Le syndesmotome est glissé dans le trait puis tourné : le pont lingual d'1 mm cède, et la couronne est séparée sans fraiser du côté lingual.",
       "source": "Spec §5 étape 4 ; épaisseur que la lame peut fracturer : question 32 ; syndesmotome pour la séparation : Binya 6/12/2026",
       "tool": "syndesmotome-straight",
@@ -92,7 +106,7 @@
     {
       "id": "crown-luxation",
       "kind": "luxate",
-      "title": "6. Luxation de la couronne",
+      "title": "7. Luxation de la couronne",
       "caption": "L'élévateur droit est glissé dans le trait de section, entre la couronne et les racines, puis tourné : la couronne devient mobile, les racines restent en place.",
       "source": "Séquence 50 b ; élévateur pour la luxation : Binya 6/12/2026 ; élévateur dans le trait, la gouttière vestibulaire ayant été abaissée : Binya 8/12/2026 (question 62)",
       "tool": "elevator-straight",
@@ -103,9 +117,9 @@
     {
       "id": "crown-extract",
       "kind": "extract",
-      "title": "7. Retrait de la couronne",
-      "caption": "La couronne est coincée sous le bombé distal de la 37 : elle sort vers le vestibulaire. L'os vestibulaire sur son chemin est d'abord fraisé à la fraise boule, puis davier à racines (mors fins), traction vers le vestibulaire.",
-      "source": "Séquence 50 b ; davier pour une couronne séparée : question 49 ; sortie vestibulaire : Binya 9/12/2026 (question 67) ; couronne encore bloquée : Binya 7/12/2026",
+      "title": "8. Retrait de la couronne",
+      "caption": "La couronne est coincée sous le bombé distal de la 37 : elle sort vers le vestibulaire, par le chemin dégagé à l'étape 4. Davier à racines (mors fins), traction vers le vestibulaire.",
+      "source": "Séquence 50 b ; davier pour une couronne séparée : question 49 ; sortie vestibulaire : Binya 9/12/2026 (question 67) ; couronne encore bloquée : Binya 7/12/2026 ; os fraisé avant la section (étape 4) : Binya 9/12/2026",
       "tool": "forceps-roots",
       "irrigation": true,
       "view": "access",
@@ -121,7 +135,7 @@
     {
       "id": "roots-section",
       "kind": "section",
-      "title": "8. Séparation des racines",
+      "title": "9. Séparation des racines",
       "caption": "Fraise Zekrya dans le plan entre les racines (disque orange des repères), coupée sur toute l'épaisseur : le trait est dans la longueur de la racine, le nerf lingual n'est pas concerné. Le trait reste à distance du canal.",
       "source": "Plan : question 50 b ; coupe sur toute l'épaisseur : Binya 7/12/2026",
       "tool": "fissure",
@@ -133,7 +147,7 @@
     {
       "id": "distal-root-luxation",
       "kind": "luxate",
-      "title": "9. Luxation de la racine distale",
+      "title": "10. Luxation de la racine distale",
       "caption": "L'élévateur droit est appliqué sur la face distale de la racine distale, entre l'os et la racine, puis tourné : la racine distale devient mobile.",
       "source": "Binya 8/12/2026 ; mesures de la question 66 (racines séparées : la distale d'abord dans son axe, puis la mésiale basculée vers le distal)",
       "tool": "elevator-straight",
@@ -144,7 +158,7 @@
     {
       "id": "distal-root-extract",
       "kind": "extract",
-      "title": "10. Retrait de la racine distale",
+      "title": "11. Retrait de la racine distale",
       "caption": "Davier à racines, traction dans l'axe de la racine distale. Elle sort presque sans os sur son chemin, et sans toucher la corticale linguale.",
       "source": "Binya 8/12/2026 ; mesures de la question 66 (racines séparées : la distale d'abord dans son axe, puis la mésiale basculée vers le distal)",
       "tool": "forceps-roots",
@@ -155,7 +169,7 @@
     {
       "id": "mesial-root-luxation",
       "kind": "luxate",
-      "title": "11. Luxation de la racine mésiale",
+      "title": "12. Luxation de la racine mésiale",
       "caption": "L'élévateur droit est appliqué sur la face vestibulaire de la racine mésiale, puis tourné : la racine mésiale devient mobile.",
       "source": "Binya 8/12/2026 ; mesures de la question 66 (racines séparées : la distale d'abord dans son axe, puis la mésiale basculée vers le distal)",
       "tool": "elevator-straight",
@@ -166,7 +180,7 @@
     {
       "id": "mesial-root-extract",
       "kind": "extract",
-      "title": "12. Retrait de la racine mésiale",
+      "title": "13. Retrait de la racine mésiale",
       "caption": "La racine mésiale sort basculée vers la place laissée par la racine distale. Le septum osseux sur son chemin est d'abord réduit à la fraise boule, puis davier à racines.",
       "source": "Binya 8/12/2026 ; mesures de la question 66 (racines séparées : la distale d'abord dans son axe, puis la mésiale basculée vers le distal) ; septum réduit à la fraise boule : Binya 8/12/2026",
       "tool": "forceps-roots",

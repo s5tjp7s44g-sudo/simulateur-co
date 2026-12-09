@@ -1,5 +1,10 @@
 /** Content of the reference-gesture demo (`content/demo.json`). */
-export type DemoStepKind = 'trough' | 'bevel' | 'section' | 'fracture' | 'luxate' | 'extract';
+/**
+ * `clear`: the bone in the way out of the crown, still in place, is taken with the ball before
+ * the section (Binya, 9/12/2026).
+ */
+export type DemoStepKind =
+  'trough' | 'bevel' | 'clear' | 'section' | 'fracture' | 'luxate' | 'extract';
 
 export interface Sourced<T> {
   value: T;
@@ -42,7 +47,9 @@ export interface DemoStep {
   root?: 'distal' | 'mesial';
   /** Extraction: widen the trough distally when the crown is blocked by bone. */
   widenOnBlock?: Sourced<boolean>;
-  /** Extract: how far from its own way out the part may be pulled (degrees; default 50). */
+  /**
+   * Extract, clear: how far from its own way out the part may be pulled (degrees; default 50).
+   */
   exitConeDeg?: Sourced<number>;
   /**
    * Roots section: shown instead of the caption when no piece of tooth crosses the plane (the

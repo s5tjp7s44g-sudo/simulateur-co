@@ -4,7 +4,7 @@ import { Label } from '../../src/anatomy/labels';
 import type { Vec3 } from '../../src/anatomy/caseFormat';
 import { partArc } from '../../src/sim/extraction';
 import { crownFrame } from '../../src/demo/paths';
-import { rootExit, rootLeverPoint } from '../../src/demo/roots';
+import { crownBeforeSection, rootExit, rootLeverPoint } from '../../src/demo/roots';
 import { axis, cej, exitParams, info, rootsOut, volume } from './rootsCase';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -103,5 +103,43 @@ describe('way out of a root', () => {
     expect(r.lingualCortex * vol.spacing ** 3).toBeLessThan(0.1);
     // Tipped towards the distal side of its own way out (the 37 is mesial).
     expect(dot(sub(r.dir, arc!.exit), f.distal)).toBeGreaterThan(0.1);
+  });
+});
+
+describe('the crown before its section', () => {
+  it('is the 38 above the cervical plane, taken out of a copy of the volume', () => {
+    const vol = new VoxelVolume(volume);
+    const before = vol.density.slice();
+    const c = crownBeforeSection(vol, l, { gapMm: 0.5 });
+    expect(c.part.voxels).toBeGreaterThan(1000);
+    // The volume itself is not changed.
+    expect(vol.density).toEqual(before);
+    let above = 0;
+    let crownLeft = 0;
+    const [nx, ny] = c.part.dims;
+    for (let n = 0; n < c.part.density.length; n++) {
+      if (!c.part.density[n]) continue;
+      const i = n % nx;
+      const j = Math.floor(n / nx) % ny;
+      const k = Math.floor(n / (nx * ny));
+      const w: Vec3 = [0, 1, 2].map(
+        (q) => c.part.origin[q]! + [i, j, k][q]! * c.part.spacing,
+      ) as Vec3;
+      if (dot(sub(w, f.centre), f.axis) > 0.5 - 1e-9) above++;
+      // Its seat in the copy is empty, the tooth there taken out.
+      const idx = c.vol.index(...vol.worldToVoxel(w));
+      if (c.vol.density[idx]) crownLeft++;
+      expect([Label.Enamel38, Label.Dentin38, Label.Pulp38]).toContain(vol.labels[idx]);
+    }
+    expect(above).toBe(c.part.voxels);
+    expect(crownLeft).toBe(0);
+  });
+
+  it('has a way out the 37 leaves free, before the section is cut (Binya, 9/12/2026)', () => {
+    const vol = new VoxelVolume(volume);
+    const c = crownBeforeSection(vol, l, { gapMm: 0.5 });
+    const r = rootExit(c.vol, l, c.part, null, [], exitParams, { coneDeg: 90 });
+    expect(r).not.toBeNull();
+    expect(r!.lingualCortex * vol.spacing ** 3).toBeLessThan(0.1);
   });
 });

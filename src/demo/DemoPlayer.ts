@@ -20,7 +20,7 @@ import {
   type PathPoint,
 } from './paths';
 import { bevelForBall, headRegion, regionPasses, type HeadShape } from './region';
-import { rootExit, rootLeverPoint } from './roots';
+import { crownBeforeSection, rootExit, rootLeverPoint } from './roots';
 import type { LuxatedPart } from '../sim/luxation';
 import type { PartArc } from '../sim/extraction';
 import type { DemoContent, DemoStep } from './types';
@@ -69,6 +69,13 @@ export interface DemoHost {
   luxated(): number;
   /** Centre of the first luxated part not extracted. */
   partCentre(): Vec3 | null;
+  /** The extraction's settings for the crown (what yields to its luxation, question 68). */
+  crownExit(): {
+    sweepMm: number;
+    blockFraction: number;
+    minBlockVoxels: number;
+    yieldBoneMm3?: number;
+  };
   /** The freest way out of that part for forceps held along `axis` (across their handle). */
   pullFor(axis: Vec3): Vec3 | null;
   /** That part, its curve, the other luxated parts, and the extraction's settings. */
@@ -115,6 +122,7 @@ export interface DemoPaths {
   bevel: typeof bevelForBall;
   lever: typeof rootLeverPoint;
   rootExit: typeof rootExit;
+  crown: typeof crownBeforeSection;
 }
 export const defaultPaths: DemoPaths = {
   trough: troughPasses,
@@ -128,6 +136,7 @@ export const defaultPaths: DemoPaths = {
   bevel: bevelForBall,
   lever: rootLeverPoint,
   rootExit,
+  crown: crownBeforeSection,
 };
 
 export type DemoState = {
@@ -406,6 +415,9 @@ export class DemoPlayer {
       case 'bevel':
         this.queue = [setup(() => this.bevelPasses(s))];
         break;
+      case 'clear':
+        this.queue = [setup(() => this.crownWay(s))];
+        break;
       case 'section':
         // The roots already apart (the crown section went through the furcation): say so.
         if (
@@ -598,47 +610,92 @@ export class DemoPlayer {
     // So little bone that the luxation pushes it aside (question 68): nothing to clear.
     const y = cp.exit.millAboveMm3 ?? cp.exit.yieldBoneMm3;
     const yields = y ? y / h.vol.spacing ** 3 : 0;
-    if (r.bone.length > yields) {
-      const down: Vec3 = [-r.dir[0], -r.dir[1], -r.dir[2]];
-      out.push(
-        {
-          kind: 'setup',
-          tool: this.troughTool(),
-          irrigation: true,
-          view: s.view,
-          then: () => {
-            const radius = h.burRadiusMm() ?? this.troughRadius();
-            const o = { ballRadiusMm: radius, passDepthMm: 1, axis: down };
-            // Only the bone in the way: room made for the head of the contra-angle would more
-            // than double it; a point where the head stops is not planned (reachable). Taken
-            // again (the part still held), the ball is held as the hand comes from the mouth: it
-            // cuts all round, and what is left is where the tilt toward the cheek cannot get.
-            const passes = this.paths.region(h.vol, r.bone, {
-              ...o,
-              ...(again ? { axisAt: (p: Vec3) => h.toolAxisAt(p) } : {}),
-              reachable: (p) => h.reachable(p),
-            });
-            const pts = passes.flatMap((p) => p.points);
-            if (pts.length)
-              h.lookAlong(
-                down,
-                [0, 1, 2].map((q) => pts.reduce((a, p) => a + p.tip[q]!, 0) / pts.length) as Vec3,
-              );
-            // Only the ball's centre cuts: deep in the way out, the walls may stop its last
-            // degrees of tilt, and the point is taken a little off the way-out axis.
-            return passes.map((pass): Action => ({
-              kind: 'pass',
-              pass: { points: pass.points.map((q) => ({ tip: q.tip, axis: q.axis })) },
-              skipStuck: true,
-            }));
-          },
-        },
-        { kind: 'setup', tool: s.tool, irrigation: s.irrigation, view: s.view },
-      );
-    }
+    if (r.bone.length > yields)
+      out.push(this.millWay(r, s.view, again), {
+        kind: 'setup',
+        tool: s.tool,
+        irrigation: s.irrigation,
+        view: s.view,
+      });
     out.push({ kind: 'pull', widen, dir: r.dir });
     return out;
   }
+  /**
+   * The bone in a way out `r`, taken with the ball held against the way out (it comes down the
+   * way the part will leave). Only that bone: room made for the head of the contra-angle would
+   * more than double it; a point where the head stops is not planned (reachable). Taken again
+   * (`again`, the part still held), the ball is held as the hand comes from the mouth: it cuts
+   * all round, and what is left is where the tilt toward the cheek cannot get.
+   */
+  private millWay(
+    r: { dir: Vec3; bone: number[] },
+    view: DemoStep['view'],
+    again: boolean,
+  ): Action {
+    const h = this.host;
+    const down: Vec3 = [-r.dir[0], -r.dir[1], -r.dir[2]];
+    return {
+      kind: 'setup',
+      tool: this.troughTool(),
+      irrigation: true,
+      view,
+      then: () => {
+        const radius = h.burRadiusMm() ?? this.troughRadius();
+        const o = { ballRadiusMm: radius, passDepthMm: 1, axis: down };
+        const passes = this.paths.region(h.vol, r.bone, {
+          ...o,
+          ...(again ? { axisAt: (p: Vec3) => h.toolAxisAt(p) } : {}),
+          reachable: (p) => h.reachable(p),
+        });
+        const pts = passes.flatMap((p) => p.points);
+        if (pts.length)
+          h.lookAlong(
+            down,
+            [0, 1, 2].map((q) => pts.reduce((a, p) => a + p.tip[q]!, 0) / pts.length) as Vec3,
+          );
+        // Deep in the way out, a point the ball cannot get to is left (the pull says whether the
+        // bone left still holds the part).
+        return passes.map((pass): Action => ({
+          kind: 'pass',
+          pass: { points: pass.points.map((q) => ({ tip: q.tip, axis: q.axis })) },
+          skipStuck: true,
+        }));
+      },
+    };
+  }
+
+  /**
+   * Before the section (Binya, 9/12/2026): the way out of the crown still in place is chosen as
+   * for its extraction (question 67), and the bone in it taken with the ball now, so that the
+   * crown, once apart, comes out without more drilling. Bone that yields to the luxation is left
+   * (question 68).
+   */
+  private crownWay(s: DemoStep): Action[] {
+    const h = this.host;
+    const sec = this.content.steps.find((x) => x.kind === 'section' && x.plane !== 'roots');
+    const gap = (sec && h.burRadiusFor(sec.tool)) ?? 0.5;
+    const c = this.paths.crown(h.vol, h.landmarks, { gapMm: gap });
+    const ex = h.crownExit();
+    const r = this.paths.rootExit(
+      c.vol,
+      h.landmarks,
+      c.part,
+      null,
+      [],
+      ex,
+      s.exitConeDeg ? { coneDeg: s.exitConeDeg.value } : {},
+    );
+    if (r)
+      this.exit = { dir: r.dir, boneVoxels: r.bone.length, lingualCortexVoxels: r.lingualCortex };
+    const yields = (ex.yieldBoneMm3 ?? 0) / h.vol.spacing ** 3;
+    if (!r || r.bone.length <= yields) {
+      this.note = r ? ui.demo.crownWayYields : ui.demo.crownWayNone;
+      return [{ kind: 'wait', seconds: NOTE_S }];
+    }
+    const m = this.millWay(r, s.view, false);
+    return m.kind === 'setup' && m.then ? m.then() : [];
+  }
+
   /** Shown instead of the step's caption (the step had nothing to do). */
   private note: string | undefined;
   /** The view has been turned along the handle for this pull. */

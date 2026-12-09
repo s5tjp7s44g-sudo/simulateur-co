@@ -21,6 +21,7 @@ describe('demo content', () => {
       'trough-buccal',
       'trough-distal',
       'buccal-bevel',
+      'crown-way',
       'crown-section',
       'crown-fracture',
       'crown-luxation',
@@ -56,6 +57,11 @@ describe('demo content', () => {
     expect(step('trough-distal').tool).toBe('ball-2.3');
     expect(step('buccal-bevel').tool).toBe('ball-2.3');
     expect(step('buccal-bevel').forStep).toBe('crown-section');
+    // The bone in the crown's way out is taken before the section (Binya, 9/12/2026), as wide
+    // a cone as the crown's extraction looks in.
+    expect(step('crown-way').kind).toBe('clear');
+    expect(step('crown-way').tool).toBe('ball-2.3');
+    expect(step('crown-way').exitConeDeg?.value).toBe(step('crown-extract').exitConeDeg?.value);
     expect(step('crown-section').tool).toBe('fissure');
     expect(step('roots-section').tool).toBe('fissure');
     expect(step('crown-fracture').tool).toBe('syndesmotome-straight');
@@ -65,6 +71,10 @@ describe('demo content', () => {
     expect(step('crown-luxation').leverAt).toBe('crown-slot');
     // Held under the 37: the crown goes out buccally (question 67).
     expect(step('crown-extract').exitConeDeg?.value).toBe(90);
+  });
+
+  it('numbers the titles in order', () => {
+    demo.steps.forEach((s, k) => expect(s.title.startsWith(`${k + 1}. `)).toBe(true));
   });
 
   it('takes the distal root out first, then the mesial one (question 66)', () => {

@@ -883,6 +883,15 @@ export class App {
       },
       luxated: () => this.luxatedParts.filter((lp) => !lp.extracting).length,
       partCentre: () => partCentre(),
+      crownExit: () => {
+        const X = tuning.extraction;
+        return {
+          sweepMm: X.sweepMm.value,
+          blockFraction: X.blockFraction.value,
+          minBlockVoxels: X.minBlockVoxels.value,
+          yieldBoneMm3: X.yieldBoneMm3.value,
+        };
+      },
       pullFor: (axis) => {
         if (!partCentre()) return null;
         // Out along the roots' curve, else towards the viewer: across the handle either way.

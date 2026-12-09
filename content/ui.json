@@ -28,6 +28,8 @@
     "whyShortReach": "la tête du contre-angle bute sur l'os avant la fin du trait : il manque {mm} mm de fraise (question 60)",
     "whyNoProgress": "l'instrument n'avance plus",
     "whyBlocked": "la couronne reste bloquée malgré l'élargissement de la gouttière",
+    "crownWayYields": "Sur ce cas, l'os sur le chemin de sortie de la couronne est assez mince pour céder à la luxation : il n'y a rien à fraiser.",
+    "crownWayNone": "Aucun chemin de sortie de la couronne ne passe sans toucher la 37 : rien n'est fraisé à cette étape.",
     "whyExitBlocked": "la couronne reste bloquée : l'os de son chemin de sortie n'a pas pu être entièrement fraisé",
     "whyRootExitBlocked": "la racine reste bloquée : l'os de son chemin de sortie n'a pas pu être entièrement fraisé",
     "whyRootBlocked": "la racine reste bloquée : pas de sortie libre de la 37, ou l'os de son chemin n'a pas pu être fraisé"

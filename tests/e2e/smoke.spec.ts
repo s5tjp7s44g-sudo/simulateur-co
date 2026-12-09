@@ -673,8 +673,8 @@ test('démo : bouton, légende, commandes', async ({ page, isMobile }) => {
   await expect(bar).toBeVisible();
   await expect(page.locator('#demo-title')).toContainText('Gouttière vestibulaire');
   await expect(page.locator('#demo-source')).not.toBeEmpty();
-  // The demo drives the joysticks, even on desktop with the option unchecked.
-  await expect(page.locator('#joypad')).toBeVisible();
+  // The demo holds the instrument itself (played as an animation): no joysticks.
+  await expect(page.locator('#joypad')).toBeHidden();
   await expect(page.locator('#demo-prev')).toBeDisabled();
   await expect(page.locator('#demo-next')).toBeEnabled();
   await page.locator('#demo-play').click();
@@ -688,7 +688,7 @@ test('démo : bouton, légende, commandes', async ({ page, isMobile }) => {
   await expect(page.locator('#demo-speed')).toHaveAttribute('aria-pressed', 'true');
   // Last step (0-based 11): « Étape suivante » is disabled, at once (before the replay ends).
   test.setTimeout(240_000);
-  await page.goto('/?demo=1&step=11');
+  await page.goto('/?demo=1&step=12');
   await expect(page.locator('#demo-next')).toBeDisabled({ timeout: 180_000 });
   await expect(page.locator('#demo-prev')).toBeEnabled();
 });
@@ -775,11 +775,11 @@ const runDemo = async (page: import('@playwright/test').Page, from = 0) => {
 test('démo complète : geste de référence sans erreur', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'the demo is checked on the phone, where Binya tests');
   test.setTimeout(300_000);
-  // Steps 1–11 run without drawing (the same simulation, faster), the last one is played.
-  const { d, steps } = await runDemo(page, 11);
+  // Steps 1–12 run without drawing (the same simulation, faster), the last one is played.
+  const { d, steps } = await runDemo(page, 12);
   expect(d.demo?.why ?? '').toBe('');
   expect(d.demo?.status).toBe('done');
-  expect(steps.at(-1)).toBe(11);
+  expect(steps.at(-1)).toBe(12);
   expect(d.errors).toEqual([]);
   // The crown, then the distal and the mesial roots.
   expect(d.extracted).toBe(3);

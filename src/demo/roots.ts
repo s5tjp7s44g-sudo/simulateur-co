@@ -7,7 +7,7 @@
  * Pure functions: they read the volume, never change it.
  */
 import type { CaseLandmarks, Vec3 } from '../anatomy/caseFormat';
-import type { VoxelVolume } from '../anatomy/VoxelVolume';
+import { VoxelVolume } from '../anatomy/VoxelVolume';
 import { Label } from '../anatomy/labels';
 import { boneInPath, exitPath, type PartArc } from '../sim/extraction';
 import { TOOTH38_LABELS } from '../sim/fragments';
@@ -189,4 +189,73 @@ export function rootExit(
       if (!best || score < best.score) best = { dir: d, bone, lingualCortex: ling, score };
     }
   return best && { dir: best.dir, bone: best.bone, lingualCortex: best.lingualCortex };
+}
+
+/**
+ * The crown as it will come out, before it is sectioned (Binya, 9/12/2026: the bone in its way
+ * is taken before the section, not after): the 38 more than `gapMm` above the cervical plane, in
+ * its own box, and a copy of the volume with that crown taken out (its seat empty, as once it is
+ * luxated). The volume itself is not changed.
+ */
+export function crownBeforeSection(
+  vol: VoxelVolume,
+  l: CaseLandmarks,
+  o: { gapMm: number },
+): { part: LuxatedPart; vol: VoxelVolume } {
+  const f = crownFrame(l);
+  const h = vol.spacing;
+  const inCrown = new Uint8Array(vol.labels.length);
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-1, -1, -1];
+  for (let k = 0; k < vol.nz; k++)
+    for (let j = 0; j < vol.ny; j++)
+      for (let i = 0; i < vol.nx; i++) {
+        const n = vol.index(i, j, k);
+        if (!isTooth38(vol, n)) continue;
+        const w = vol.voxelToWorld(i, j, k);
+        if (dot(sub(w, f.centre), f.axis) < o.gapMm) continue;
+        inCrown[n] = 1;
+        const ijk = [i, j, k];
+        for (let q = 0; q < 3; q++) {
+          lo[q] = Math.min(lo[q]!, ijk[q]!);
+          hi[q] = Math.max(hi[q]!, ijk[q]!);
+        }
+      }
+  const labels = vol.labels.slice();
+  const density = vol.density.slice();
+  const copy = new VoxelVolume({
+    dims: [vol.nx, vol.ny, vol.nz],
+    spacingMm: h,
+    originMm: vol.origin,
+    labels,
+    density,
+  });
+  const empty = hi[0]! < 0;
+  const dims: Vec3 = empty ? [0, 0, 0] : ([0, 1, 2].map((q) => hi[q]! - lo[q]! + 1) as Vec3);
+  const pl = new Uint8Array(dims[0] * dims[1] * dims[2]);
+  const pd = new Uint8Array(pl.length);
+  let voxels = 0;
+  if (!empty)
+    for (let k = 0; k < dims[2]; k++)
+      for (let j = 0; j < dims[1]; j++)
+        for (let i = 0; i < dims[0]; i++) {
+          const n = vol.index(i + lo[0]!, j + lo[1]!, k + lo[2]!);
+          if (!inCrown[n]) continue;
+          const m = i + dims[0] * (j + dims[1] * k);
+          pl[m] = vol.labels[n] as number;
+          pd[m] = vol.density[n] as number;
+          labels[n] = Label.Air;
+          density[n] = 0;
+          voxels++;
+        }
+  const part: LuxatedPart = {
+    dims,
+    origin: empty ? vol.origin : vol.voxelToWorld(lo[0]!, lo[1]!, lo[2]!),
+    spacing: h,
+    labels: pl,
+    density: pd,
+    voxels,
+    offset: [0, 0, 0],
+  };
+  return { part, vol: copy };
 }
