@@ -880,5 +880,5 @@ test('volet des erreurs : un encart rappelle les erreurs non simulées', async (
     'Déplacement d’un fragment dans l’espace sous-mandibulaire',
     'Ostéotomie excessive / risque de fracture mandibulaire',
   ])
-    await expect(box).toContainText(name.replace('’', "'"));
+    await expect(box).toContainText(name.replaceAll('’', "'"));
 });
