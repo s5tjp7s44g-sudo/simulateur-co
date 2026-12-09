@@ -158,7 +158,11 @@
       "tool": "forceps-roots",
       "root": "mesial",
       "irrigation": true,
-      "view": "access"
+      "view": "access",
+      "widenOnBlock": {
+        "value": true,
+        "source": "Binya 8/12/2026 : septum réduit à la fraise boule ; racine encore retenue par l'os de son chemin de sortie : ce chemin est regardé à nouveau et fraisé (même conduite que pour la couronne, question 67)"
+      }
     }
   ]
 }
