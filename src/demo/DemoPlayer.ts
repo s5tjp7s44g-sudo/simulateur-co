@@ -536,9 +536,9 @@ export class DemoPlayer {
           then: () => {
             const radius = h.burRadiusMm() ?? this.troughRadius();
             const o = { ballRadiusMm: radius, passDepthMm: 1, axis: down };
-            const head = h.headFor(this.troughTool());
-            const region = head ? this.paths.bevel(h.vol, r.bone, { ...o, head }) : r.bone;
-            const passes = this.paths.region(h.vol, region, {
+            // Only the bone in the way: room made for the head of the contra-angle would more
+            // than double it; a point where the head stops is not planned (reachable).
+            const passes = this.paths.region(h.vol, r.bone, {
               ...o,
               reachable: (p) => h.reachable(p),
             });

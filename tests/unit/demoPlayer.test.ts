@@ -612,6 +612,34 @@ describe('demo player', () => {
     expect(reach?.({ tip: [1, 0, 0], axis: AX })).toBe(true);
   });
 
+  it('clearing a way out, takes only the bone in that way (no room made for the head)', () => {
+    let widened = false;
+    let planned: number[] = [];
+    const ps: DemoPaths = {
+      ...paths([]),
+      rootExit: () => ({ dir: [0, 1, 0], bone: [5, 6], lingualCortex: 0 }),
+      bevel: (_v, region) => {
+        widened = true;
+        return [...region, 99];
+      },
+      region: (_v, region) => {
+        planned = region;
+        return [pass([0, 0, 1])];
+      },
+    };
+    const host = new FakeHost();
+    host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
+    const p = new DemoPlayer(
+      host,
+      content([step({ kind: 'extract', tool: 'forceps-roots', root: 'distal' })]),
+      T,
+      ps,
+    );
+    run(host, p, 2, 1 / 30);
+    expect(widened).toBe(false);
+    expect(planned).toEqual([5, 6]);
+  });
+
   it('root: stops with the reason when no way out is free', () => {
     const host = new FakeHost();
     host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
