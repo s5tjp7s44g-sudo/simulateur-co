@@ -537,9 +537,12 @@ export class DemoPlayer {
             const radius = h.burRadiusMm() ?? this.troughRadius();
             const o = { ballRadiusMm: radius, passDepthMm: 1, axis: down };
             // Only the bone in the way: room made for the head of the contra-angle would more
-            // than double it; a point where the head stops is not planned (reachable).
+            // than double it; a point where the head stops is not planned (reachable). The ball
+            // cuts all round: it is held as the hand comes from the mouth, not along the way out
+            // (from the cheek, the tilt cannot get there).
             const passes = this.paths.region(h.vol, r.bone, {
               ...o,
+              axisAt: (p) => h.toolAxisAt(p),
               reachable: (p) => h.reachable(p),
             });
             const pts = passes.flatMap((p) => p.points);

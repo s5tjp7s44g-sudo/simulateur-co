@@ -678,6 +678,30 @@ describe('demo player', () => {
     expect(planned).toEqual([5, 6]);
   });
 
+  it('clearing a way out, holds the ball as the hand comes from the mouth at each point', () => {
+    let axisAt: ((p: Vec3) => Vec3) | undefined;
+    const ps: DemoPaths = {
+      ...paths([]),
+      rootExit: () => ({ dir: [0, 0, 1], bone: [5, 6], lingualCortex: 0 }),
+      region: (_v, _r, o) => {
+        axisAt = o.axisAt;
+        return [pass([0, 0, 1])];
+      },
+    };
+    const host = new FakeHost();
+    host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
+    host.toolAxisAt = () => [0.6, 0, -0.8];
+    const p = new DemoPlayer(
+      host,
+      content([step({ kind: 'extract', tool: 'forceps-roots', root: 'distal' })]),
+      T,
+      ps,
+    );
+    run(host, p, 2, 1 / 30);
+    // Not the way-out axis itself (the hand cannot come from the cheek): the ball cuts all round.
+    expect(axisAt?.([1, 2, 3])).toEqual([0.6, 0, -0.8]);
+  });
+
   it('clearing a way out, leaves the rest of a pass whose point is out of reach', () => {
     const far = pass(...Array.from({ length: 10 }, (_, k) => [60 + k, 0, 1] as Vec3));
     const ps: DemoPaths = {
