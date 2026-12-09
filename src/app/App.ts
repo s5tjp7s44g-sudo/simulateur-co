@@ -78,6 +78,9 @@ export interface AppDebug {
   meshingMs?: number;
   camera?: ConstrainedCamera;
   removedMm3?: number;
+  /** Of it, bone and tooth 38 (mm³; demo diagnosis). */
+  removedBoneMm3?: number;
+  removedToothMm3?: number;
   errors?: ErrorRecord[];
   reminders?: ReminderEvent[];
   remeshMs?: number;
@@ -242,6 +245,8 @@ export class App {
   private burDrawn: BurPose | null = null;
   private settleCache: { key: string; pose: BurPose } | null = null;
   private removedTotal = 0;
+  private removedBone = 0;
+  private removedTooth = 0;
   private dirtyBox: VoxelBox | null = null;
   private dirtyGroups = new Set<number>();
   private meshing = false;
@@ -1664,6 +1669,10 @@ export class App {
       if (TOOTH38_TISSUE.has(label)) tooth += v;
     });
     this.removedTotal += total;
+    this.removedBone += bone;
+    this.removedTooth += tooth;
+    this.debug.removedBoneMm3 = this.removedBone;
+    this.debug.removedToothMm3 = this.removedTooth;
     this.cutting = total > 0;
     if (this.joyOn) this.joypad.setCutting(this.cutting);
     this.dirtyBox = unionBox(this.dirtyBox, r.changed);

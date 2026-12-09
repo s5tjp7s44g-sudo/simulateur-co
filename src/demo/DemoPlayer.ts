@@ -167,6 +167,8 @@ const NEAR_MM = 0.5;
 const GRIP_NEAR_MM = 1.5;
 /** Ball clearing a way out: tilt short of the way-out axis that will do (only the centre cuts). */
 const CLEAR_NEAR_RAD = (15 * Math.PI) / 180;
+/** Ball clearing a way out: time without progress after which a point is left (s). */
+const SKIP_STUCK_S = 2;
 /**
  * The forceps pull across their handle: a handle a little off the right angle to the way out
  * still pulls within this angle of it (the App drags along the way out, less its handle part).
@@ -536,7 +538,10 @@ export class DemoPlayer {
             const o = { ballRadiusMm: radius, passDepthMm: 1, axis: down };
             const head = h.headFor(this.troughTool());
             const region = head ? this.paths.bevel(h.vol, r.bone, { ...o, head }) : r.bone;
-            const passes = this.paths.region(h.vol, region, o);
+            const passes = this.paths.region(h.vol, region, {
+              ...o,
+              reachable: (p) => h.reachable(p),
+            });
             const pts = passes.flatMap((p) => p.points);
             if (pts.length)
               h.lookAlong(
@@ -756,6 +761,8 @@ export class DemoPlayer {
     const pts = a.pass.points;
     const t = this.resolve(pts[Math.min(this.idx, pts.length - 1)] as PathPoint);
     const h = this.host;
+    if (a.skipStuck && this.phase !== 'release' && this.stillS >= SKIP_STUCK_S)
+      return this.skipPoint(pts);
     switch (this.phase) {
       case 'approach': {
         const r = this.approach(t, dt, NEAR_MM, a.nearRad ?? NEAR_RAD);

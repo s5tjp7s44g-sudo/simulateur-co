@@ -568,6 +568,50 @@ describe('demo player', () => {
     expect(p.state.status).toBe('done');
   });
 
+  it('clearing a way out, gives up on a point out of reach within a few seconds', () => {
+    const ps: DemoPaths = {
+      ...paths([]),
+      rootExit: () => ({ dir: [0, 1, 0], bone: [1], lingualCortex: 0 }),
+      region: () => [pass([60, 0, 1]), pass([61, 0, 1]), pass([62, 0, 1]), pass([63, 0, 1])],
+    };
+    const host = new FakeHost();
+    host.canHover = (x) => x <= 30;
+    host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
+    const p = new DemoPlayer(
+      host,
+      content([step({ kind: 'extract', tool: 'forceps-roots', root: 'distal' })]),
+      T,
+      ps,
+    );
+    // Four points out of reach: with the 8 s of a stall each, this would take over 30 s.
+    run(host, p, 20, 1 / 30);
+    expect(p.state.status).toBe('done');
+  });
+
+  it('clearing a way out, plans only points the instrument can reach', () => {
+    let reach: ((p: { tip: Vec3; axis: Vec3 }) => boolean) | undefined;
+    const ps: DemoPaths = {
+      ...paths([]),
+      rootExit: () => ({ dir: [0, 1, 0], bone: [1], lingualCortex: 0 }),
+      region: (_v, _r, o) => {
+        reach = o.reachable;
+        return [pass([0, 0, 1])];
+      },
+    };
+    const host = new FakeHost();
+    host.reachable = ((q: { tip: Vec3 }) => q.tip[0] < 5) as never;
+    host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
+    const p = new DemoPlayer(
+      host,
+      content([step({ kind: 'extract', tool: 'forceps-roots', root: 'distal' })]),
+      T,
+      ps,
+    );
+    run(host, p, 2, 1 / 30);
+    expect(reach?.({ tip: [9, 0, 0], axis: AX })).toBe(false);
+    expect(reach?.({ tip: [1, 0, 0], axis: AX })).toBe(true);
+  });
+
   it('root: stops with the reason when no way out is free', () => {
     const host = new FakeHost();
     host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
