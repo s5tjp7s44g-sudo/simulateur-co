@@ -678,6 +678,37 @@ describe('demo player', () => {
     expect(planned).toEqual([5, 6]);
   });
 
+  it('clearing a way out: no ball when the bone left in it yields to the luxation (question 68)', () => {
+    let planned = 0;
+    const ps: DemoPaths = {
+      ...paths([]),
+      // 3 voxels of 0.25 mm: 0.05 mm³, under the 1 mm³ that yields.
+      rootExit: () => ({ dir: [0, 1, 0], bone: [5, 6, 7], lingualCortex: 0 }),
+      region: () => {
+        planned++;
+        return [pass([0, 0, 1])];
+      },
+    };
+    const host = new FakeHost();
+    host.vol = { spacing: 0.25 } as never;
+    host.currentPart = () => ({
+      part: {} as never,
+      arc: null,
+      others: [],
+      exit: { sweepMm: 12, blockFraction: 0.01, minBlockVoxels: 8, yieldBoneMm3: 1 },
+    });
+    const p = new DemoPlayer(
+      host,
+      content([step({ id: 'crown-extract', kind: 'extract', tool: 'forceps-roots' })]),
+      T,
+      ps,
+    );
+    run(host, p, 120, 1 / 30);
+    expect(p.state.status).toBe('done');
+    expect(planned).toBe(0);
+    expect(host.tools).toEqual(['forceps-roots']);
+  });
+
   it('clearing a way out again, holds the ball as the hand comes from the mouth', () => {
     const axes: (((p: Vec3) => Vec3) | undefined)[] = [];
     const ps: DemoPaths = {

@@ -415,6 +415,7 @@ export class App {
           sweepMm: X.sweepMm.value,
           blockFraction: X.blockFraction.value,
           minBlockVoxels: X.minBlockVoxels.value,
+          yieldBoneMm3: X.yieldBoneMm3.value,
           ignoreBone,
           arc: lp.arc,
         },
@@ -985,6 +986,7 @@ export class App {
             sweepMm: X.sweepMm.value,
             blockFraction: X.blockFraction.value,
             minBlockVoxels: X.minBlockVoxels.value,
+            yieldBoneMm3: X.yieldBoneMm3.value,
           },
         };
       },
@@ -1850,6 +1852,7 @@ export class App {
         sweepMm: X.sweepMm.value,
         blockFraction: X.blockFraction.value,
         minBlockVoxels: X.minBlockVoxels.value,
+        yieldBoneMm3: X.yieldBoneMm3.value,
         arc: lp.arc,
       });
       if (r.status === 'blocked') {

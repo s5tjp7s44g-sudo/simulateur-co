@@ -228,6 +228,10 @@
       "value": 8,
       "source": "réglage : nombre minimal de voxels qui butent pour bloquer le fragment"
     },
+    "yieldBoneMm3": {
+      "value": 12,
+      "source": "Binya 9/12/2026 (question 68) : les quelques mm³ d'os restant sur le trajet du fragment cèdent à la luxation (dilatation de l'alvéole) ; valeur arrondie au-dessus des ~11 mm³ mesurés sur la sortie vestibulaire de la couronne"
+    },
     "graspMm": {
       "value": 1.5,
       "source": "réglage : distance maximale entre les mors du davier et le fragment saisi"

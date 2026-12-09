@@ -231,6 +231,11 @@ export interface ExitParams {
   blockFraction: number;
   /** …and at least this many (one-voxel grazes are rounding, not undercuts). */
   minBlockVoxels: number;
+  /**
+   * Bone the luxation pushes aside (mm³): a part whose path meets no more bone than this comes
+   * out, the socket dilated (Binya, 9/12/2026, question 68). Absent: none.
+   */
+  yieldBoneMm3?: number;
   /** Ignore the bone: would the part come out once the bone in the way is removed? */
   ignoreBone?: boolean;
   /** The part's own curve, if any: it turns while it comes out (see PartArc). */
@@ -318,6 +323,9 @@ export function exitPath(
   const surf = partSurface(part);
   const limit = Math.max(p.minBlockVoxels, p.blockFraction * surf.length);
   const step = vol.spacing / 2;
+  // The bone met so far, each voxel once: while it is no more than yields, it does not hold.
+  const yieldVoxels = (p.yieldBoneMm3 ?? 0) / vol.spacing ** 3;
+  const boneMet = new Set<number>();
   for (let s = step; s <= p.sweepMm; s += step) {
     const move = arcMove(p.arc ?? null, dir, s);
     const at0: Vec3 = [0, 0, 0];
@@ -332,6 +340,7 @@ export function exitPath(
         const idx = vol.index(i, j, k);
         if ((vol.density[idx] as number) > SOLID) by = obstacleOf(vol.labels[idx] as number);
         if (by === 'bone' && p.ignoreBone) by = null;
+        if (by === 'bone' && yieldVoxels > 0) boneMet.add(idx);
       }
       if (!by) for (const o of others) if (partSolidAt(o.part, w, o.offset)) by = 'tooth38';
       if (by) {
@@ -342,6 +351,7 @@ export function exitPath(
         c[2] += w[2];
       }
     }
+    if (yieldVoxels > 0 && boneMet.size <= yieldVoxels) hits.bone = 0;
     const by = (Object.keys(hits) as Obstacle[]).reduce((a, b) => (hits[b] > hits[a] ? b : a));
     // Each obstacle on its own: grazes of several structures do not add up to an undercut.
     if (hits[by] > limit) {

@@ -91,7 +91,12 @@ export function rootExit(
   part: LuxatedPart,
   arc: PartArc | null,
   others: readonly { part: LuxatedPart; offset: Vec3 }[],
-  p: { sweepMm: number; blockFraction: number; minBlockVoxels: number },
+  p: {
+    sweepMm: number;
+    blockFraction: number;
+    minBlockVoxels: number;
+    yieldBoneMm3?: number;
+  },
   o: { coneDeg?: number } = {},
 ): { dir: Vec3; bone: number[]; lingualCortex: number } | null {
   const cone = o.coneDeg ?? 50;

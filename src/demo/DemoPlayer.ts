@@ -85,7 +85,12 @@ export interface DemoHost {
     part: LuxatedPart;
     arc: PartArc | null;
     others: { part: LuxatedPart; offset: Vec3 }[];
-    exit: { sweepMm: number; blockFraction: number; minBlockVoxels: number };
+    exit: {
+      sweepMm: number;
+      blockFraction: number;
+      minBlockVoxels: number;
+      yieldBoneMm3?: number;
+    };
   } | null;
   extractions(): { count: number; last: string | null };
   errors(): number;
@@ -525,7 +530,10 @@ export class DemoPlayer {
     }
     this.exit = { dir: r.dir, boneVoxels: r.bone.length, lingualCortexVoxels: r.lingualCortex };
     const out: Action[] = [];
-    if (r.bone.length) {
+    // So little bone that the luxation pushes it aside (question 68): nothing to clear.
+    const y = cp.exit.yieldBoneMm3;
+    const yields = y ? y / h.vol.spacing ** 3 : 0;
+    if (r.bone.length > yields) {
       const down: Vec3 = [-r.dir[0], -r.dir[1], -r.dir[2]];
       out.push(
         {

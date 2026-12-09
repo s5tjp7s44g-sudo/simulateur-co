@@ -117,6 +117,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
       - considérer que ces quelques mm³ d'os cèdent à la luxation (dilatation de l'alvéole) ;
       - fraiser au contact de la 37 ;
       - autre chose.
+    - **Réponse de Binya (9/12/2026)** : ces quelques mm³ cèdent à la luxation (dilatation de l'alvéole). Dans le modèle d'extraction, jusqu'à 12 mm³ d'os sur le trajet d'un fragment ne le retiennent plus (`content/tuning.json`, `extraction.yieldBoneMm3`), pour la démo comme pour l'opérateur. Les 12 mm³ arrondissent au-dessus des ~11 mm³ mesurés : à confirmer.
 
 ## Reste de la liste §14 (pas encore utilisé)
 

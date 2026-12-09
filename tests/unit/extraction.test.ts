@@ -85,6 +85,18 @@ describe('extraction with forceps: exit path of a luxated part', () => {
     }
   });
 
+  it('comes out when the little bone in its way yields to the luxation (Binya, question 68)', () => {
+    const vol = socket(true);
+    const part = luxated(vol);
+    const mm3 = boneInPath(vol, part, up, exitParams).bone.length * H ** 3;
+    expect(exitPath(vol, part, up, [], { ...exitParams, yieldBoneMm3: mm3 + 0.01 })).toEqual({
+      status: 'free',
+    });
+    // More bone than yields: still held by it.
+    const r = exitPath(vol, part, up, [], { ...exitParams, yieldBoneMm3: mm3 / 2 });
+    expect(r).toMatchObject({ status: 'blocked', by: 'bone' });
+  });
+
   it('is blocked by another luxated part in the way', () => {
     const vol = socket();
     const part = luxated(vol);
