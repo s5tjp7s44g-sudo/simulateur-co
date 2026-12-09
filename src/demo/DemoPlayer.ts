@@ -161,6 +161,8 @@ type Action =
       count: () => number;
       /** Done, but to be done again (another turn, elsewhere: `target` says where). */
       again?: () => boolean;
+      /** Aimed once in, where hovering refuses the tilt (a blade on the ligament of a root). */
+      aimIn?: boolean;
     }
   /** `dir`: the way out chosen (roots); else the part's own way out, as the App finds it. */
   | { kind: 'pull'; widen: boolean; dir?: Vec3 }
@@ -497,6 +499,7 @@ export class DemoPlayer {
             target,
             count: () => h.luxated(),
             done: (b) => h.luxated() > b,
+            aimIn: at === 'distal-root' || at === 'mesial-root',
           },
         ];
         break;
@@ -701,6 +704,7 @@ export class DemoPlayer {
     dt: number,
     nearMm = NEAR_MM,
     nearRad = NEAR_RAD,
+    aimIn = false,
   ): DemoInputs | 'reached' {
     const t = this.resolve(t0);
     this.target = t;
@@ -733,6 +737,17 @@ export class DemoPlayer {
     // the last degrees of tilt. Put the instrument down there: the press steers the rest of the
     // way, the instrument held (the App lets it move pressed).
     if (hand && axis && tiltErr <= nearRad && this.stillS >= AIM_STUCK_S) {
+      const q: Vec3 = [0, 1, 2].map(
+        (i) => hand[i]! + axis[i]! * dot(sub(t.tip, hand), axis),
+      ) as Vec3;
+      if (len(sub(t.tip, q)) <= nearMm) {
+        this.moveFirst = false;
+        return 'reached';
+      }
+    }
+    // A blade that aims once in (`aimIn`): over the point as near as hovering goes, the tilt
+    // that hovering refuses there is made with the blade in.
+    if (aimIn && hand && axis && this.stillS >= AIM_STUCK_S) {
       const q: Vec3 = [0, 1, 2].map(
         (i) => hand[i]! + axis[i]! * dot(sub(t.tip, hand), axis),
       ) as Vec3;
@@ -919,7 +934,9 @@ export class DemoPlayer {
       case 'approach': {
         const t = a.target();
         if (!t) return this.stall(ui.demo.whyNoProgress);
-        const r = this.approach(t, dt);
+        // On a root, the blade rests on the ligament round it where hovering may not tilt: it
+        // is aimed once in (the App lets an instrument pressed in tilt).
+        const r = this.approach(t, dt, NEAR_MM, NEAR_RAD, a.aimIn === true);
         if (r !== 'reached') return r;
         this.before = a.count();
         this.go('lever');
@@ -929,6 +946,20 @@ export class DemoPlayer {
         if (a.done(this.before)) {
           this.go('release');
           return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
+        }
+        const t = a.aimIn ? a.target() : null;
+        if (t) {
+          const tilt = this.host.tiltError(t.axis);
+          const err = Math.hypot(tilt[0], tilt[1]);
+          if (err < this.aimBest - 1e-3) {
+            this.aimBest = err;
+            this.aimStuckS = 0;
+          } else this.aimStuckS += dt;
+          if (err > REACH_RAD && this.aimStuckS <= AIM_STUCK_S) {
+            const T = this.tuning;
+            const aim = aimStick(tilt, { tiltRadPerS: T.tiltRadPerS, dt, deadZone: T.deadZone });
+            return { move: [0, 0], aim, action: true, depthMm: this.depth };
+          }
         }
         this.stillS += dt;
         if (this.stillS >= this.content.stallSeconds.value)

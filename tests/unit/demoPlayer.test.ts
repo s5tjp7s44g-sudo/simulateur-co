@@ -486,6 +486,25 @@ describe('demo player', () => {
     expect(handAxis).toEqual(host.toolAxisAt());
   });
 
+  it('luxate: on a root where hovering cannot tilt, aims the blade once it is in, then turns', () => {
+    const host = new FakeHost();
+    // Hovering, the blade rests on the ligament a few tenths off the point and cannot tilt
+    // there; in (pressed), it tilts freely. The root comes loose with the blade as wanted.
+    host.wantTilt = [0.5, 0];
+    host.canTilt = () => host.pressed;
+    host.canHover = (x) => x >= 0.25;
+    host.luxated = () => (host.pressed && Math.abs(host.tilt[0] - 0.5) < 0.05 ? 1 : 0);
+    const ps: DemoPaths = { ...paths([]), lever: () => ({ tip: [0, 0, 2], axis: AX }) };
+    const p = new DemoPlayer(
+      host,
+      content([step({ kind: 'luxate', tool: 'elevator-straight', leverAt: 'mesial-root' })]),
+      T,
+      ps,
+    );
+    run(host, p, 30, 1 / 60);
+    expect(p.state.status).toBe('done');
+  });
+
   it('root: takes the bone in its way with the ball, then pulls along its way out', () => {
     const dir: Vec3 = [0.6, 0.8, 0];
     const seen: { region?: number[]; axis?: Vec3 } = {};
