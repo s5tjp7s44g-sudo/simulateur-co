@@ -48,6 +48,7 @@ import { buildWatchMask, crownOnly } from '../sim/lingualMasks';
 import { luxate, type LuxatedPart } from '../sim/luxation';
 import {
   exitPath,
+  boneInPath,
   partArc,
   partNear,
   pullAcrossHandle,
@@ -104,6 +105,8 @@ export interface AppDebug {
     dir: Vec3,
     ignoreBone?: boolean,
   ) => { status: string; by?: string; atMm?: number; at?: Vec3 } | null;
+  /** Bone in the way of luxated part `i` pulled along `dir`: voxel centres (diagnosis). */
+  boneInWay?: (i: number, dir: Vec3) => Vec3[] | null;
   /** Simulated time (s). */
   simTime?: number;
   /** Where the instrument is held on screen (mouse, touch or joysticks). */
@@ -416,6 +419,25 @@ export class App {
           arc: lp.arc,
         },
       );
+    };
+    this.debug.boneInWay = (i, dir) => {
+      const lp = this.luxatedParts.filter((o) => !o.extracting)[i];
+      const vol = this.vol;
+      if (!lp || !vol) return null;
+      const { bone } = boneInPath(vol, lp.part, dir, {
+        sweepMm: tuning.extraction.sweepMm.value,
+        arc: lp.arc,
+      });
+      return bone.map((n): Vec3 => {
+        const x = n % vol.nx;
+        const y = Math.floor(n / vol.nx) % vol.ny;
+        const z = Math.floor(n / (vol.nx * vol.ny));
+        return [
+          vol.origin[0] + x * vol.spacing,
+          vol.origin[1] + y * vol.spacing,
+          vol.origin[2] + z * vol.spacing,
+        ];
+      });
     };
     this.debug.partExits = () =>
       this.luxatedParts.filter((lp) => !lp.extracting).map((lp) => lp.arc?.exit ?? null);

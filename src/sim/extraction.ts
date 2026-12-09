@@ -119,11 +119,15 @@ function solve3(a: number[], b: Vec3): Vec3 | null {
   return [col(0), col(1), col(2)];
 }
 
+/** Share of a part below the cervical plane for it to be a root (or carry one) to follow. */
+const ROOT_FRACTION = 0.3;
+
 /**
  * Curve of the root portion of a part (below the cervical plane of the tooth, `cej` and the
  * occlusal unit `toothAxis`): centroids of 0.5 mm slices across the tooth axis, fitted with a
- * parabola. Null for a part with less than `minRootMm` of root (a crown fragment) or straight
- * roots: it slides out.
+ * parabola. Null for a part with less than `minRootMm` of root, or with less than 30 % of it
+ * below that plane (a crown fragment, even cut obliquely: its edge is not a root to follow), or
+ * straight roots: it slides out.
  */
 export function partArc(
   part: LuxatedPart,
@@ -137,6 +141,8 @@ export function partArc(
   const e2 = crossV(a, e1);
   const BIN = 0.5;
   const bins = new Map<number, { n: number; s: number; q1: number; q2: number }>();
+  let solid = 0;
+  let below = 0;
   const [nx, ny, nz] = part.dims;
   for (let k = 0; k < nz; k++)
     for (let j = 0; j < ny; j++)
@@ -148,7 +154,9 @@ export function partArc(
           part.origin[2] + k * part.spacing - cej[2],
         ];
         const s = dot3(d, a);
+        solid++;
         if (s < 0) continue;
+        below++;
         const b = Math.floor(s / BIN);
         const e = bins.get(b) ?? { n: 0, s: 0, q1: 0, q2: 0 };
         e.n++;
@@ -163,7 +171,7 @@ export function partArc(
     q1: e.q1 / e.n,
     q2: e.q2 / e.n,
   }));
-  if (rows.length < 3) return null;
+  if (rows.length < 3 || below < ROOT_FRACTION * solid) return null;
   const s0 = Math.min(...rows.map((r) => r.s));
   const s1 = Math.max(...rows.map((r) => r.s));
   if (s1 - s0 < minRootMm) return null;

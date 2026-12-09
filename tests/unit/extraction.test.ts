@@ -176,6 +176,34 @@ describe('extraction of a curved root (Binya, question 51: it follows its curve)
     });
   });
 
+  it('a crown cut obliquely (a thin edge below the cervical plane) slides straight', () => {
+    // A 6 mm crown above the cervical plane, with a 5 mm edge below it on one side, as an
+    // oblique section leaves: the edge is not a root to follow.
+    const n = 96;
+    const pd = new Uint8Array(n * n * n);
+    for (let k = 0; k < n; k++)
+      for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++) {
+          const x = i * H;
+          const y = j * H;
+          const z = k * H;
+          const s = 15.5 - y;
+          const inCrown = s < 0 && s > -6 && Math.hypot(x - 10, z - 12) < 4;
+          const inEdge = s >= 0 && s < 5 && x > 13 && x < 13.75 + s * 0.1 && Math.abs(z - 12) < 2;
+          if (inCrown || inEdge) pd[i + n * (j + n * k)] = 255;
+        }
+    const part: LuxatedPart = {
+      dims: [n, n, n],
+      origin: [0, 0, 0],
+      spacing: H,
+      labels: new Uint8Array(pd.length).fill(Label.Dentin38),
+      density: pd,
+      voxels: pd.reduce((a, v) => a + (v ? 1 : 0), 0),
+      offset: [0, 0, 0],
+    };
+    expect(partArc(part, cej, up)).toBeNull();
+  });
+
   it('a crown fragment (no root below the cervical plane) slides straight', () => {
     const vol = socket();
     const part = luxated(vol);
