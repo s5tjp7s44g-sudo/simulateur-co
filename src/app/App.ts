@@ -879,6 +879,7 @@ export class App {
       landmarks,
       // The camera's access axis points out of the mouth; the instruments go the other way.
       accessAxis: acc.map((x) => -x / al) as Vec3,
+      reachRad: () => (tuning.camera.accessConeDeg.value * Math.PI) / 180 + this.tools.maxTilt,
       burRadiusMm: () => this.tools.bur?.shape.radius ?? null,
       burRadiusFor: (id) => {
         const b = BURS.find((x) => x.id === id);

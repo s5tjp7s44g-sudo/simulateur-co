@@ -40,6 +40,11 @@ export interface DemoHost {
   landmarks: CaseLandmarks;
   /** Direction of advance of the instruments into the tissue. */
   accessAxis: Vec3;
+  /**
+   * Widest angle between the access axis and the axis of the instrument in hand (rad): the
+   * view turned to the edge of its cone, the instrument tilted to its limit.
+   */
+  reachRad?(): number;
   burRadiusMm(): number | null;
   /** Radius of the bur `toolId` (mm), whatever the instrument in hand; null if not a bur. */
   burRadiusFor(toolId: string): number | null;
@@ -210,6 +215,28 @@ const unit = (a: Vec3): Vec3 => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
+/** Room kept short of the widest reach when leaning the forceps handle (rad). */
+const LEAN_MARGIN_RAD = (5 * Math.PI) / 180;
+/** Lean of the forceps handle off the right angle to the way out, at most (rad). */
+const MAX_LEAN_RAD = (12 * Math.PI) / 180;
+
+/**
+ * Forceps handle for a pull along `dir` (Binya, question 47: at right angles to the handle), as
+ * near the access axis `A` as can be. A way out almost along the line of sight would need a
+ * handle across the view, beyond what the view and the tilt reach (`reachRad`): the handle then
+ * leans towards the access axis, up to 12° off the right angle (the pull is taken within 15° of
+ * it, GRIP_NEAR_RAD).
+ */
+export function handleAcross(A: Vec3, dir: Vec3, reachRad: number): Vec3 {
+  const k = dot(A, dir);
+  const p = unit([0, 1, 2].map((q) => A[q]! - k * dir[q]!) as Vec3);
+  const off = Math.acos(Math.max(-1, Math.min(1, dot(p, A))));
+  const lean = Math.min(MAX_LEAN_RAD, Math.max(0, off - (reachRad - LEAN_MARGIN_RAD)));
+  if (lean <= 0) return p;
+  const s = Math.sign(k) || 1;
+  return unit([0, 1, 2].map((q) => Math.cos(lean) * p[q]! + Math.sin(lean) * s * dir[q]!) as Vec3);
+}
+
 /**
  * How far the drawn tip `d` is from the point `p` (mm): sideways, plus what it is short of it
  * along the axis. Deeper than `p` counts as there: above the bone (in the hidden gingiva) there
@@ -935,9 +962,7 @@ export class DemoPlayer {
         // along the handle, centred on the part.
         let axis = h.axis() ?? h.accessAxis;
         if (a.dir) {
-          const A = h.accessAxis;
-          const k = dot(A, a.dir);
-          axis = unit([0, 1, 2].map((q) => A[q]! - k * a.dir![q]!) as Vec3);
+          axis = handleAcross(h.accessAxis, a.dir, h.reachRad?.() ?? Math.PI / 2);
           if (!this.pullLooked) {
             this.pullLooked = true;
             h.lookAlong(axis, c);
