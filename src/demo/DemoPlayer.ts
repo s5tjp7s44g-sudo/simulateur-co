@@ -40,11 +40,6 @@ export interface DemoHost {
   landmarks: CaseLandmarks;
   /** Direction of advance of the instruments into the tissue. */
   accessAxis: Vec3;
-  /**
-   * Widest angle between the access axis and the axis of the instrument in hand (rad): the
-   * view turned to the edge of its cone, the instrument tilted to its limit.
-   */
-  reachRad?(): number;
   burRadiusMm(): number | null;
   /** Radius of the bur `toolId` (mm), whatever the instrument in hand; null if not a bur. */
   burRadiusFor(toolId: string): number | null;
@@ -215,24 +210,22 @@ const unit = (a: Vec3): Vec3 => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-/** Room kept short of the widest reach of the instrument (rad). */
-const LEAN_MARGIN_RAD = (5 * Math.PI) / 180;
+/** A way out within this angle of the line of sight (towards the viewer) is pulled along the beaks. */
+const ALONG_BEAKS_RAD = (45 * Math.PI) / 180;
 
 /**
  * Forceps beaks for a pull along `dir`. Mandibular forceps (Binya, question 70): the beaks at
- * right angles to the handle, the pull at right angles to the handle (question 47), so the pull
- * may follow the beaks. The beaks go in against the way out (`-dir`), leant towards the access
- * axis `A` as far as needed to stay within what the view and the tilt reach (`reachRad`).
+ * right angles to the handle, the pull at right angles to the handle (question 47).
+ * - A way out towards the viewer (within 45° of the access axis `A`, reversed): the pull follows
+ *   the beaks, which go in against it.
+ * - Otherwise (the crown out to the buccal side, question 67): the beaks go in at right angles
+ *   to the way out, as near the access axis as can be, and the pull goes sideways.
  */
-export function beaksFor(A: Vec3, dir: Vec3, reachRad: number): Vec3 {
+export function beaksFor(A: Vec3, dir: Vec3): Vec3 {
   const b: Vec3 = [-dir[0], -dir[1], -dir[2]];
-  const max = reachRad - LEAN_MARGIN_RAD;
-  const off = Math.acos(Math.max(-1, Math.min(1, dot(b, A))));
-  if (off <= max) return b;
-  // Rotate b towards A, in their plane, until it is `max` off A.
-  const k = dot(b, A);
-  const w = unit([0, 1, 2].map((q) => b[q]! - k * A[q]!) as Vec3);
-  return unit([0, 1, 2].map((q) => Math.cos(max) * A[q]! + Math.sin(max) * w[q]!) as Vec3);
+  if (dot(b, A) >= Math.cos(ALONG_BEAKS_RAD)) return b;
+  const k = dot(A, dir);
+  return unit([0, 1, 2].map((q) => A[q]! - k * dir[q]!) as Vec3);
 }
 
 /**
@@ -960,7 +953,7 @@ export class DemoPlayer {
         // out, and the view looks along them, centred on the part.
         let axis = h.axis() ?? h.accessAxis;
         if (a.dir) {
-          axis = beaksFor(h.accessAxis, a.dir, h.reachRad?.() ?? Math.PI / 2);
+          axis = beaksFor(h.accessAxis, a.dir);
           if (!this.pullLooked) {
             this.pullLooked = true;
             h.lookAlong(axis, c);

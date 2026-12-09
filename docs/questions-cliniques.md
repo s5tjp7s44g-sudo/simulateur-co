@@ -119,7 +119,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
       - les deux daviers ont les mors à angle droit du manche ; les mors restent dans l'axe de l'instrument, celui qui vise la pièce ;
       - le manche sort de l'articulation vers le bas de l'écran, relevé de 30° vers l'opérateur, comme celui du contra-angle (`handleRiseDeg`, non clinique) ;
       - la traction reste à angle droit du manche (question 47). Glisser le long du manche tire donc le long des mors, vers l'opérateur ;
-      - dans la démo, les mors entrent à rebours du chemin de sortie de la pièce.
+      - dans la démo, les mors entrent à rebours du chemin de sortie quand celui-ci part vers l'opérateur (à moins de 45°) ; sinon ils entrent au plus près de l'axe d'accès et la traction part de côté.
 
 ## Reste de la liste §14 (pas encore utilisé)
 

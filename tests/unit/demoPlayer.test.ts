@@ -985,19 +985,19 @@ describe('forceps beaks for a pull (mandibular forceps, question 70)', () => {
   const deg = (r: number) => (r * 180) / Math.PI;
   const angle = (a: Vec3, b: Vec3) =>
     deg(Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))));
-  const reach = (80 * Math.PI) / 180;
 
   it('a way out towards the viewer: the beaks go in against it, the pull follows them', () => {
     const t = (6 * Math.PI) / 180;
     const dir: Vec3 = [Math.sin(t), 0, -Math.cos(t)];
-    const b = beaksFor(A, dir, reach);
+    const b = beaksFor(A, dir);
     expect(angle(b, dir)).toBeCloseTo(180, 5);
   });
 
-  it('a way out across the view: the beaks lean only as far as the view and the tilt reach', () => {
+  it('a way out across the view: the beaks go in along the access axis, across the way out', () => {
+    // The crown out to the buccal side (question 67): the beaks down onto it, pulled sideways.
     const dir: Vec3 = [1, 0, 0];
-    const b = beaksFor(A, dir, reach);
-    expect(angle(b, A)).toBeLessThanOrEqual(75 + 1e-6);
-    expect(angle(b, dir)).toBeGreaterThan(90);
+    const b = beaksFor(A, dir);
+    expect(angle(b, A)).toBeCloseTo(0, 5);
+    expect(angle(b, dir)).toBeCloseTo(90, 5);
   });
 });
