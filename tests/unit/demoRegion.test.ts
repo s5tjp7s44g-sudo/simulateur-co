@@ -257,7 +257,7 @@ describe('ball passes round the crown down to the enamel-cement junction', () =>
     const vol = fresh();
     const l = info.landmarks;
     const f = crownFrame(l);
-    /** Contact voxels on the buccal and distal sides (where the ball goes in, Binya 7/12/2026). */
+    /** Contact voxels on the buccal half, mesio-buccal corner aside (the 37). */
     const bd = (ns: number[]) =>
       ns.filter((n) => {
         const i = n % vol.nx;
@@ -265,9 +265,8 @@ describe('ball passes round the crown down to the enamel-cement junction', () =>
         const k = Math.floor(n / (vol.nx * vol.ny));
         const w = vol.voxelToWorld(i, j, k);
         const v = [0, 1, 2].map((q) => w[q]! - f.centre[q]!) as Vec3;
-        const b = dot3(v, f.buccal);
-        const d = dot3(v, f.distal);
-        return Math.abs(b) > Math.abs(d) ? b > 0 : d > 0;
+        // The buccal half, distal included; mesial is left to the 37 (see below).
+        return dot3(v, f.buccal) >= 0 && dot3(v, f.distal) > -Math.abs(dot3(v, f.buccal));
       }).length;
     const all0 = crownContactBone(vol, l);
     const before = bd(all0);
@@ -362,15 +361,14 @@ describe('ball passes round the crown down to the enamel-cement junction', () =>
     expect(hits).toBe(0);
   });
 
-  it('never go round the lingual side of the crown (lingual plate, lingual nerve)', () => {
+  it('stay on the buccal half of the crown, distal included (lingual plate, lingual nerve)', () => {
     const vol = fresh();
     const f = crownFrame(info.landmarks);
     const passes = crownContactPasses(vol, info.landmarks, { ballRadiusMm: BALL_R });
     for (const q of passes.flatMap((p) => p.points)) {
       const c = [0, 1, 2].map((i) => q.tip[i]! - q.axis[i]! * BALL_R - f.centre[i]!) as Vec3;
-      const b = dot3(c, f.buccal);
-      const d = dot3(c, f.distal);
-      expect(Math.abs(b) > Math.abs(d) && b < 0).toBe(false);
+      // Not even the disto-lingual corner: the demo touched the lingual plate there.
+      expect(dot3(c, f.buccal)).toBeGreaterThanOrEqual(-1e-6);
     }
   });
 });

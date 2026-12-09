@@ -457,10 +457,10 @@ export function crownContactPasses(
     const rad = sub(q.v, [a[0] * q.ht, a[1] * q.ht, a[2] * q.ht]);
     if (Math.hypot(...rad) < 1e-6) continue;
     const out = unit(rad);
-    // Never the lingual side: the lingual plate and the lingual nerve just inside it (Spec §5:
-    // no lingual ostectomy; error LINGUAL_PLATE_PERFORATION).
-    const ob = dot(out, fr.buccal);
-    if (ob < 0 && Math.abs(ob) > Math.abs(dot(out, fr.distal))) continue;
+    // Only the buccal half of the crown, distal included: never the lingual side, nor the
+    // disto-lingual corner (the lingual plate and the lingual nerve just inside it, Spec §5; the
+    // demo perforated the plate there).
+    if (dot(out, fr.buccal) < 0) continue;
     // The point just inside the ball, then out until the ball only skins the crown.
     let c = add(q.p, out, r - h);
     for (let s = 0; s < 1.5 && bite(c) > CROWN_SKIN_MM; s += h / 2) c = add(c, out, h / 2);
