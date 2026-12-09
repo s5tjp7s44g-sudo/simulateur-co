@@ -284,3 +284,8 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
   - La boule touche un peu la couronne en dégageant l'os qui la longe (environ 10 mm³ de dent) ; cette dent part avec la couronne.
 - La démo compte maintenant 13 étapes.
 - **Réglages non cliniques** (`animation` dans `content/demo.json`) : main à 15 mm/s, inclinaison à 60°/s, rotation du levier à 30°/s.
+
+## Démo validée par Binya — 9 décembre 2026 (soir)
+
+- **Validation (Binya, 9/12/2026)** : « Bravo, on y est. […] à part ça, on est sur une très bonne démo. »
+- **À corriger plus tard : ostéotomie trop large (Binya, 9/12/2026)** : « l'ostéotomie est quand même vraiment trop élevée comparé à ce qu'il y a besoin et à ce qui est nécessaire pour pouvoir enlever la dent ». Pour mémoire, sur le cas actuel la démo enlève environ 437 mm³ d'os au total, dont 68 mm³ pour dégager la sortie de la couronne (étape 4). Pas encore traité : à reprendre avec Binya (quelle quantité d'os, à quels endroits).
