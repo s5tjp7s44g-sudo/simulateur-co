@@ -122,6 +122,22 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
   - la traction reste à angle droit du manche (question 47). Glisser le long du manche tire donc le long des mors, vers l'opérateur ;
   - dans la démo, les mors entrent à rebours du chemin de sortie quand celui-ci part vers l'opérateur (à moins de 45°) ; sinon ils entrent au plus près de l'axe d'accès et la traction part de côté.
 
+## Racine mésiale retenue par le septum (9/12/2026)
+
+71\. **La racine mésiale ne sort pas : la fraise boule n'atteint pas l'os sur son chemin.** La démo va maintenant jusqu'à la luxation de la racine mésiale. L'élévateur arrive par le distal, incliné le long de la face vestibulaire : à la verticale de la racine mésiale se trouve le bombé distal de la 37.
+
+- Le chemin de sortie choisi bascule la racine vers le distal, dans l'alvéole libre de la racine distale (question 66). Il n'y a pas d'os cortical lingual sur ce chemin.
+- Sur ce chemin, il y a environ 28 mm³ d'os dans la démo, et environ 14 mm³ mesurés sur le cas sans fraisage préalable. C'est surtout du spongieux, entre 4 et 12 mm sous le collet : le septum et la paroi mésiale de l'alvéole distale, que l'apex balaie en basculant.
+- La fraise boule (2,3 mm) ne l'atteint pas : sur 130 points de passage prévus, 12 seulement sont accessibles. Plus bas, la tête du contre-angle (rayon 5 mm, 10 mm derrière la boule) bute sur la crête.
+- La démo reprend trois fois ce fraisage (même conduite que pour la couronne, question 67) : moins de 1 mm³ enlevé, la racine reste bloquée.
+- Le seuil d'os qui cède à la luxation (question 68) est de 12 mm³ : 28 mm³, c'est plus du double.
+- **Comment la racine mésiale doit-elle sortir ?** Par exemple :
+  - **Élévateur dans l'alvéole distale** (type Cryer) : la pointe engagée dans le septum depuis l'alvéole vide, une rotation emporte le septum avec la racine ;
+  - **fraise plus longue** pour le septum (fraise boule à long col, ou Zekrya) ;
+  - **section de la racine mésiale** : la sortir en deux morceaux ;
+  - **plus d'os qui cède** à la luxation sur une racine (seuil plus haut que 12 mm³) ;
+  - autre chose.
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).
