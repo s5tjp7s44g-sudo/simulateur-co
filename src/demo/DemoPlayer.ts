@@ -913,6 +913,13 @@ export class DemoPlayer {
         if (last === 'extracted') return this.idle();
         if (a.dir && !a.widen)
           return this.stall(last === 'bone' ? ui.demo.whyRootBlocked : ui.demo.whyNoProgress);
+        // Held by bone along a chosen way out: that way is looked at again and the bone still in
+        // it taken with the ball (Binya, 9/12/2026, question 67), not the distal trough.
+        if (last === 'bone' && a.dir && this.widenings < MAX_WIDEN) {
+          this.widenings++;
+          this.queue.unshift(...this.exitActions(this.step));
+          return this.idle();
+        }
         if (last === 'bone' && a.widen && this.widenings < MAX_WIDEN) {
           this.widenings++;
           const s = this.step;

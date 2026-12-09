@@ -430,12 +430,19 @@ describe('demo player', () => {
     expect(p.state.exit).toEqual({ dir, boneVoxels: 2, lingualCortexVoxels: 0 });
   });
 
-  it('crown: pulls along its way out, and widens distally then pulls again when bone holds it', () => {
+  it('crown: pulls along its way out, and clears that way again then pulls when bone holds it', () => {
     const dir: Vec3 = [0, 1, 0];
+    let troughs = 0;
+    let exits = 0;
     const ps: DemoPaths = {
       ...paths([]),
-      trough: () => [pass([0, 0, 1])],
-      rootExit: () => ({ dir, bone: [], lingualCortex: 0 }),
+      trough: () => {
+        troughs++;
+        return [pass([0, 0, 1])];
+      },
+      // First no bone seen in the way; held all the same, the way is looked at again.
+      rootExit: () => ({ dir, bone: exits++ ? [1, 2] : [], lingualCortex: 0 }),
+      region: () => [pass([0, 0, 1])],
     };
     const host = new FakeHost();
     host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
@@ -464,6 +471,9 @@ describe('demo player', () => {
     expect(host.tools).toEqual(['forceps-roots', 'ball-2.3', 'forceps-roots']);
     expect(pulls.length).toBeGreaterThan(0);
     expect(pulls.every((d) => d === dir)).toBe(true);
+    // Not the distal trough: the way out is cleared again with the ball (question 67).
+    expect(troughs).toBe(0);
+    expect(exits).toBe(2);
   });
 
   it('crown: takes the bone in its way out with the ball before the pull, and says how much', () => {
