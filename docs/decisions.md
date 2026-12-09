@@ -266,3 +266,4 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
   - autour des 6 mm cervicaux des racines de la 38 (hors de l'espace entre les racines), le ligament a l'épaisseur de la lame de l'élévateur plus deux voxels (1 mm) ;
   - il est dessiné avec l'os : on ne le voit pas ;
   - la lame des élévateurs y glisse, et la démo le fraise comme de l'os quand il est sur le passage de la fraise.
+- **Davier pour une sortie vers l'observateur** : la racine distale sort presque dans l'axe de la vue. Un manche à angle droit de cette sortie (question 47) serait en travers de la vue, au-delà du cône d'accès (50°) et de l'inclinaison (30°). La démo penche alors le manche vers l'axe d'accès, de 12° au plus : la traction reste à moins de 15° de l'angle droit du manche (réglage de la démo, non clinique).
