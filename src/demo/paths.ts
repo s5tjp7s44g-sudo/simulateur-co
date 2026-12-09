@@ -461,8 +461,8 @@ export function sectionPasses(
       // Within reach: the head of the contra-angle stops the bur short of the far end.
       let reach = end;
       if (o.reachable) while (reach > start && !o.reachable(pose(reach))) reach -= STEP;
-      if (reach <= start) continue;
       short = Math.max(short, end - reach);
+      if (reach <= start) continue;
       lines.push({ from, entry: start, end: reach });
     }
     return { lines, total, short };
@@ -485,8 +485,8 @@ export function sectionPasses(
         break;
       }
     }
+  if (best && best.short > 0) o.onShort?.(best.short);
   if (!best || !best.lines.length) return [];
-  if (best.short > 0) o.onShort?.(best.short);
   const { lines, along } = best;
   const maxL = Math.max(...lines.map((q) => q.end - q.entry));
   const K = Math.max(1, Math.ceil(maxL / SECTION_PASS_MM));

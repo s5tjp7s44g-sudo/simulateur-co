@@ -405,6 +405,20 @@ describe('sections', () => {
     expect(short).toBeGreaterThan(1);
   });
 
+  it('says how much is missing when no line is within reach at all (nothing silently skipped)', () => {
+    let short = 0;
+    const passes = sectionPasses(base, info.landmarks, {
+      plane: 'crown',
+      burRadiusMm: 0.8,
+      accessAxis: into,
+      lingualMarginMm: 1,
+      reachable: () => false,
+      onShort: (mm) => (short = mm),
+    });
+    expect(passes).toEqual([]);
+    expect(short).toBeGreaterThan(5);
+  });
+
   it('roots section cuts through', () => {
     const vol = fresh();
     const l = info.landmarks;
