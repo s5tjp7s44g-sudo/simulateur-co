@@ -8,7 +8,7 @@
  * along `handle`: perpendicular to the axis for a contra-angle, behind it (-axis) for a straight
  * handpiece or a straight elevator. The pointer holds the handle `gripMm` from the head centre.
  */
-import type { Vec3 } from '../anatomy/caseFormat';
+import type { CaseLandmarks, Vec3 } from '../anatomy/caseFormat';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
 import { IGNORE_SOFT_TISSUE, isSolidAt, raycastVolume } from '../sim/raycast';
 
@@ -42,8 +42,20 @@ export function perpendicularBasis(axis: Vec3): [Vec3, Vec3] {
 }
 
 /**
+ * Mesial direction of the arch at the 38 (towards the 37), level with the occlusal plane: where
+ * the handle of the mandibular forceps leaves the mouth (Binya, question 70).
+ */
+export function mesialOf(l: Pick<CaseLandmarks, 'occlusalPlane' | 'axis37' | 'axis38'>): Vec3 {
+  const n = l.occlusalPlane.normal;
+  const d: Vec3 = [0, 1, 2].map((q) => l.axis37.point[q]! - l.axis38.point[q]!) as Vec3;
+  return norm(add(d, scale(n, -dot(d, n))));
+}
+
+/**
  * Handle direction and the vector from the grip point to the tip.
- * `view` = direction of the line of sight, `screenDown` = world direction of the screen's down.
+ * `view` = direction of the line of sight, `screenDown` = world direction the perpendicular
+ * handle leaves towards, before being lifted towards the viewer: the screen's down for a
+ * contra-angle, the mesial for the mandibular forceps (`mesialOf`, question 70).
  */
 export function instrumentFrame(
   axis: Vec3,

@@ -7,6 +7,7 @@ import {
   bladeFit,
   headStop,
   instrumentFrame,
+  mesialOf,
   type InstrumentGeometry,
 } from '../../src/tools/instrumentPose';
 
@@ -140,5 +141,30 @@ describe('blade in a slot', () => {
   it('a blade across the slot stops at its rim', () => {
     const tip = bladeEntry(slotted, p, down, [0, 0, 1], 2.5, 0.4, 3);
     expect((tip as Vec3)[1]).toBeCloseTo(15, 0);
+  });
+});
+
+describe('mandibular forceps handle (question 70)', () => {
+  it('leaves the joint towards the mesial, across the beaks, lifted towards the viewer', () => {
+    // 38 at the origin, 37 mesial along -X; occlusal plane normal +Y.
+    const mesial = mesialOf({
+      occlusalPlane: { point: [0, 0, 0], normal: [0, 1, 0] },
+      axis37: { point: [-10, 2, 0], direction: [0, 1, 0] },
+      axis38: { point: [0, 0, 0], direction: [0, 1, 0] },
+    });
+    expect(mesial[0]).toBeCloseTo(-1, 5);
+    expect(mesial[1]).toBeCloseTo(0, 5);
+    const beaks: Vec3 = [0, -1, 0];
+    const view: Vec3 = [0, -0.8, -0.6];
+    const f = instrumentFrame(beaks, view, mesial, {
+      reachMm: 12,
+      handle: 'perpendicular',
+      handleRiseRad: Math.PI / 6,
+      gripMm: 9,
+      headRadiusMm: 0,
+    });
+    expect(dot(f.handle, beaks)).toBeCloseTo(0, 5);
+    expect(f.handle[0]).toBeLessThan(-0.8);
+    expect(dot(f.handle, view)).toBeLessThan(0);
   });
 });

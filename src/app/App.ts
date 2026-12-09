@@ -60,7 +60,7 @@ import { CHUNK_SIZE } from '../anatomy/VoxelVolume';
 import { RuleEngine, type ErrorDef } from '../rules/RuleEngine';
 import { Reminders } from '../rules/Reminders';
 import { BURS, ELEVATORS, FORCEPS, ToolState } from '../tools/ToolState';
-import { bladeFit, headStop, instrumentFrame } from '../tools/instrumentPose';
+import { bladeFit, headStop, instrumentFrame, mesialOf } from '../tools/instrumentPose';
 import demoJson from '../../content/demo.json';
 import { DemoBar } from './demoBar';
 import { type DemoInputs, DemoPlayer, type DemoHost, type DemoState } from '../demo/DemoPlayer';
@@ -468,12 +468,7 @@ export class App {
       let q: [number, number] = [...target];
       if (geo) {
         const ray = this.viewRay(target[0], target[1]);
-        const v = instrumentFrame(
-          this.toolAxis(ray.dir),
-          ray.dir,
-          this.screenDown(),
-          geo,
-        ).gripToTip;
+        const v = instrumentFrame(this.toolAxis(ray.dir), ray.dir, this.handleRef(), geo).gripToTip;
         q = project([p[0] - v[0], p[1] - v[1], p[2] - v[2]]);
       }
       for (let it = 0; it < 6; it++) {
@@ -927,7 +922,7 @@ export class App {
         const d = [tip[0] - c.x, tip[1] - c.y, tip[2] - c.z];
         const l = Math.hypot(d[0]!, d[1]!, d[2]!) || 1;
         const dir = d.map((x) => x / l) as Vec3;
-        const v = instrumentFrame(this.toolAxis(dir), dir, this.screenDown(), geo).gripToTip;
+        const v = instrumentFrame(this.toolAxis(dir), dir, this.handleRef(), geo).gripToTip;
         return project([tip[0] - v[0], tip[1] - v[1], tip[2] - v[2]]);
       },
       project,
@@ -1322,6 +1317,15 @@ export class App {
    * World direction in which the handle leaves the field on screen: towards the bottom, turned
    * towards the right (right-handed operator) so it does not hide the field.
    */
+  /**
+   * Where the perpendicular handle of the instrument in hand leaves towards: the mesial, out of
+   * the mouth, for the mandibular forceps (question 70); the screen's down otherwise.
+   */
+  private handleRef(): Vec3 {
+    const l = this.debug.caseInfo?.landmarks;
+    return this.tools.forceps && l ? mesialOf(l) : this.screenDown();
+  }
+
   private screenDown(): Vec3 {
     const m = this.camera3.matrixWorld.elements;
     const a = (tuning.input.handleScreenAngleDeg.value * Math.PI) / 180;
@@ -1341,7 +1345,7 @@ export class App {
     if (!geo || !this.vol) return null;
     const ray = this.viewRay(x, y);
     const axis = this.toolAxis(ray.dir);
-    const v = instrumentFrame(axis, ray.dir, this.screenDown(), geo).gripToTip;
+    const v = instrumentFrame(axis, ray.dir, this.handleRef(), geo).gripToTip;
     const k = v[0] * ray.dir[0] + v[1] * ray.dir[1] + v[2] * ray.dir[2];
     const o: Vec3 = [
       ray.origin[0] + v[0] - k * ray.dir[0],
@@ -1371,7 +1375,7 @@ export class App {
     const back = tuning.section.axialBackMm.value;
     const ray = this.viewRay(this.pointer.x, this.pointer.y);
     const axis = this.toolAxis(ray.dir);
-    const frame = instrumentFrame(axis, ray.dir, this.screenDown(), geo);
+    const frame = instrumentFrame(axis, ray.dir, this.handleRef(), geo);
     const v = frame.gripToTip;
     let tipBase: Vec3;
     if (this.pointer.pressed && this.hold) {
@@ -1823,7 +1827,7 @@ export class App {
     const geo = this.tools.geometry;
     if (!geo) return axis;
     const v = this.towardViewer();
-    return instrumentFrame(axis, [-v[0], -v[1], -v[2]], this.screenDown(), geo).handle;
+    return instrumentFrame(axis, [-v[0], -v[1], -v[2]], this.handleRef(), geo).handle;
   }
 
   /** Unit vector from the scene towards the viewer (the camera's back). */
