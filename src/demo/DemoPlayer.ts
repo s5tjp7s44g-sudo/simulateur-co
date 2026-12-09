@@ -140,6 +140,8 @@ export type DemoState = {
   entry?: Vec3 | null;
   /** The way out chosen for the part being taken out, and the bone in it (voxels). */
   exit?: { dir: Vec3; boneVoxels: number; lingualCortexVoxels: number };
+  /** Shown instead of the step's caption: why the step had nothing to do. */
+  note?: string;
 };
 
 type Action =
@@ -163,7 +165,9 @@ type Action =
   /** `dir`: the way out chosen (roots); else the part's own way out, as the App finds it. */
   | { kind: 'pull'; widen: boolean; dir?: Vec3 }
   /** The step cannot be finished with the controls: stop there and say why. */
-  | { kind: 'stop'; why: string };
+  | { kind: 'stop'; why: string }
+  /** Nothing to do: hold the step `seconds`, long enough to read why. */
+  | { kind: 'wait'; seconds: number };
 
 /** Reach tolerances of the approach: 0.25 mm sideways, 2° of tilt. */
 const REACH_MM = 0.25;
@@ -195,6 +199,8 @@ const CHAIN_MM = 4;
 const PROGRESS_MM = 0.02;
 /** Most distal widenings of the trough when the crown is blocked by bone (Binya, 7/12/2026). */
 const MAX_WIDEN = 3;
+/** Ergonomics (not clinical): a step with nothing to do is held this long, to read why (s). */
+const NOTE_S = 4;
 /** Turns of the elevator in the slot, each where the bridge still holds (fracture). */
 const MAX_TURNS = 4;
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -255,6 +261,7 @@ export class DemoPlayer {
     if (this.stallAt) s.stallAt = this.stallAt;
     if (this.moveFirst) s.entry = this.entry;
     if (this.exit) s.exit = this.exit;
+    if (this.note) s.note = this.note;
     return s;
   }
 
@@ -275,6 +282,7 @@ export class DemoPlayer {
     this.queue = [];
     this.status = 'playing';
     this.why = undefined;
+    this.note = undefined;
     this.go('setup');
   }
 
@@ -296,6 +304,13 @@ export class DemoPlayer {
         return this.doPull(a, dt);
       case 'stop':
         return this.stall(a.why);
+      case 'wait':
+        this.stillS += dt;
+        if (this.stillS >= a.seconds) {
+          this.queue.shift();
+          this.stillS = 0;
+        }
+        return this.idle();
     }
   }
 
@@ -371,6 +386,16 @@ export class DemoPlayer {
         this.queue = [setup(() => this.bevelPasses(s))];
         break;
       case 'section':
+        // The roots already apart (the crown section went through the furcation): say so.
+        if (
+          s.plane === 'roots' &&
+          s.ifSeparated &&
+          !this.paths.bridge(h.vol, h.landmarks, 'roots', h.accessAxis)
+        ) {
+          this.note = s.ifSeparated;
+          this.queue = [{ kind: 'wait', seconds: NOTE_S }];
+          break;
+        }
         this.queue = [
           setup(() => {
             let short = 0;
@@ -472,6 +497,7 @@ export class DemoPlayer {
     this.stepIdx++;
     this.started = false;
     this.exit = null;
+    this.note = undefined;
     this.go('setup');
     return this.idle();
   }
@@ -591,6 +617,8 @@ export class DemoPlayer {
     out.push({ kind: 'pull', widen, dir: r.dir });
     return out;
   }
+  /** Shown instead of the step's caption (the step had nothing to do). */
+  private note: string | undefined;
   /** The view has been turned along the handle for this pull. */
   private pullLooked = false;
   /** The way out chosen for the current part (state, diagnosis). */

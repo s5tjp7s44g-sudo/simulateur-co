@@ -44,6 +44,11 @@ export interface DemoStep {
   widenOnBlock?: Sourced<boolean>;
   /** Extract: how far from its own way out the part may be pulled (degrees; default 50). */
   exitConeDeg?: Sourced<number>;
+  /**
+   * Roots section: shown instead of the caption when no piece of tooth crosses the plane (the
+   * crown section already parted the roots): nothing is cut.
+   */
+  ifSeparated?: string;
 }
 
 export interface DemoContent {

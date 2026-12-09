@@ -81,10 +81,10 @@ export class DemoBar {
 
   /** Reflect the player's state (called every frame; touches the DOM only on change). */
   update(s: DemoState): void {
-    const key = `${s.step}|${s.status}|${s.why ?? ''}`;
+    const key = `${s.step}|${s.status}|${s.why ?? ''}|${s.note ?? ''}`;
     if (key === this.shown) return;
     this.shown = key;
-    this.showStep(s.step);
+    this.showStep(s.step, s.note);
     this.play.textContent = s.status === 'playing' ? ui.demo.pause : ui.demo.play;
     this.play.disabled = s.status === 'done' || s.status === 'stalled';
     const note =
@@ -102,11 +102,12 @@ export class DemoBar {
     this.root.remove();
   }
 
-  private showStep(k: number): void {
+  /** `note`: why the step had nothing to do, shown in place of its caption. */
+  private showStep(k: number, note?: string): void {
     const st = this.steps[Math.min(k, this.steps.length - 1)];
     if (!st) return;
     this.title.textContent = st.title;
-    this.caption.textContent = st.caption;
+    this.caption.textContent = note ?? st.caption;
     this.source.textContent = `Source : ${st.source}`;
   }
 }

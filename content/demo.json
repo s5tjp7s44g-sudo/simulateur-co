@@ -113,7 +113,8 @@
       "tool": "fissure",
       "irrigation": true,
       "view": "access",
-      "plane": "roots"
+      "plane": "roots",
+      "ifSeparated": "Sur ce cas, les racines sont déjà séparées : la section de la couronne est passée au niveau de la furcation. Il n'y a rien à couper à la fraise, on passe à la luxation de la racine distale."
     },
     {
       "id": "distal-root-luxation",

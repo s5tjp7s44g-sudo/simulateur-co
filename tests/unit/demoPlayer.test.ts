@@ -405,6 +405,37 @@ describe('demo player', () => {
     expect(asked).toContain(3);
   });
 
+  it('roots section: nothing cut when the roots are already apart, the step says why', () => {
+    let planned = 0;
+    const ps: DemoPaths = {
+      ...paths([]),
+      section: () => {
+        planned++;
+        return [pass([0, 0, 1])];
+      },
+      bridge: () => null,
+    };
+    const host = new FakeHost();
+    const p = new DemoPlayer(
+      host,
+      content([
+        step({
+          kind: 'section',
+          tool: 'fissure',
+          plane: 'roots',
+          ifSeparated: 'Racines déjà séparées.',
+        }),
+      ]),
+      T,
+      ps,
+    );
+    p.update(1 / 30);
+    expect(p.state.note).toBe('Racines déjà séparées.');
+    run(host, p, 10, 1 / 30);
+    expect(planned).toBe(0);
+    expect(p.state.status).toBe('done');
+  });
+
   it('luxate: the lever goes in the crown slot, or on a root, looking along the blade', () => {
     const tilted: Vec3 = [0, Math.sin(1.1), Math.cos(1.1)];
     const asked: string[] = [];
