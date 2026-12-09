@@ -119,6 +119,17 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
       - autre chose.
     - **Réponse de Binya (9/12/2026)** : ces quelques mm³ cèdent à la luxation (dilatation de l'alvéole). Dans le modèle d'extraction, jusqu'à 12 mm³ d'os sur le trajet d'un fragment ne le retiennent plus (`content/tuning.json`, `extraction.yieldBoneMm3`), pour la démo comme pour l'opérateur. Les 12 mm³ arrondissent au-dessus des ~11 mm³ mesurés : à confirmer.
 
+## Place de l'élévateur sur la racine distale (9/12/2026)
+
+69\. **L'élévateur ne trouve pas de place contre la racine distale** : la démo va maintenant jusqu'au bout du retrait de la couronne, seule. Une seconde rotation de l'élévateur dans le trait détache aussi la racine mésiale (voir `docs/decisions.md`, 9 décembre). Les deux racines restent en place, déjà séparées : sur ce cas, la section de la couronne passe au niveau de la furcation.
+    - L'étape 9 applique l'élévateur droit sur la face distale de la racine distale, environ 1,5 mm sous le collet, la lame le long de la racine.
+    - Mais à ce niveau, l'os est au contact de la racine : la lame (0,5 mm d'épaisseur) s'arrête environ 2,5 mm plus haut, au fond de la gouttière distale, et ne s'engage pas entre la racine et l'os. Tournée là, elle ne luxe rien.
+    - Dans le simulateur, l'élévateur luxe quand il a de la matière dure des deux côtés de la lame près de sa pointe (la racine d'un côté, l'os de l'autre), avec au plus 0,75 mm de jeu.
+    - **Comment la démo doit-elle créer cette place ?** Par exemple :
+      - prolonger la gouttière distale à la fraise boule le long de la racine distale, sur 2 à 3 mm sous le collet ;
+      - engager l'élévateur entre les deux racines, dans l'espace laissé par la couronne (septum entre elles) ;
+      - autre chose.
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).
