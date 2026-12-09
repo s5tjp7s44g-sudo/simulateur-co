@@ -268,6 +268,8 @@ export class DemoPlayer {
   private best = Infinity;
   private stillS = 0;
   private before = 0;
+  /** Side of the turn, chosen once when the blade is in place (the pointer crossing the screen middle must not flip it). */
+  private turnDir: 1 | -1 = 1;
   private widenings = 0;
   private started = false;
 
@@ -949,6 +951,7 @@ export class DemoPlayer {
         const r = this.approach(t, dt, NEAR_MM, NEAR_RAD, a.aimIn === true);
         if (r !== 'reached') return r;
         this.before = a.count();
+        this.turnDir = this.host.turnSign?.() ?? 1;
         this.go('lever');
         return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
       }
@@ -976,7 +979,7 @@ export class DemoPlayer {
           return this.stall(ui.demo.whyNoProgress);
         // Turn the instrument: the move stick to the right, as the drag of the mouse would.
         return {
-          move: [this.host.turnSign?.() ?? 1, 0],
+          move: [this.turnDir, 0],
           aim: [0, 0],
           action: true,
           depthMm: this.depth,

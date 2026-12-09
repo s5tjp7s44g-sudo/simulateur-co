@@ -451,6 +451,35 @@ describe('demo player', () => {
     expect(p.state.status).toBe('done');
   });
 
+  it('keeps the side of a turn once chosen, though the pointer crosses the middle of the screen', () => {
+    const host = new FakeHost();
+    // The side is where the pointer has room: it flips as the pointer goes over the middle.
+    host.turnSign = () => (host.px > 5 ? -1 : 1);
+    host.px = 8;
+    let fragments = 1;
+    host.fragments = () => fragments;
+    let moved = 0;
+    const apply = host.apply.bind(host);
+    host.apply = (i, dt) => {
+      apply(i, dt);
+      if (i.action) moved = Math.max(moved, Math.abs(host.px - 8));
+      if (moved > 60) fragments = 2;
+    };
+    const ps: DemoPaths = {
+      ...paths([]),
+      slot: () => ({ tip: [8, 0, 1], axis: AX }),
+      bridge: () => null,
+    };
+    const p = new DemoPlayer(
+      host,
+      content([step({ kind: 'fracture', tool: 'syndesmotome-straight' })]),
+      T,
+      ps,
+    );
+    run(host, p, 30, 1 / 30);
+    expect(p.state.status).toBe('done');
+  });
+
   it('roots section: nothing cut when the roots are already apart, the step says why', () => {
     let planned = 0;
     const ps: DemoPaths = {
