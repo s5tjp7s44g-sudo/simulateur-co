@@ -43,7 +43,7 @@ const isBone = (vol: VoxelVolume, n: number) =>
  * Where the straight elevator goes in for a root: just off its outer face (distal face for the
  * distal root, buccal face for the mesial one, away from the 37), at the first depth below the
  * cervical plane where bone stands within 1.5 mm of it; the blade goes down along the tooth
- * axis. The roots are told apart by the side of the tooth's centre they lie on (mesio-distally).
+ * axis, tilted along the root face past the 37 where it stands over the root (`comeInClear`). The roots are told apart by the side of the tooth's centre they lie on (mesio-distally).
  */
 export function rootLeverPoint(
   vol: VoxelVolume,
@@ -86,10 +86,51 @@ export function rootLeverPoint(
       bone = isBone(vol, at(vol, add(c, face, t)));
     if (bone) {
       const tip = add(c, face, last + 0.25);
-      return { tip, axis: blade(tip) };
+      return { tip, axis: comeInClear(vol, tip, blade(tip), face, f.distal) };
     }
   }
   return null;
+}
+
+/**
+ * What stops the line of approach: the 37 only. Bone over the root is milled out of the way
+ * before the elevator (the trough, the lowered buccal cortex); the 37 is not to be touched.
+ */
+const blocks = (vol: VoxelVolume, n: number): boolean =>
+  solid(vol, n) && vol.labels[n] === Label.Tooth37;
+
+/** How far back from the tip the line of approach must be clear (mm): out of the wound. */
+const CLEAR_BACK_MM = 30;
+/** Most tilt of the blade, along the root face, to come past what stands over the root. */
+const MAX_TILT_DEG = 45;
+
+/**
+ * The blade's axis, tilted along the root face as little as will do so that the line it comes
+ * in on, back from its tip, is clear: the 38 is tipped mesially and the 37's distal bulge stands
+ * straight over the mesial root. Tilted towards the mesial first (handle distal, away from the
+ * 37). Nothing clear within MAX_TILT_DEG: the axis as given.
+ */
+function comeInClear(vol: VoxelVolume, tip: Vec3, axis: Vec3, face: Vec3, distal: Vec3): Vec3 {
+  const clear = (a: Vec3): boolean => {
+    for (let s = 0; s <= CLEAR_BACK_MM; s += 2 * STEP) {
+      const n = at(vol, add(tip, a, -s));
+      if (n < 0) return true;
+      if (blocks(vol, n)) return false;
+    }
+    return true;
+  };
+  const e = unit(cross(face, axis));
+  const first = dot(e, distal) <= 0 ? 1 : -1;
+  for (let deg = 0; deg <= MAX_TILT_DEG; deg += 5) {
+    const t = (deg * Math.PI) / 180;
+    for (const sign of deg === 0 ? [1] : [first, -first]) {
+      const a = unit(
+        add([0, 1, 2].map((q) => axis[q]! * Math.cos(t)) as Vec3, e, sign * Math.sin(t)),
+      );
+      if (clear(a)) return a;
+    }
+  }
+  return axis;
 }
 
 /**

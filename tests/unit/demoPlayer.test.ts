@@ -288,6 +288,20 @@ describe('demo player', () => {
     expect(p.state.status).toBe('done');
   });
 
+  it('moving over the point first, tilts there when hovering stops a few tenths short of it', () => {
+    const host = new FakeHost();
+    // Tilt blocked away from the point; hovering stops some 0.35 mm short of it (the blade on
+    // the ligament round a root, the target inside it).
+    host.wantTilt = [0.5, 0];
+    host.canTilt = (x) => Math.abs(x) < 1;
+    host.canHover = (x) => x >= 0.25;
+    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, 2], [3, 0, 2])]));
+    const log: string[] = [];
+    run(host, p, 30, 1 / 60, log);
+    expect(log).toContain('press');
+    expect(p.state.status).toBe('done');
+  });
+
   it('tilts where the instrument will rest when the point itself is walled in', () => {
     const host = new FakeHost();
     // The point is in a groove (no tilt there); the instrument tilted as wanted rests at x = 5.

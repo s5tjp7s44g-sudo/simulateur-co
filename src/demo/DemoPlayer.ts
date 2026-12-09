@@ -749,7 +749,9 @@ export class DemoPlayer {
       this.aimBest = tiltErr;
       this.aimStuckS = 0;
     } else this.aimStuckS += dt;
-    if (this.moveFirst && side <= REACH_MM) {
+    // Over the point, or as near as hovering goes (the edge of the matter a few tenths short):
+    // tilt there.
+    if (this.moveFirst && (side <= REACH_MM || (side <= nearMm && this.stillS >= AIM_STUCK_S))) {
       this.moveFirst = false;
       this.aimStuckS = 0;
     } else if (!this.moveFirst && this.aimStuckS > AIM_STUCK_S) {

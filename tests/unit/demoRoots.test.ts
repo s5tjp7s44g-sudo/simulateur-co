@@ -34,9 +34,10 @@ describe('elevator point for a root', () => {
     expect(bone).toBe(true);
   });
 
-  it('the blade lies along the root face, held as the hand comes (not tilted to the root)', () => {
+  it('the blade lies along the root face, held as the hand comes where nothing stands over it', () => {
+    // Over the mesial root stands the 37: the blade is tilted past it (next tests).
     const hand: Vec3 = [0.59, -0.73, -0.32];
-    for (const root of ['distal', 'mesial'] as const) {
+    for (const root of ['distal'] as const) {
       const p = rootLeverPoint(vol, l, root, { axisAt: () => hand })!;
       const face = root === 'distal' ? f.distal : f.buccal;
       expect(Math.abs(dot(p.axis, face))).toBeLessThan(1e-6); // along the face
@@ -54,6 +55,28 @@ describe('elevator point for a root', () => {
     expect(p).not.toBeNull();
     expect(dot(sub(p.tip, f.centre), f.distal)).toBeLessThan(0);
     expect(dot(sub(p.tip, f.centre), f.buccal)).toBeGreaterThan(1);
+  });
+
+  it('mesial root (crown and distal root out): the blade comes in past the 37 over it', () => {
+    // The 38 is tipped mesially: straight up from the mesial root stands the 37's distal bulge.
+    const { vol } = rootsOut(1);
+    const mesial = rootsOut(-1).part;
+    for (let i = 0; i < mesial.density.length; i++)
+      if (mesial.density[i]) {
+        vol.labels[i] = volume.labels[i] as number;
+        vol.density[i] = volume.density[i] as number;
+      }
+    const p = rootLeverPoint(vol, l, 'mesial')!;
+    expect(p).not.toBeNull();
+    expect(Math.abs(dot(p.axis, f.buccal))).toBeLessThan(1e-6); // along the buccal face
+    expect(-dot(p.axis, f.axis)).toBeGreaterThan(Math.cos((30 * Math.PI) / 180)); // into the socket
+    // Back along the blade, out of the wound: no 37 and no bone in the way.
+    for (let s = 0; s <= 30; s += 0.25) {
+      const q = p.tip.map((v, i) => v - p.axis[i]! * s) as Vec3;
+      const [i, j, k] = vol.worldToVoxel(q);
+      if (!vol.inBounds(i, j, k)) break;
+      expect([Label.Tooth37, Label.Cortical, Label.Cancellous]).not.toContain(vol.labelAt(i, j, k));
+    }
   });
 });
 
