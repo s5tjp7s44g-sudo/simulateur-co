@@ -1120,8 +1120,13 @@ export class App {
       this.ui.setSoftTissueHidden();
     }
     this.updateJoypad();
-    if (this.joyOn && id !== null && this.tray.shown && matchMedia('(max-width: 720px)').matches) {
-      // On a phone the tray covers the joysticks: it closes once the instrument is chosen.
+    if (
+      (this.joyOn || this.demo) &&
+      id !== null &&
+      this.tray.shown &&
+      matchMedia('(max-width: 720px)').matches
+    ) {
+      // On a phone the tray covers the joysticks or the demo's field: it closes once the instrument is chosen.
       this.toggleTray();
     }
     this.tray.refresh();

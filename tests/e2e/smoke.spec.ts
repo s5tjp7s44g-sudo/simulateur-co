@@ -805,6 +805,8 @@ test('démo : sur téléphone, la légende laisse voir le champ opératoire', as
   expect(new Set(tops).size).toBe(1);
   await expect(page.locator('#demo-prev')).toHaveAccessibleName('Étape précédente');
   await expect(page.locator('#demo-quit')).toHaveAccessibleName('Quitter la démo');
+  // The instrument tray would cover half the field: it closes once the demo picks its instrument.
+  await expect(page.locator('nav.tray')).toBeHidden();
   // The demo holds the controls: the depth help (« Tiens Fraiser… ») would only hide the field.
   await expect(page.locator('#joypad .joy-hint')).toBeHidden();
 });
