@@ -289,3 +289,24 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 
 - **Validation (Binya, 9/12/2026)** : « Bravo, on y est. […] à part ça, on est sur une très bonne démo. »
 - **À corriger plus tard : ostéotomie trop large (Binya, 9/12/2026)** : « l'ostéotomie est quand même vraiment trop élevée comparé à ce qu'il y a besoin et à ce qui est nécessaire pour pouvoir enlever la dent ». Pour mémoire, sur le cas actuel la démo enlève environ 437 mm³ d'os au total, dont 68 mm³ pour dégager la sortie de la couronne (étape 4). Pas encore traité : à reprendre avec Binya (quelle quantité d'os, à quels endroits).
+
+## Couronne dégagée jusqu'à la jonction émail-cément ; erreurs non simulées — 9 décembre 2026 (nuit)
+
+- **Erreurs de M2 non simulées (Binya, 9/12/2026)** : « on oublie ces erreurs, on fera juste un petit encarté qui les rappellera ». Un encart « Non simulées — à garder en tête », sous la liste des erreurs détectées, rappelle :
+  - la fracture radiculaire ;
+  - l'ostéotomie distale excessive ;
+  - le fragment oublié ;
+  - le déplacement d'un fragment dans l'espace sous-mandibulaire ;
+  - l'ostéotomie excessive / risque de fracture mandibulaire.
+  Les noms viennent de `content/errors.json` ; la liste est dans `content/ui.json` (`errorsPanel.notSimulated`).
+- **Niveau osseux trop élevé (Binya, 9/12/2026)** : « on corrigera le niveau osseux trop élevé plus tard ». Toujours en attente.
+- **La fraise boule atteint la jonction émail-cément (Binya, 9/12/2026)** : « je veux que dans la démo la fraise atteigne directement la jonction émail-cément, sans laisser d'os en contact avec la couronne ». À l'étape 4, après le chemin de sortie de la couronne, la boule fait le tour de la couronne, de haut en bas, jusqu'à la jonction :
+  - chaque boule est posée contre la couronne, sur l'os (ou le ligament virtuel) qui la touche ; elle n'entame l'émail que d'une pellicule (0,15 mm) ;
+  - la main amène la boule le long de son axe : la planification vérifie que la boule passe le galbe de la couronne sans le couper, que le col de la fraise ne touche aucune dent, et que la tête du contre-angle a la place. Sinon la fraise est inclinée, la tête écartée de la couronne (15° ou 30°, et 15° le long de la couronne ; réglages non cliniques) ;
+  - la boule reste 0,7 s à chaque point (`animation.dwellS` dans `content/demo.json`, non clinique) : au bord de la boule, l'os collé à la couronne ne la retient pas et serait sinon à peine coupé ;
+  - **jamais côté lingual** : un premier essai qui faisait le tour complet a perforé la corticale linguale au coin disto-lingual (erreurs pendant la démo). La boule ne travaille que sur la moitié vestibulaire de la couronne, distal compris.
+- **Résultat sur le cas actuel** (os ou ligament au contact de la couronne au-dessus de la jonction, au début de la section) :
+  - vestibulaire : 365 → 33 voxels ;
+  - distal : 495 → 300 voxels, surtout le coin disto-lingual, laissé exprès ;
+  - lingual (363) et mésial (623) : inchangés. Côté mésial, la boule toucherait la 37. Question 72 posée à Binya.
+  - La démo va jusqu'au bout sans erreur (3 extractions, aucun fragment). Os retiré au total : 452 mm³ (437 avant).
