@@ -481,3 +481,17 @@ export function toothNear(vol: VoxelVolume, p: Vec3, maxMm: number): boolean {
       }
   return false;
 }
+
+/**
+ * Bone (mm³) that yields to the luxation on a part's way out (the socket dilates): a crown, as
+ * measured on its way out (question 68); a root, which the elevator dilates its socket round,
+ * more (Binya, 9/12/2026, question 71). A part with enamel in it is a crown.
+ */
+export function yieldBoneFor(
+  part: LuxatedPart,
+  x: { yieldBoneMm3: { value: number }; yieldBoneRootMm3: { value: number } },
+): number {
+  for (let i = 0; i < part.labels.length; i++)
+    if (part.density[i] && part.labels[i] === Label.Enamel38) return x.yieldBoneMm3.value;
+  return x.yieldBoneRootMm3.value;
+}

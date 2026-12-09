@@ -54,6 +54,7 @@ import { buildWatchMask, crownOnly } from '../sim/lingualMasks';
 import { luxate, type LuxatedPart } from '../sim/luxation';
 import {
   exitPath,
+  yieldBoneFor,
   boneInPath,
   partArc,
   partNear,
@@ -421,7 +422,7 @@ export class App {
           sweepMm: X.sweepMm.value,
           blockFraction: X.blockFraction.value,
           minBlockVoxels: X.minBlockVoxels.value,
-          yieldBoneMm3: X.yieldBoneMm3.value,
+          yieldBoneMm3: yieldBoneFor(lp.part, X),
           ignoreBone,
           arc: lp.arc,
         },
@@ -987,7 +988,9 @@ export class App {
             sweepMm: X.sweepMm.value,
             blockFraction: X.blockFraction.value,
             minBlockVoxels: X.minBlockVoxels.value,
-            yieldBoneMm3: X.yieldBoneMm3.value,
+            yieldBoneMm3: yieldBoneFor(lp.part, X),
+            // The ball reduces the bone a crown would not push aside (septum, Binya 8/12/2026).
+            millAboveMm3: X.yieldBoneMm3.value,
           },
         };
       },
@@ -1882,7 +1885,7 @@ export class App {
         sweepMm: X.sweepMm.value,
         blockFraction: X.blockFraction.value,
         minBlockVoxels: X.minBlockVoxels.value,
-        yieldBoneMm3: X.yieldBoneMm3.value,
+        yieldBoneMm3: yieldBoneFor(lp.part, X),
         arc: lp.arc,
       });
       if (r.status === 'blocked') {

@@ -232,6 +232,10 @@
       "value": 12,
       "source": "Binya 9/12/2026 (question 68) : les quelques mm³ d'os restant sur le trajet du fragment cèdent à la luxation (dilatation de l'alvéole) ; valeur arrondie au-dessus des ~11 mm³ mesurés sur la sortie vestibulaire de la couronne"
     },
+    "yieldBoneRootMm3": {
+      "value": 30,
+      "source": "Binya 9/12/2026 (question 71) : sur une racine luxée, plus d'os cède à la luxation ; valeur arrondie au-dessus des ~28 mm³ mesurés sur le chemin de la racine mésiale basculée vers le distal (septum hors d'atteinte de la fraise boule)"
+    },
     "graspMm": {
       "value": 1.5,
       "source": "réglage : distance maximale entre les mors du davier et le fragment saisi"

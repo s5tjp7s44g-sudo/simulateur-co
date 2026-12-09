@@ -5,6 +5,7 @@ import type { Vec3 } from '../../src/anatomy/caseFormat';
 import { toothBox } from '../../src/sim/fragments';
 import { luxate, type LuxatedPart } from '../../src/sim/luxation';
 import {
+  yieldBoneFor,
   boneInPath,
   exitPath,
   partArc,
@@ -285,5 +286,32 @@ describe('bone in the way of a part pulled out (the ostectomy that path needs)',
   it('more bone pulled sideways, through the wall of the socket', () => {
     const vol = socket();
     expect(boneInPath(vol, luxated(vol), [1, 0, 0], exitParams).bone.length).toBeGreaterThan(500);
+  });
+});
+
+describe('bone that yields to the luxation (questions 68, 71)', () => {
+  const part = (labels: number[]): LuxatedPart => ({
+    dims: [labels.length, 1, 1],
+    origin: [0, 0, 0],
+    spacing: 0.25,
+    labels: Uint8Array.from(labels),
+    density: new Uint8Array(labels.length).fill(255),
+    voxels: labels.length,
+    offset: [0, 0, 0],
+  });
+  const X = { yieldBoneMm3: { value: 12 }, yieldBoneRootMm3: { value: 30 } };
+
+  it('a crown (enamel in it) yields as little bone as measured on its way out', () => {
+    expect(yieldBoneFor(part([Label.Enamel38, Label.Dentin38]), X)).toBe(12);
+  });
+
+  it('a root (no enamel) dilates its socket more: more bone yields', () => {
+    expect(yieldBoneFor(part([Label.Dentin38, Label.Pulp38]), X)).toBe(30);
+  });
+
+  it('enamel left out of the part (density 0) does not make it a crown', () => {
+    const p = part([Label.Enamel38, Label.Dentin38]);
+    p.density[0] = 0;
+    expect(yieldBoneFor(p, X)).toBe(30);
   });
 });

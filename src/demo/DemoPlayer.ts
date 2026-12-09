@@ -91,6 +91,11 @@ export interface DemoHost {
       blockFraction: number;
       minBlockVoxels: number;
       yieldBoneMm3?: number;
+      /**
+       * Bone (mm³) over which the ball takes what it reaches first; absent: `yieldBoneMm3`. A
+       * root pushes more bone aside than a crown (question 71), the septum is still reduced.
+       */
+      millAboveMm3?: number;
     };
   } | null;
   extractions(): { count: number; last: string | null };
@@ -596,7 +601,7 @@ export class DemoPlayer {
     this.exit = { dir: r.dir, boneVoxels: r.bone.length, lingualCortexVoxels: r.lingualCortex };
     const out: Action[] = [];
     // So little bone that the luxation pushes it aside (question 68): nothing to clear.
-    const y = cp.exit.yieldBoneMm3;
+    const y = cp.exit.millAboveMm3 ?? cp.exit.yieldBoneMm3;
     const yields = y ? y / h.vol.spacing ** 3 : 0;
     if (r.bone.length > yields) {
       const down: Vec3 = [-r.dir[0], -r.dir[1], -r.dir[2]];
