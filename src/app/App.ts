@@ -490,6 +490,7 @@ export class App {
     this.ui = new Ui(
       root,
       {
+        onDemo: () => App.goDemo(0),
         onSoftTissue: (mode) => {
           this.volumeRenderer.setSoftTissue(mode);
           this.volumeRenderer.syncRenderOrder();
