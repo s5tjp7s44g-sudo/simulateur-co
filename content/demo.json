@@ -90,14 +90,18 @@
       "id": "crown-extract",
       "kind": "extract",
       "title": "7. Retrait de la couronne",
-      "caption": "Davier sur la couronne (pince à mors fins : la couronne est déjà séparée), traction selon l'axe de sortie. Si l'os la bloque, la gouttière est élargie en distal, puis nouvelle traction.",
-      "source": "Séquence 50 b ; davier pour une couronne séparée : question 49 ; couronne bloquée : Binya 7/12/2026",
+      "caption": "La couronne est coincée sous le bombé distal de la 37 : elle sort vers le vestibulaire. L'os vestibulaire sur son chemin est d'abord fraisé à la fraise boule, puis davier à racines (mors fins), traction vers le vestibulaire.",
+      "source": "Séquence 50 b ; davier pour une couronne séparée : question 49 ; sortie vestibulaire : Binya 9/12/2026 (question 67) ; couronne encore bloquée : Binya 7/12/2026",
       "tool": "forceps-roots",
       "irrigation": true,
       "view": "access",
       "widenOnBlock": {
         "value": true,
         "source": "Binya 7/12/2026 : couronne bloquée, élargir la gouttière en distal"
+      },
+      "exitConeDeg": {
+        "value": 90,
+        "source": "Binya 9/12/2026 (question 67) : la couronne, coincée sous la 37 dans l'axe et vers le distal, sort vers le vestibulaire après fraisage de l'os sur son chemin"
       }
     },
     {

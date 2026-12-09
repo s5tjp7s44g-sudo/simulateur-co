@@ -104,6 +104,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
     - Pour comparaison, la gouttière et l'abaissement de la corticale ont déjà enlevé environ 510 mm³ au total (os et dent).
     - Le modèle ne fait sortir la couronne qu'en ligne droite : pas de rotation, pas d'os qui cède.
     - **Quelle conduite la démo doit-elle montrer ?** Par exemple, recouper la couronne en deux (moitié distale, puis moitié mésiale), fraiser la sortie vestibulaire, ou autre chose. Les étapes des racines (question 66) sont prêtes, mais ne sont pas atteintes tant que la couronne ne sort pas.
+    - **Réponse de Binya (9/12/2026)** : fraiser la sortie vestibulaire. Appliqué à l'étape 7 de la démo (voir `docs/decisions.md`, 8 et 9 décembre).
 
 ## Reste de la liste §14 (pas encore utilisé)
 

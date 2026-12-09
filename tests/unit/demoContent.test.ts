@@ -39,7 +39,7 @@ describe('demo content', () => {
       expect(s.source.trim()).not.toBe('');
       expect(s.title.trim()).not.toBe('');
       expect(s.caption.trim()).not.toBe('');
-      sourced.push(s.lingualMarginMm, s.passDepthMm, s.widenOnBlock);
+      sourced.push(s.lingualMarginMm, s.passDepthMm, s.widenOnBlock, s.exitConeDeg);
     }
     for (const v of sourced) if (v) expect(v.source.trim()).not.toBe('');
   });
@@ -63,6 +63,8 @@ describe('demo content', () => {
     // The crown is already separated: forceps with fine beaks (question 49).
     expect(step('crown-extract').tool).toBe('forceps-roots');
     expect(step('crown-luxation').leverAt).toBe('crown-slot');
+    // Held under the 37: the crown goes out buccally (question 67).
+    expect(step('crown-extract').exitConeDeg?.value).toBe(90);
   });
 
   it('takes the distal root out first, then the mesial one (question 66)', () => {

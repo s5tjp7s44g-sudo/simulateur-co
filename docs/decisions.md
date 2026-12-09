@@ -236,3 +236,21 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 - **Appliqué** : la traction au davier part à angle droit du manche, dans le sens du glisser à l'écran (vestibulaire, lingual, mésial, distal ou vers l'occlusal, selon le glisser). Elle ne part plus dans l'axe du manche. Un glisser exactement dans l'axe du manche fait tirer vers l'observateur, toujours à angle droit du manche.
 - Le réglage `extraction.dragSteer` (traction à mi-chemin entre le manche et le glisser) est supprimé.
 - **Pas changé** : le davier reste dessiné comme un instrument droit, ses mors dans l'axe du manche. Un vrai davier mandibulaire a ses mors à angle droit du manche ; le dessiner ainsi n'a pas été demandé.
+
+## Démo : racines séparées, couronne sortie en vestibulaire — 8 et 9 décembre 2026
+
+- **Demande (Binya, 8/12/2026)** : intégrer à la démo la conduite validée, pour montrer à l'opérateur comment faire. Le bloc des deux racines est impossible sans corticale linguale (question 66) : la démo montre les racines séparées.
+- **Abaissement de la corticale vestibulaire (Binya, question 62)** : nouvelle étape 3, avant la section de couronne. La fraise boule est tenue dans l'axe du futur trait de Zekrya, depuis le vestibulaire. Elle enlève l'os qui arrêterait la tête du contre-angle avant le bout du trait. La démo retire environ 265 mm³ de plus que sans cette étape (509 mm³ au total à la fin de la section, os et dent). La Zekrya va au bout du trait : il reste environ 1,4 mm de dent côté lingual.
+- **Luxation de la couronne** : l'élévateur est placé dans le trait de section, entre la couronne et les racines. L'abaissement a enlevé la paroi vestibulaire de la gouttière, où il était placé avant. Seule la couronne est mobilisée.
+- **Retrait de la couronne (Binya, 9/12/2026, question 67)** :
+  - la couronne sectionnée est coincée sous le bombé distal de la 37. Elle sort vers le vestibulaire, après fraisage de l'os sur son chemin à la fraise boule ;
+  - la démo cherche la sortie jusqu'à 90° de l'axe de la 38 (`exitConeDeg` dans `content/demo.json`). La sortie retenue a environ 200 mm³ d'os sur son chemin, dont 0,6 mm³ de corticale linguale ;
+  - davier à racines (mors fins), comme pour une couronne séparée (question 49).
+- **Choix de l'axe de sortie** (couronne et racines) : parmi les directions où la 37 et les autres pièces laissent passer, la démo prend celle qui a le moins d'os sur son chemin. La corticale linguale compte mille fois plus que le reste (nerf lingual). Le davier est tenu le manche en travers de cette sortie (traction à angle droit du manche, question 47). L'os sur le chemin est fraisé avant la traction, la boule arrivant à rebours de la sortie.
+- **Racines (Binya, question 66 ; septum à la fraise, 8/12/2026)** :
+  - la racine distale d'abord : élévateur sur sa face distale, puis davier à racines dans son axe ;
+  - puis la racine mésiale : élévateur sur sa face vestibulaire, réduction du septum à la fraise boule, puis davier, la racine étant basculée vers le distal dans l'alvéole libérée.
+- **Réglages de la démo (non cliniques)** :
+  - le davier prend la pièce même à 1,5 mm de son centre, et avec un manche jusqu'à 15° de l'angle droit quand les parois l'arrêtent ;
+  - pendant le fraisage d'une sortie, la boule peut rester jusqu'à 15° de l'axe de sortie : seul son centre coupe ;
+  - un point de ce fraisage que l'instrument n'atteint pas est laissé, et c'est la traction qui dit si l'os restant bloque encore.

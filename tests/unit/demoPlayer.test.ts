@@ -500,6 +500,74 @@ describe('demo player', () => {
     expect(host.tools).toEqual(['forceps-roots', 'ball-2.3', 'forceps-roots']);
   });
 
+  it('crown: looks for its way out as far from its axis as the step allows (question 67)', () => {
+    const cones: (number | undefined)[] = [];
+    const ps: DemoPaths = {
+      ...paths([]),
+      rootExit: (_v, _l, _p, _a, _o, _x, o) => {
+        cones.push(o?.coneDeg);
+        return null;
+      },
+    };
+    const host = new FakeHost();
+    host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
+    new DemoPlayer(
+      host,
+      content([
+        step({
+          id: 'crown-extract',
+          kind: 'extract',
+          tool: 'forceps-roots',
+          exitConeDeg: { value: 90, source: 'x' },
+        }),
+      ]),
+      T,
+      ps,
+    ).update(1 / 60);
+    expect(cones).toEqual([90]);
+  });
+
+  it('clears the way out with the ball even when the walls stop its tilt 11° short', () => {
+    const ps: DemoPaths = {
+      ...paths([]),
+      rootExit: () => ({ dir: [0, 1, 0], bone: [1], lingualCortex: 0 }),
+      region: () => [pass([0, 0, 1], [1, 0, 1])],
+    };
+    const host = new FakeHost();
+    host.wantTilt = [0.3, 0];
+    host.canTilt = () => host.tilt[0] < 0.1;
+    host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
+    const log: string[] = [];
+    const p = new DemoPlayer(
+      host,
+      content([step({ kind: 'extract', tool: 'forceps-roots', root: 'distal' })]),
+      T,
+      ps,
+    );
+    run(host, p, 30, 1 / 60, log);
+    expect(log).toContain('sweep');
+  });
+
+  it('clearing a way out, leaves a point the instrument cannot get to and goes on', () => {
+    const ps: DemoPaths = {
+      ...paths([]),
+      rootExit: () => ({ dir: [0, 1, 0], bone: [1], lingualCortex: 0 }),
+      region: () => [pass([0, 0, 1]), pass([60, 0, 1])],
+    };
+    const host = new FakeHost();
+    // Hovering cannot go past x = 30: the second pass is out of reach.
+    host.canHover = (x) => x <= 30;
+    host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
+    const p = new DemoPlayer(
+      host,
+      content([step({ kind: 'extract', tool: 'forceps-roots', root: 'distal' })]),
+      T,
+      ps,
+    );
+    run(host, p, 120, 1 / 30);
+    expect(p.state.status).toBe('done');
+  });
+
   it('root: stops with the reason when no way out is free', () => {
     const host = new FakeHost();
     host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });

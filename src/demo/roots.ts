@@ -80,8 +80,8 @@ export function rootLeverPoint(
 }
 
 /**
- * Way out of a luxated root: directions within 50° of its own way out (along its curve), every
- * 10° and 30° round it; kept if the 37 and the other parts let it out (bone set aside), then the
+ * Way out of a luxated part: directions within `coneDeg` (default 50°) of its own way out (along
+ * its curve), every 10° and 30° round it; kept if the 37 and the other parts let it out (bone set aside), then the
  * one with the least bone in its way, lingual cortex counted a thousand times (the lingual nerve,
  * Binya 8/12/2026). Returns the direction and the bone in the way (voxel indices).
  */
@@ -92,13 +92,15 @@ export function rootExit(
   arc: PartArc | null,
   others: readonly { part: LuxatedPart; offset: Vec3 }[],
   p: { sweepMm: number; blockFraction: number; minBlockVoxels: number },
+  o: { coneDeg?: number } = {},
 ): { dir: Vec3; bone: number[]; lingualCortex: number } | null {
+  const cone = o.coneDeg ?? 50;
   const f = crownFrame(l);
   const base = unit(arc?.exit ?? f.axis);
   const e1 = unit(Math.abs(base[0]) < 0.9 ? cross(base, [1, 0, 0]) : cross(base, [0, 1, 0]));
   const e2 = cross(base, e1);
   let best: { dir: Vec3; bone: number[]; lingualCortex: number; score: number } | null = null;
-  for (let th = 0; th <= 50; th += 10)
+  for (let th = 0; th <= cone; th += 10)
     for (let ph = 0; ph < 360; ph += th === 0 ? 360 : 30) {
       const t = (th * Math.PI) / 180;
       const q = (ph * Math.PI) / 180;

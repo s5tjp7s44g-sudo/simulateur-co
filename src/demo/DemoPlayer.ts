@@ -142,7 +142,8 @@ type Action =
       view: 'access' | 'axis38';
       then?: () => Action[];
     }
-  | { kind: 'pass'; pass: Pass }
+  /** `nearRad`: tilt short of the point's that will do when the walls stop the rest. */
+  | { kind: 'pass'; pass: Pass; nearRad?: number; skipStuck?: boolean }
   | {
       kind: 'lever';
       target: () => PathPoint | null;
@@ -164,6 +165,8 @@ const REACH_RAD = (2 * Math.PI) / 180;
 const NEAR_MM = 0.5;
 /** The forceps take the part they rest on: their beaks need not be over its very centre. */
 const GRIP_NEAR_MM = 1.5;
+/** Ball clearing a way out: tilt short of the way-out axis that will do (only the centre cuts). */
+const CLEAR_NEAR_RAD = (15 * Math.PI) / 180;
 /**
  * The forceps pull across their handle: a handle a little off the right angle to the way out
  * still pulls within this angle of it (the App drags along the way out, less its handle part).
@@ -502,7 +505,17 @@ export class DemoPlayer {
     const h = this.host;
     const widen = s.widenOnBlock?.value ?? false;
     const cp = h.currentPart();
-    const r = cp && this.paths.rootExit(h.vol, h.landmarks, cp.part, cp.arc, cp.others, cp.exit);
+    const r =
+      cp &&
+      this.paths.rootExit(
+        h.vol,
+        h.landmarks,
+        cp.part,
+        cp.arc,
+        cp.others,
+        cp.exit,
+        s.exitConeDeg ? { coneDeg: s.exitConeDeg.value } : {},
+      );
     if (!r) {
       if (s.root)
         return [{ kind: 'stop', why: cp ? ui.demo.whyRootBlocked : ui.demo.whyNoProgress }];
@@ -530,9 +543,13 @@ export class DemoPlayer {
                 down,
                 [0, 1, 2].map((q) => pts.reduce((a, p) => a + p.tip[q]!, 0) / pts.length) as Vec3,
               );
+            // Only the ball's centre cuts: deep in the way out, the walls may stop its last
+            // degrees of tilt, and the point is taken a little off the way-out axis.
             return passes.map((pass): Action => ({
               kind: 'pass',
               pass: { points: pass.points.map((q) => ({ tip: q.tip, axis: q.axis })) },
+              nearRad: CLEAR_NEAR_RAD,
+              skipStuck: true,
             }));
           },
         },
@@ -717,6 +734,23 @@ export class DemoPlayer {
       : ui.demo.whyNoProgress;
   }
 
+  /**
+   * A point the instrument cannot get to, while clearing a way out: it is left (the pull says
+   * whether the bone left still holds the part) and the bur is lifted to go to the next one.
+   */
+  private skipPoint(pts: readonly PathPoint[]): DemoInputs {
+    this.status = 'playing';
+    this.why = undefined;
+    this.stallAt = undefined;
+    this.best = Infinity;
+    this.stillS = 0;
+    this.idx++;
+    this.depth = 0;
+    if (this.idx >= pts.length) this.go('release');
+    else this.pending = 'approach';
+    return this.idle();
+  }
+
   private doPass(a: Extract<Action, { kind: 'pass' }>, dt: number): DemoInputs {
     this.takePending();
     const pts = a.pass.points;
@@ -724,8 +758,9 @@ export class DemoPlayer {
     const h = this.host;
     switch (this.phase) {
       case 'approach': {
-        const r = this.approach(t, dt);
-        if (r !== 'reached') return r;
+        const r = this.approach(t, dt, NEAR_MM, a.nearRad ?? NEAR_RAD);
+        if (r !== 'reached')
+          return a.skipStuck && this.status === 'stalled' ? this.skipPoint(pts) : r;
         this.go('press');
         this.depth = 0;
         return { move: [0, 0], aim: [0, 0], action: true, depthMm: 0 };
@@ -737,7 +772,8 @@ export class DemoPlayer {
         if (e <= REACH_MM) {
           this.idx++;
           this.go(this.idx < pts.length ? 'sweep' : 'release');
-        } else if (this.watch(e, dt, () => this.whyShort(t.tip))) return this.idle();
+        } else if (this.watch(e, dt, () => this.whyShort(t.tip)))
+          return a.skipStuck ? this.skipPoint(pts) : this.idle();
         // Put down, the bur may slide a little sideways off the point (a slope, the angulation
         // corrected by itself): bring it back over the point while it sinks.
         return { move: this.steer(t, dt), aim: [0, 0], action: true, depthMm: this.depth };
@@ -764,7 +800,8 @@ export class DemoPlayer {
           if (this.idx >= pts.length) this.go('release');
           return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
         }
-        if (this.watch(e, dt, () => this.whyShort(t.tip))) return this.idle();
+        if (this.watch(e, dt, () => this.whyShort(t.tip)))
+          return a.skipStuck ? this.skipPoint(pts) : this.idle();
         return { move: this.steer(t, dt), aim: [0, 0], action: true, depthMm: this.depth };
       }
       default: {

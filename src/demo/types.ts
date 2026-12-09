@@ -42,6 +42,8 @@ export interface DemoStep {
   root?: 'distal' | 'mesial';
   /** Extraction: widen the trough distally when the crown is blocked by bone. */
   widenOnBlock?: Sourced<boolean>;
+  /** Extract: how far from its own way out the part may be pulled (degrees; default 50). */
+  exitConeDeg?: Sourced<number>;
 }
 
 export interface DemoContent {
