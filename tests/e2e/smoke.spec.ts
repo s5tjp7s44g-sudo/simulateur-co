@@ -686,9 +686,10 @@ test('démo : bouton, légende, commandes', async ({ page, isMobile }) => {
     .toBe('paused');
   await page.locator('#demo-speed').click();
   await expect(page.locator('#demo-speed')).toHaveAttribute('aria-pressed', 'true');
-  // Last step (0-based 6): « Étape suivante » is disabled, at once (before the replay ends).
-  await page.goto('/?demo=1&step=6');
-  await expect(page.locator('#demo-next')).toBeDisabled({ timeout: 60_000 });
+  // Last step (0-based 11): « Étape suivante » is disabled, at once (before the replay ends).
+  test.setTimeout(240_000);
+  await page.goto('/?demo=1&step=11');
+  await expect(page.locator('#demo-next')).toBeDisabled({ timeout: 180_000 });
   await expect(page.locator('#demo-prev')).toBeEnabled();
 });
 
@@ -775,35 +776,20 @@ const runDemo = async (page: import('@playwright/test').Page) => {
   }));
 };
 
-// The whole reference gesture cannot finish yet: with 10 mm of bur out of the head (questions
-// 39–40), the contra-angle head meets the bone before the end of the crown section (question 60).
-// The plan's rule: record the shortfall and stop there; do not change the clinical values.
-test.fixme('démo complète : geste de référence sans erreur', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'the demo is checked on the phone, where Binya tests');
-  test.setTimeout(300_000);
-  const { d } = await runDemo(page);
-  expect(d.demo?.status).toBe('done');
-  expect(d.errors).toEqual([]);
-  expect(d.extracted ?? 0).toBeGreaterThanOrEqual(1);
-  expect(d.demo?.bridgeMm ?? -1).toBeGreaterThanOrEqual(0.5);
-  expect(d.demo?.bridgeMm ?? 99).toBeLessThanOrEqual(1.5);
-});
-
-test('démo : gouttière complète, puis arrêt motivé à la section de couronne (question 60)', async ({
-  page,
-  isMobile,
-}) => {
+// The whole reference gesture, crown then roots (questions 66–71), on the phone.
+test('démo complète : geste de référence sans erreur', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'the demo is checked on the phone, where Binya tests');
   test.setTimeout(300_000);
   const { d, steps } = await runDemo(page);
-  expect(steps.slice(0, 3)).toEqual([0, 1, 2]);
-  expect(d.demo?.step).toBe(2);
-  expect(d.demo?.status).toBe('stalled');
-  expect(d.demo?.why).toContain('question 60');
-  expect(d.demo?.why).toMatch(/il manque \d+,\d mm de fraise/);
+  expect(d.demo?.why ?? '').toBe('');
+  expect(d.demo?.status).toBe('done');
+  expect(steps.at(-1)).toBe(11);
   expect(d.errors).toEqual([]);
-  expect(d.removedMm3 ?? 0).toBeGreaterThan(0);
-  await expect(page.locator('#demo-note')).toContainText('question 60');
+  // The crown, then the distal and the mesial roots.
+  expect(d.extracted).toBe(3);
+  expect(d.fragments).toBe(0);
+  expect(d.demo?.bridgeMm ?? -1).toBeGreaterThanOrEqual(0.5);
+  expect(d.demo?.bridgeMm ?? 99).toBeLessThanOrEqual(1.5);
 });
 
 test('démo : sur téléphone, la légende laisse voir le champ opératoire', async ({
