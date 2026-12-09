@@ -1088,7 +1088,10 @@ export class App {
     // matter (the view turned under it), the stick brings it back.
     const free = this.pointer.pressed;
     const lost = !this.hoverTip(this.pointer.x, this.pointer.y);
-    if (moving && (free || lost || this.hoverTip(r.x, r.y))) {
+    // The demo is not stopped by the edge of the jaw or by walls that depend on the screen: it
+    // goes where its plan says, whatever the screen (Binya, 9/12/2026).
+    const scripted = this.demo !== null && this.demo !== undefined;
+    if (moving && (scripted || free || lost || this.hoverTip(r.x, r.y))) {
       const px = this.pointer.x;
       const py = this.pointer.y;
       this.pointer.x = r.x;
@@ -1122,7 +1125,7 @@ export class App {
       }
       const tip0 = free ? null : this.joyPivot;
       this.tools.setTilt(r.tilt[0], r.tilt[1]);
-      let ok = free;
+      let ok = free || scripted;
       if (tip0 && this.debug.pointerForTip) {
         const q = this.debug.pointerForTip(tip0);
         const h = this.hoverTip(q[0], q[1]);
