@@ -106,6 +106,18 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
     - **Quelle conduite la démo doit-elle montrer ?** Par exemple, recouper la couronne en deux (moitié distale, puis moitié mésiale), fraiser la sortie vestibulaire, ou autre chose. Les étapes des racines (question 66) sont prêtes, mais ne sont pas atteintes tant que la couronne ne sort pas.
     - **Réponse de Binya (9/12/2026)** : fraiser la sortie vestibulaire. Appliqué à l'étape 7 de la démo (voir `docs/decisions.md`, 8 et 9 décembre).
 
+## Os résiduel sur la sortie vestibulaire de la couronne (9/12/2026)
+
+68\. **La couronne reste retenue par environ 11 mm³ d'os** que la fraise boule n'atteint pas. La démo fraise la sortie vestibulaire (question 67) : environ 385 mm³ d'os enlevés au premier passage, dans l'axe de sortie. Puis elle reprend trois fois, la pièce à main venant de la bouche, mais il reste environ 11 mm³ sur le trajet de la couronne. Cet os est à deux endroits :
+    - **Environ 3,5 mm³ entre la face distale de la 37 et l'angle mésio-occlusal de la couronne**, du côté vestibulaire. La boule ne peut pas y aller sans passer à moins de 0,5 mm de la 37.
+    - **Environ 4 mm³ contre la face vestibulaire de la couronne, à mi-hauteur**, et le reste dispersé. Venant de la joue, la main ne peut pas s'incliner jusque-là. Venant de la bouche, la tête du contre-angle bute avant que la boule arrive (même limite qu'à la question 60).
+    - Le modèle compte comme bloquant tout os touché au-delà de 1 % de la surface du fragment : pas de dilatation alvéolaire, pas d'os qui cède, pas de rotation.
+    - **Quelle conduite la démo doit-elle montrer ?** Par exemple :
+      - recouper la couronne en deux, partie mésiale sous la 37 et partie distale ;
+      - considérer que ces quelques mm³ d'os cèdent à la luxation (dilatation de l'alvéole) ;
+      - fraiser au contact de la 37 ;
+      - autre chose.
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).
