@@ -10,7 +10,7 @@ import type { CaseLandmarks, Vec3 } from '../anatomy/caseFormat';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
 import { Label } from '../anatomy/labels';
 import { burBounds, sdBur, type BurShape, type BurPose } from '../sim/bur';
-import { TOOTH38_LABELS } from '../sim/fragments';
+import { components, TOOTH38_LABELS, toothBox, toothMask } from '../sim/fragments';
 
 /** Bur pose: `tip` is the deepest point, `axis` the unit direction of advance (into tissue). */
 export interface PathPoint {
@@ -542,6 +542,71 @@ export function lingualRemainderMm(
   }
   rem.sort((a, b) => a - b);
   return rem.length ? (rem[Math.floor(rem.length / 2)] as number) : 0;
+}
+
+/**
+ * Where the elevator goes next into the section: at the line of the plane nearest the tooth
+ * still bridging it, in a piece that holds tooth on both sides (more than 1 mm off the plane),
+ * 1 mm into the tooth from its near surface along the bur axis. Null once no piece crosses the
+ * plane. A turn of the elevator breaks the bridge near its tip only: where the bridge is long
+ * (the whole width of the crown), it is turned again where the bridge still holds.
+ */
+export function sectionBridge(
+  vol: VoxelVolume,
+  l: CaseLandmarks,
+  plane: 'crown' | 'roots',
+  accessAxis: Vec3,
+): PathPoint | null {
+  const f = sectionFrame(l, plane, accessAxis);
+  const box = toothBox(vol);
+  const mask = toothMask(vol, box);
+  const sx = box.i1 - box.i0;
+  const sy = box.j1 - box.j0;
+  const { comp } = components(mask, sx, sy, box.k1 - box.k0);
+  const h = vol.spacing;
+  const off = (n: number): number => {
+    const p: Vec3 = [
+      vol.origin[0] + (box.i0 + (n % sx)) * h,
+      vol.origin[1] + (box.j0 + (Math.floor(n / sx) % sy)) * h,
+      vol.origin[2] + (box.k0 + Math.floor(n / (sx * sy))) * h,
+    ];
+    return dot(sub(p, f.origin), f.normal);
+  };
+  const above = new Set<number>();
+  const below = new Set<number>();
+  for (let n = 0; n < mask.length; n++) {
+    const c = comp[n] as number;
+    if (!c) continue;
+    const s = off(n);
+    if (s > 1) above.add(c);
+    else if (s < -1) below.add(c);
+  }
+  let across = 0;
+  let count = 0;
+  for (let n = 0; n < mask.length; n++) {
+    const c = comp[n] as number;
+    if (!c || !above.has(c) || !below.has(c) || Math.abs(off(n)) > 1) continue;
+    const p: Vec3 = [
+      vol.origin[0] + (box.i0 + (n % sx)) * h,
+      vol.origin[1] + (box.j0 + (Math.floor(n / sx) % sy)) * h,
+      vol.origin[2] + (box.k0 + Math.floor(n / (sx * sy))) * h,
+    ];
+    across += dot(sub(p, f.origin), f.across);
+    count++;
+  }
+  if (!count) return null;
+  const at = across / count;
+  let best: { s: number; entry: number } | null = null;
+  for (let s = -15; s <= 15; s += LINE_STEP) {
+    const from = add(f.origin, f.across, s);
+    const a = toothSpan(vol, add(from, f.normal, 1.5), f.along);
+    const b = toothSpan(vol, add(from, f.normal, -1.5), f.along);
+    if (!a && !b) continue;
+    const entry = Math.min(a?.[0] ?? Infinity, b?.[0] ?? Infinity);
+    if (!best || Math.abs(s - at) < Math.abs(best.s - at)) best = { s, entry };
+  }
+  if (!best) return null;
+  return { tip: add(add(f.origin, f.across, best.s), f.along, best.entry + 1), axis: f.along };
 }
 
 /**

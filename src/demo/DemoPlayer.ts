@@ -11,6 +11,7 @@ import type { VoxelVolume } from '../anatomy/VoxelVolume';
 import { aimStick, moveStick } from './controller';
 import {
   lingualRemainderMm,
+  sectionBridge,
   sectionPasses,
   sectionSlot,
   troughPasses,
@@ -101,6 +102,7 @@ export interface DemoPaths {
   trough: typeof troughPasses;
   section: typeof sectionPasses;
   slot: typeof sectionSlot;
+  bridge: typeof sectionBridge;
   point: typeof troughPoint;
   remainder: typeof lingualRemainderMm;
   headRegion: typeof headRegion;
@@ -113,6 +115,7 @@ export const defaultPaths: DemoPaths = {
   trough: troughPasses,
   section: sectionPasses,
   slot: sectionSlot,
+  bridge: sectionBridge,
   point: troughPoint,
   remainder: lingualRemainderMm,
   headRegion,
@@ -154,6 +157,8 @@ type Action =
       target: () => PathPoint | null;
       done: (before: number) => boolean;
       count: () => number;
+      /** Done, but to be done again (another turn, elsewhere: `target` says where). */
+      again?: () => boolean;
     }
   /** `dir`: the way out chosen (roots); else the part's own way out, as the App finds it. */
   | { kind: 'pull'; widen: boolean; dir?: Vec3 }
@@ -190,6 +195,8 @@ const CHAIN_MM = 4;
 const PROGRESS_MM = 0.02;
 /** Most distal widenings of the trough when the crown is blocked by bone (Binya, 7/12/2026). */
 const MAX_WIDEN = 3;
+/** Turns of the elevator in the slot, each where the bridge still holds (fracture). */
+const MAX_TURNS = 4;
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const len = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
@@ -391,7 +398,8 @@ export class DemoPlayer {
           }),
         ];
         break;
-      case 'fracture':
+      case 'fracture': {
+        let turns = 0;
         this.bridgeMm = this.paths.remainder(h.vol, h.landmarks, 'crown', h.accessAxis);
         this.queue = [
           setup(() => {
@@ -403,12 +411,20 @@ export class DemoPlayer {
           }),
           {
             kind: 'lever',
-            target: () => this.paths.slot(h.vol, h.landmarks, 'crown', h.accessAxis),
+            // Where the bridge still holds the crown to a root: a turn breaks it near the tip
+            // only, and the crown is free once no piece crosses the slot.
+            target: () =>
+              this.paths.bridge(h.vol, h.landmarks, 'crown', h.accessAxis) ??
+              this.paths.slot(h.vol, h.landmarks, 'crown', h.accessAxis),
             count: () => h.fragments(),
             done: (b) => h.fragments() > b,
+            again: () =>
+              ++turns < MAX_TURNS &&
+              this.paths.bridge(h.vol, h.landmarks, 'crown', h.accessAxis) !== null,
           },
         ];
         break;
+      }
       case 'luxate': {
         const at = s.leverAt ?? 'trough';
         const target = (): PathPoint | null =>
@@ -871,7 +887,7 @@ export class DemoPlayer {
         return { move: [1, 0], aim: [0, 0], action: true, depthMm: this.depth };
       }
       default:
-        this.queue.shift();
+        if (!a.again?.()) this.queue.shift();
         this.pending = 'approach';
         return this.idle();
     }

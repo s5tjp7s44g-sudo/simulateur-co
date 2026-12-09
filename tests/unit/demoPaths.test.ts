@@ -16,9 +16,11 @@ import type { CaseInfo, Vec3 } from '../../src/anatomy/caseFormat';
 import { buildWatchMask, crownOnly, WATCH_LINGUAL_TOOTH_FACE } from '../../src/sim/lingualMasks';
 import { applyDrill, speedTable, type DrillParams } from '../../src/sim/drilling';
 import type { BurShape } from '../../src/sim/bur';
+import { components, toothBox, toothMask, tryFracture } from '../../src/sim/fragments';
 import {
   crownFrame,
   lingualRemainderMm,
+  sectionBridge,
   sectionPasses,
   sectionSlot,
   troughPasses,
@@ -417,6 +419,59 @@ describe('sections', () => {
     });
     expect(passes).toEqual([]);
     expect(short).toBeGreaterThan(5);
+  });
+
+  it('crown: the elevator goes where a bridge still holds the crown to a root, until none', () => {
+    const vol = fresh();
+    const l = info.landmarks;
+    const S = tuning.section;
+    carve(
+      vol,
+      sectionPasses(vol, l, {
+        plane: 'crown',
+        burRadiusMm: 0.8,
+        lingualMarginMm: 1,
+        accessAxis: into,
+      }),
+      FISSURE,
+    );
+    const box = toothBox(vol);
+    const min = Math.round(S.minFragmentMm3.value / vol.spacing ** 3);
+    const fp = {
+      maxBridgeMm: S.maxBridgeMm.value,
+      reachMm: S.elevatorReachMm.value,
+      minCoreVoxels: min,
+    };
+    const c = l.axis38.point;
+    const a = l.axis38.direction;
+    const s = (p: Vec3) => dot(sub(p, c), a);
+    let turns = 0;
+    for (let t = sectionBridge(vol, l, 'crown', into); t && turns < 4; turns++) {
+      expect(Math.abs(s(t.tip))).toBeLessThan(1.5);
+      expect(tryFracture(vol, box, t.tip, fp).status).toBe('fractured');
+      t = sectionBridge(vol, l, 'crown', into);
+    }
+    expect(sectionBridge(vol, l, 'crown', into)).toBeNull();
+    // No piece holds both crown (above the slot) and root (below it).
+    const mask = toothMask(vol, box);
+    const sx = box.i1 - box.i0;
+    const sy = box.j1 - box.j0;
+    const { comp } = components(mask, sx, sy, box.k1 - box.k0);
+    const above = new Set<number>();
+    const below = new Set<number>();
+    for (let n = 0; n < mask.length; n++) {
+      if (!comp[n]) continue;
+      const p = vol.voxelToWorld(
+        box.i0 + (n % sx),
+        box.j0 + (Math.floor(n / sx) % sy),
+        box.k0 + Math.floor(n / (sx * sy)),
+      );
+      if (s(p) > 1) above.add(comp[n] as number);
+      if (s(p) < -1) below.add(comp[n] as number);
+    }
+    expect([...above].some((id) => below.has(id))).toBe(false);
+    // The first turn breaks the bridge near its tip only: the rest holds the crown to a root.
+    expect(turns).toBeGreaterThanOrEqual(2);
   });
 
   it('roots section cuts through', () => {

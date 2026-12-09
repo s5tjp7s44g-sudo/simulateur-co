@@ -177,6 +177,7 @@ const paths = (troughs: Pass[]): DemoPaths => ({
   bevel: (_v, region) => region,
   lever: () => null,
   rootExit: () => null,
+  bridge: () => null,
 });
 
 describe('demo player', () => {
@@ -360,6 +361,48 @@ describe('demo player', () => {
     p.update(1 / 60);
     expect(host.looks).toEqual([tilted]);
     expect(host.centres).toEqual([[1, 2, 3]]);
+  });
+
+  it('fracture: turns the elevator again where a bridge still holds the crown to a root', () => {
+    const host = new FakeHost();
+    let frag = 1;
+    host.fragments = () => frag;
+    // Each half second of turning breaks one bridge.
+    let turning = 0;
+    const apply = host.apply.bind(host);
+    host.apply = (i, dt) => {
+      apply(i, dt);
+      turning = i.action && i.move[0] > 0 ? turning + dt : 0;
+      if (turning > 0.5) {
+        frag++;
+        turning = 0;
+      }
+    };
+    const at: Vec3[] = [
+      [0, 0, 1],
+      [4, 0, 1],
+    ];
+    const asked: number[] = [];
+    const ps: DemoPaths = {
+      ...paths([]),
+      slot: () => ({ tip: at[0]!, axis: AX }),
+      bridge: () => {
+        asked.push(frag);
+        return frag <= at.length ? { tip: at[frag - 1]!, axis: AX } : null;
+      },
+    };
+    const p = new DemoPlayer(
+      host,
+      content([step({ kind: 'fracture', tool: 'syndesmotome-straight' })]),
+      T,
+      ps,
+    );
+    run(host, p, 60, 1 / 30);
+    expect(p.state.status).toBe('done');
+    expect(frag).toBe(3);
+    // Asked where to go after each turn: the second turn goes where the bridge still holds.
+    expect(asked).toContain(2);
+    expect(asked).toContain(3);
   });
 
   it('luxate: the lever goes in the crown slot, or on a root, looking along the blade', () => {
