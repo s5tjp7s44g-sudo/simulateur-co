@@ -400,7 +400,7 @@ export class App {
       this.fragmentsDirty = true;
     };
     this.debug.pullDir = (dx, dy) =>
-      this.pose ? this.pullDirection(this.pose.axis, dx, dy) : null;
+      this.pose ? this.pullDirection(this.handleOf(this.pose.axis), dx, dy) : null;
     this.debug.exitTest = (i, dir, ignoreBone = false) => {
       const free = this.luxatedParts.filter((lp) => !lp.extracting);
       const lp = free[i];
@@ -953,7 +953,7 @@ export class App {
         // Out along the roots' curve, else towards the viewer: across the handle either way.
         if (!this.pose) return null;
         const back = this.towardViewer();
-        const dir = pullAcrossHandle(this.pose.axis, exit ?? back, back);
+        const dir = pullAcrossHandle(this.handleOf(this.pose.axis), exit ?? back, back);
         const a = project(c);
         const b = project([c[0] + dir[0] * 5, c[1] + dir[1] * 5, c[2] + dir[2] * 5]);
         return [b[0] - a[0], b[1] - a[1]];
@@ -963,7 +963,7 @@ export class App {
         if (!c || !this.pose) return null;
         // The App pulls along the drag with its handle component taken out: drag in the screen
         // plane so that what is left of it across the handle is `dir`.
-        const H = this.pose.axis;
+        const H = this.handleOf(this.pose.axis);
         const V = this.towardViewer();
         const hv = H[0] * V[0] + H[1] * V[1] + H[2] * V[2];
         const dv = dir[0] * V[0] + dir[1] * V[1] + dir[2] * V[2];
@@ -1767,7 +1767,8 @@ export class App {
 
   /**
    * Forceps (M2c): the press closes the beaks on the luxated part under the tip; dragging the
-   * pointer (pullPx) pulls along the instrument axis, towards the handle.
+   * pointer (pullPx) pulls at right angles to the handle (question 47), the way of the drag.
+   * The beaks being at right angles to the handle (question 70), the pull may follow them.
    */
   private forcepsStep(): void {
     if (!this.pointer.pressed) {
@@ -1809,10 +1810,21 @@ export class App {
    * Pull of the forceps: at right angles to the handle (Binya, 8/12/2026), the way of the drag
    * (dx, dy) on screen. A drag along the handle pulls towards the viewer, across the handle.
    */
-  private pullDirection(axis: Vec3, dx: number, dy: number): Vec3 {
+  private pullDirection(handle: Vec3, dx: number, dy: number): Vec3 {
     const m = this.camera3.matrixWorld.elements;
     const drag = [0, 1, 2].map((q) => (m[q] as number) * dx - (m[4 + q] as number) * dy) as Vec3;
-    return pullAcrossHandle(axis, drag, this.towardViewer());
+    return pullAcrossHandle(handle, drag, this.towardViewer());
+  }
+
+  /**
+   * Direction of the handle of the instrument in hand, its tip along `axis`: across the beaks
+   * for the mandibular forceps (question 70), behind the tip for a straight instrument.
+   */
+  private handleOf(axis: Vec3): Vec3 {
+    const geo = this.tools.geometry;
+    if (!geo) return axis;
+    const v = this.towardViewer();
+    return instrumentFrame(axis, [-v[0], -v[1], -v[2]], this.screenDown(), geo).handle;
   }
 
   /** Unit vector from the scene towards the viewer (the camera's back). */
@@ -1846,7 +1858,11 @@ export class App {
         this.reminders.record('WRONG_FORCEPS', this.simTime, h.tip);
       // Pull: out along the handle, steered by the drag on screen (Binya's simplification of
       // the forceps movements: the student chooses the way out).
-      const dir = this.pullDirection(h.axis, this.pointer.x - h.x0, this.pointer.y - h.y0);
+      const dir = this.pullDirection(
+        this.handleOf(h.axis),
+        this.pointer.x - h.x0,
+        this.pointer.y - h.y0,
+      );
       ev.dir = dir;
       const others = this.luxatedParts
         .filter((o) => o !== lp && !o.extracting)
@@ -2084,12 +2100,14 @@ export class App {
             beakWidthMm: fc.beakWidthMm,
             beakGapMm: fc.beakGapMm,
             shaftLengthMm: fc.shaftLengthMm,
+            jointMm: fc.jointMm,
           }
         : null,
       ft ? [ft[0] + held[0], ft[1] + held[1], ft[2] + held[2]] : null,
       this.pose?.axis ?? null,
       spread,
       !!this.forcepsHold?.part || !!this.forcepsHold?.carry,
+      fc && this.pose ? this.handleOf(this.pose.axis) : null,
     );
     this.debug.removedMm3 = this.removedTotal;
     this.debug.simTime = this.simTime;

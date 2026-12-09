@@ -189,8 +189,8 @@ const CLEAR_NEAR_RAD = (15 * Math.PI) / 180;
 /** Ball clearing a way out: time without progress after which a point is left (s). */
 const SKIP_STUCK_S = 2;
 /**
- * The forceps pull across their handle: a handle a little off the right angle to the way out
- * still pulls within this angle of it (the App drags along the way out, less its handle part).
+ * The forceps pull across their handle: beaks a little off the way out still pull within this
+ * angle of it (the App drags along the way out, less its handle part).
  */
 const GRIP_NEAR_RAD = (15 * Math.PI) / 180;
 const NEAR_RAD = (5 * Math.PI) / 180;
@@ -215,26 +215,24 @@ const unit = (a: Vec3): Vec3 => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-/** Room kept short of the widest reach when leaning the forceps handle (rad). */
+/** Room kept short of the widest reach of the instrument (rad). */
 const LEAN_MARGIN_RAD = (5 * Math.PI) / 180;
-/** Lean of the forceps handle off the right angle to the way out, at most (rad). */
-const MAX_LEAN_RAD = (12 * Math.PI) / 180;
 
 /**
- * Forceps handle for a pull along `dir` (Binya, question 47: at right angles to the handle), as
- * near the access axis `A` as can be. A way out almost along the line of sight would need a
- * handle across the view, beyond what the view and the tilt reach (`reachRad`): the handle then
- * leans towards the access axis, up to 12° off the right angle (the pull is taken within 15° of
- * it, GRIP_NEAR_RAD).
+ * Forceps beaks for a pull along `dir`. Mandibular forceps (Binya, question 70): the beaks at
+ * right angles to the handle, the pull at right angles to the handle (question 47), so the pull
+ * may follow the beaks. The beaks go in against the way out (`-dir`), leant towards the access
+ * axis `A` as far as needed to stay within what the view and the tilt reach (`reachRad`).
  */
-export function handleAcross(A: Vec3, dir: Vec3, reachRad: number): Vec3 {
-  const k = dot(A, dir);
-  const p = unit([0, 1, 2].map((q) => A[q]! - k * dir[q]!) as Vec3);
-  const off = Math.acos(Math.max(-1, Math.min(1, dot(p, A))));
-  const lean = Math.min(MAX_LEAN_RAD, Math.max(0, off - (reachRad - LEAN_MARGIN_RAD)));
-  if (lean <= 0) return p;
-  const s = Math.sign(k) || 1;
-  return unit([0, 1, 2].map((q) => Math.cos(lean) * p[q]! + Math.sin(lean) * s * dir[q]!) as Vec3);
+export function beaksFor(A: Vec3, dir: Vec3, reachRad: number): Vec3 {
+  const b: Vec3 = [-dir[0], -dir[1], -dir[2]];
+  const max = reachRad - LEAN_MARGIN_RAD;
+  const off = Math.acos(Math.max(-1, Math.min(1, dot(b, A))));
+  if (off <= max) return b;
+  // Rotate b towards A, in their plane, until it is `max` off A.
+  const k = dot(b, A);
+  const w = unit([0, 1, 2].map((q) => b[q]! - k * A[q]!) as Vec3);
+  return unit([0, 1, 2].map((q) => Math.cos(max) * A[q]! + Math.sin(max) * w[q]!) as Vec3);
 }
 
 /**
@@ -957,12 +955,12 @@ export class DemoPlayer {
       case 'approach': {
         const c = h.partCentre();
         if (!c) return this.stall(ui.demo.whyNoProgress);
-        // A chosen way out: the pull goes at right angles to the handle (Binya, 8/12/2026), so
-        // the handle is held across it, as near the access axis as can be; the view looks
-        // along the handle, centred on the part.
+        // A chosen way out: the pull goes at right angles to the handle (Binya, 8/12/2026), the
+        // beaks at right angles to the handle (question 70): the beaks go in against the way
+        // out, and the view looks along them, centred on the part.
         let axis = h.axis() ?? h.accessAxis;
         if (a.dir) {
-          axis = handleAcross(h.accessAxis, a.dir, h.reachRad?.() ?? Math.PI / 2);
+          axis = beaksFor(h.accessAxis, a.dir, h.reachRad?.() ?? Math.PI / 2);
           if (!this.pullLooked) {
             this.pullLooked = true;
             h.lookAlong(axis, c);

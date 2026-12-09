@@ -213,6 +213,14 @@
         "source": "illustration (non clinique) : écart des mors dessinés"
       },
       "shaftLengthMm": { "value": 14, "source": "illustration (non clinique)" },
+      "jointMm": {
+        "value": 2,
+        "source": "illustration (non clinique) : de la base des mors au centre de l'articulation"
+      },
+      "handleRiseDeg": {
+        "value": 30,
+        "source": "Binya le 9/12/2026 (question 70) : davier mandibulaire, mors à angle droit du manche. Le manche sort de la bouche vers l'opérateur, relevé comme celui du contra-angle (non clinique)"
+      },
       "gripMm": {
         "value": 9,
         "source": "ergonomie (non clinique) : prise sur le manche, comme l'élévateur"
@@ -247,6 +255,14 @@
         "source": "illustration (non clinique) : écart des mors dessinés"
       },
       "shaftLengthMm": { "value": 14, "source": "illustration (non clinique)" },
+      "jointMm": {
+        "value": 2,
+        "source": "illustration (non clinique) : de la base des mors au centre de l'articulation"
+      },
+      "handleRiseDeg": {
+        "value": 30,
+        "source": "Binya le 9/12/2026 (question 70) : davier mandibulaire, mors à angle droit du manche. Le manche sort de la bouche vers l'opérateur, relevé comme celui du contra-angle (non clinique)"
+      },
       "gripMm": {
         "value": 9,
         "source": "ergonomie (non clinique) : prise sur le manche, comme l'élévateur"

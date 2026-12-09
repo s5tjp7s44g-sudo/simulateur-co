@@ -40,7 +40,10 @@ export interface ElevatorDef {
   defaultTilt: number;
 }
 
-/** Forceps (M2c): grasp a luxated part and pull it out along the instrument axis. */
+/**
+ * Forceps (M2c): grasp a luxated part and pull it out, at right angles to the handle (question
+ * 47); mandibular forceps, the beaks at right angles to the handle (question 70).
+ */
 export interface ForcepsDef {
   id: string;
   name: string;
@@ -51,6 +54,11 @@ export interface ForcepsDef {
   beakWidthMm: number;
   beakGapMm: number;
   shaftLengthMm: number;
+  /** Base of the beaks -> centre of the joint, where the handle leaves (mm). */
+  jointMm: number;
+  /** Mandibular forceps (Binya, question 70): the handle leaves the joint at right angles to the
+   * beaks, lifted this much towards the viewer (rad). */
+  handleRiseRad: number;
   gripMm: number;
   maxTilt: number;
   defaultTilt: number;
@@ -104,6 +112,8 @@ export const FORCEPS: ForcepsDef[] = toolsJson.forceps.map((f) => ({
   beakWidthMm: f.beakWidthMm.value,
   beakGapMm: f.beakGapMm.value,
   shaftLengthMm: f.shaftLengthMm.value,
+  jointMm: f.jointMm.value,
+  handleRiseRad: rad(f.handleRiseDeg.value),
   gripMm: f.gripMm.value,
   maxTilt: rad(f.maxTiltDeg.value),
   defaultTilt: rad(f.defaultTiltDeg.value),
@@ -186,9 +196,10 @@ export class ToolState {
     const f = this.forceps;
     if (f)
       return {
-        reachMm: f.beakLengthMm + f.shaftLengthMm,
-        handle: 'axial',
-        handleRiseRad: 0,
+        // Mandibular forceps (question 70): the beaks along the axis, the handle across.
+        reachMm: f.beakLengthMm + f.jointMm,
+        handle: 'perpendicular',
+        handleRiseRad: f.handleRiseRad,
         gripMm: f.gripMm,
         headRadiusMm: 0,
       };

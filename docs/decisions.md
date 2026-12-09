@@ -235,7 +235,7 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 - **Décision (Binya, réponse à la question 47)** : « il faut que l'axe d'extraction soit à la perpendiculaire de l'axe du manche du davier ».
 - **Appliqué** : la traction au davier part à angle droit du manche, dans le sens du glisser à l'écran (vestibulaire, lingual, mésial, distal ou vers l'occlusal, selon le glisser). Elle ne part plus dans l'axe du manche. Un glisser exactement dans l'axe du manche fait tirer vers l'observateur, toujours à angle droit du manche.
 - Le réglage `extraction.dragSteer` (traction à mi-chemin entre le manche et le glisser) est supprimé.
-- **Pas changé** : le davier reste dessiné comme un instrument droit, ses mors dans l'axe du manche. Un vrai davier mandibulaire a ses mors à angle droit du manche ; le dessiner ainsi n'a pas été demandé.
+- **Pas changé** (le 8/12) : le davier reste dessiné comme un instrument droit. **Changé le 9/12 (question 70)** : davier mandibulaire, mors à angle droit du manche.
 
 ## Démo : racines séparées, couronne sortie en vestibulaire — 8 et 9 décembre 2026
 
@@ -266,4 +266,4 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
   - autour des 6 mm cervicaux des racines de la 38 (hors de l'espace entre les racines), le ligament a l'épaisseur de la lame de l'élévateur plus deux voxels (1 mm) ;
   - il est dessiné avec l'os : on ne le voit pas ;
   - la lame des élévateurs y glisse, et la démo le fraise comme de l'os quand il est sur le passage de la fraise.
-- **Davier pour une sortie vers l'observateur** : la racine distale sort presque dans l'axe de la vue. Un manche à angle droit de cette sortie (question 47) serait en travers de la vue, au-delà du cône d'accès (50°) et de l'inclinaison (30°). La démo penche alors le manche vers l'axe d'accès, de 12° au plus : la traction reste à moins de 15° de l'angle droit du manche (réglage de la démo, non clinique).
+- **Davier mandibulaire (Binya, question 70)** : les daviers ont les mors à angle droit du manche. La traction reste à angle droit du manche (question 47) : elle peut suivre les mors. La racine distale, qui sort presque vers l'observateur, est tirée dans son axe, les mors entrés à rebours de sa sortie. Remplace la règle précédente du manche penché de 12° au plus.

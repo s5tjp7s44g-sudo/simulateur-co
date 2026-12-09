@@ -45,4 +45,12 @@ describe('ToolState tilt', () => {
     t.toolId = 'syndesmotome-straight';
     expect(t.geometry).toMatchObject({ reachMm: 20, handle: 'axial', headRadiusMm: 0 });
   });
+
+  it('mandibular forceps: the handle at right angles to the beaks (Binya, question 70)', () => {
+    const t = new ToolState(0.6);
+    t.toolId = 'forceps-roots';
+    // Beaks (10 mm) along the axis up to the joint (2 mm on), the handle leaves it sideways.
+    expect(t.geometry).toMatchObject({ reachMm: 12, handle: 'perpendicular', headRadiusMm: 0 });
+    expect(t.geometry!.handleRiseRad).toBeGreaterThan(0);
+  });
 });

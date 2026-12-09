@@ -10,7 +10,7 @@ import {
   type DemoHost,
   type DemoPaths,
   type DemoInputs,
-  handleAcross,
+  beaksFor,
 } from '../../src/demo/DemoPlayer';
 import type { DemoContent, DemoStep } from '../../src/demo/types';
 import type { Vec3 } from '../../src/anatomy/caseFormat';
@@ -980,27 +980,24 @@ describe('demo player', () => {
   });
 });
 
-describe('forceps handle for a pull', () => {
+describe('forceps beaks for a pull (mandibular forceps, question 70)', () => {
   const A: Vec3 = [0, 0, 1]; // access axis (into the mouth)
   const deg = (r: number) => (r * 180) / Math.PI;
   const angle = (a: Vec3, b: Vec3) =>
     deg(Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))));
+  const reach = (80 * Math.PI) / 180;
 
-  it('at right angles to the way out, as near the access axis as can be', () => {
-    const dir: Vec3 = [1, 0, 0];
-    const h = handleAcross(A, dir, (80 * Math.PI) / 180);
-    expect(angle(h, dir)).toBeCloseTo(90, 5);
-    expect(angle(h, A)).toBeCloseTo(0, 5);
-  });
-
-  it('a way out towards the viewer: leans the handle within reach, still near the right angle', () => {
-    // 6° off the line of sight, towards the viewer: the right-angle handle is 84° off the access
-    // axis, beyond 50° of view and 30° of tilt.
+  it('a way out towards the viewer: the beaks go in against it, the pull follows them', () => {
     const t = (6 * Math.PI) / 180;
     const dir: Vec3 = [Math.sin(t), 0, -Math.cos(t)];
-    const reach = (80 * Math.PI) / 180;
-    const h = handleAcross(A, dir, reach);
-    expect(angle(h, A)).toBeLessThan(80);
-    expect(Math.abs(angle(h, dir) - 90)).toBeLessThan(15);
+    const b = beaksFor(A, dir, reach);
+    expect(angle(b, dir)).toBeCloseTo(180, 5);
+  });
+
+  it('a way out across the view: the beaks lean only as far as the view and the tilt reach', () => {
+    const dir: Vec3 = [1, 0, 0];
+    const b = beaksFor(A, dir, reach);
+    expect(angle(b, A)).toBeLessThanOrEqual(75 + 1e-6);
+    expect(angle(b, dir)).toBeGreaterThan(90);
   });
 });
