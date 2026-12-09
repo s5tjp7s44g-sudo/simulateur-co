@@ -105,21 +105,22 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 ## Davier pour la racine distale (9/12/2026)
 
 70\. **Le davier ne peut pas tirer la racine distale dans son axe** : avec le ligament virtuel (question 69), l'élévateur luxe maintenant la racine distale. L'étape suivante (davier à racines) s'arrête.
-    - La racine distale sort dans son axe presque vers l'observateur : à environ 6° de l'axe de la vue.
-    - Le simulateur dessine le davier droit, les mors dans l'axe du manche. La traction part à angle droit du manche (question 47).
-    - Pour tirer vers l'observateur, le manche devrait donc être presque perpendiculaire à la vue (84°). Or la vue tourne de 50° au plus (cône d'accès) et l'instrument s'incline de 30° au plus : 80° en tout.
-    - La démo penche déjà le manche de 9° vers l'axe d'accès (traction à moins de 15° de l'angle droit). Mais le manche arrive alors par le lingual, et la ligne jusqu'à la racine traverse 3,5 mm d'os. Par le haut, la cavité laissée par la couronne est ouverte.
-    - **Comment tirer la racine distale ?**
-      - **Davier mandibulaire** : les mors à angle droit du manche, comme un vrai davier à racines inférieur. Les mors descendent dans la cavité, le long de la racine ; le manche est à l'horizontale ; la traction suit les mors, donc l'axe de la racine. La règle de la question 47 (traction à angle droit du manche) est conservée.
-      - **Traction de biais** : garder le davier droit. La racine sort à 15° ou plus de son axe, du côté où le manche est atteignable ; il y a plus d'os à fraiser sur ce chemin.
-      - **Élévateur seul** : la racine distale luxée est sortie à l'élévateur, sans davier.
-      - Autre chose.
-    - **Réponse de Binya (9/12/2026)** : davier mandibulaire.
-    - **Mise en œuvre** :
-      - les deux daviers ont les mors à angle droit du manche ; les mors restent dans l'axe de l'instrument, celui qui vise la pièce ;
-      - le manche sort de l'articulation vers le mésial (vers la 37, hors de la bouche), relevé de 30° vers l'opérateur, comme celui du contra-angle (`handleRiseDeg`, non clinique). Les tractions à angle droit du manche sont donc vestibulaire, linguale et le long des mors ;
-      - la traction reste à angle droit du manche (question 47). Glisser le long du manche tire donc le long des mors, vers l'opérateur ;
-      - dans la démo, les mors entrent à rebours du chemin de sortie quand celui-ci part vers l'opérateur (à moins de 45°) ; sinon ils entrent au plus près de l'axe d'accès et la traction part de côté.
+
+- La racine distale sort dans son axe presque vers l'observateur : à environ 6° de l'axe de la vue.
+- Le simulateur dessine le davier droit, les mors dans l'axe du manche. La traction part à angle droit du manche (question 47).
+- Pour tirer vers l'observateur, le manche devrait donc être presque perpendiculaire à la vue (84°). Or la vue tourne de 50° au plus (cône d'accès) et l'instrument s'incline de 30° au plus : 80° en tout.
+- La démo penche déjà le manche de 9° vers l'axe d'accès (traction à moins de 15° de l'angle droit). Mais le manche arrive alors par le lingual, et la ligne jusqu'à la racine traverse 3,5 mm d'os. Par le haut, la cavité laissée par la couronne est ouverte.
+- **Comment tirer la racine distale ?**
+  - **Davier mandibulaire** : les mors à angle droit du manche, comme un vrai davier à racines inférieur. Les mors descendent dans la cavité, le long de la racine ; le manche est à l'horizontale ; la traction suit les mors, donc l'axe de la racine. La règle de la question 47 (traction à angle droit du manche) est conservée.
+  - **Traction de biais** : garder le davier droit. La racine sort à 15° ou plus de son axe, du côté où le manche est atteignable ; il y a plus d'os à fraiser sur ce chemin.
+  - **Élévateur seul** : la racine distale luxée est sortie à l'élévateur, sans davier.
+  - Autre chose.
+- **Réponse de Binya (9/12/2026)** : davier mandibulaire.
+- **Mise en œuvre** :
+  - les deux daviers ont les mors à angle droit du manche ; les mors restent dans l'axe de l'instrument, celui qui vise la pièce ;
+  - le manche sort de l'articulation vers le mésial (vers la 37, hors de la bouche), relevé de 30° vers l'opérateur, comme celui du contra-angle (`handleRiseDeg`, non clinique). Les tractions à angle droit du manche sont donc vestibulaire, linguale et le long des mors ;
+  - la traction reste à angle droit du manche (question 47). Glisser le long du manche tire donc le long des mors, vers l'opérateur ;
+  - dans la démo, les mors entrent à rebours du chemin de sortie quand celui-ci part vers l'opérateur (à moins de 45°) ; sinon ils entrent au plus près de l'axe d'accès et la traction part de côté.
 
 ## Reste de la liste §14 (pas encore utilisé)
 
