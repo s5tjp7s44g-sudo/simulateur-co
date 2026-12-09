@@ -1060,7 +1060,9 @@ export class DemoPlayer {
           last !== 'bone'
             ? ui.demo.whyNoProgress
             : a.dir
-              ? ui.demo.whyExitBlocked
+              ? this.step.root
+                ? ui.demo.whyRootExitBlocked
+                : ui.demo.whyExitBlocked
               : ui.demo.whyBlocked,
         );
       }

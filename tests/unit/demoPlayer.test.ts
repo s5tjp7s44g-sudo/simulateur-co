@@ -616,6 +616,35 @@ describe('demo player', () => {
     expect(p.state.why).toMatch(/chemin de sortie/);
   });
 
+  it('root: held along its way out after three clearings, the stop names the root', () => {
+    const dir: Vec3 = [0, 1, 0];
+    const ps: DemoPaths = {
+      ...paths([]),
+      rootExit: () => ({ dir, bone: [1], lingualCortex: 0 }),
+      region: () => [pass([0, 0, 1])],
+    };
+    const host = new FakeHost();
+    host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
+    host.extractResults = ['bone', 'bone', 'bone', 'bone', 'bone'];
+    const p = new DemoPlayer(
+      host,
+      content([
+        step({
+          id: 'mesial-root-extract',
+          kind: 'extract',
+          tool: 'forceps-roots',
+          root: 'mesial',
+          widenOnBlock: { value: true, source: 'x' },
+        }),
+      ]),
+      T,
+      ps,
+    );
+    run(host, p, 300, 1 / 30);
+    expect(p.state.status).toBe('stalled');
+    expect(p.state.why).toMatch(/racine reste bloquée.*chemin de sortie/);
+  });
+
   it('crown: takes the bone in its way out with the ball before the pull, and says how much', () => {
     const dir: Vec3 = [0, 1, 0];
     let regionAxis: Vec3 | undefined;
