@@ -4,6 +4,20 @@
     "value": 8,
     "source": "ergonomie (non clinique) : sans progrès pendant ce temps, l'étape est déclarée impossible avec les commandes"
   },
+  "animation": {
+    "moveMmPerS": {
+      "value": 15,
+      "source": "ergonomie (non clinique) : vitesse de la main entre deux points de la démo"
+    },
+    "tiltDegPerS": {
+      "value": 60,
+      "source": "ergonomie (non clinique) : vitesse à laquelle la main change l'inclinaison de l'instrument"
+    },
+    "turnDegPerS": {
+      "value": 30,
+      "source": "ergonomie (non clinique) : vitesse de rotation de l'élévateur dans la démo"
+    }
+  },
   "steps": [
     {
       "id": "trough-buccal",

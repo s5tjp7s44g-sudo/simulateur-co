@@ -1,14 +1,14 @@
 /**
- * Player of the « Démo du geste » (design 2026-12-07, option A): step by step, it works the
- * joypad as a thumb would (move and aim sticks, depth, action button) so the App runs its normal
- * path. It never moves the instrument itself; it only selects the instrument, the irrigation and
- * the view, as the UI buttons do. Called once per simulation step, so the result does not depend
- * on the frame rate.
+ * Player of the « Démo du geste » (design 2026-12-07; played as an animation, Binya 9/12/2026):
+ * step by step, it holds the instrument where the plan says, in the volume's own frame (tip,
+ * axis, turn of a lever, pull of the forceps), and the App runs its normal drilling, luxation
+ * and extraction on that pose. Nothing goes through the screen, so the demo plays the same on
+ * any screen. It selects the instrument, the irrigation and the view as the UI buttons do.
+ * Called once per simulation step, so the result does not depend on the frame rate.
  */
 import ui from '../../content/ui.json';
 import type { CaseLandmarks, Vec3 } from '../anatomy/caseFormat';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
-import { aimStick, moveStick } from './controller';
 import {
   lingualRemainderMm,
   sectionBridge,
@@ -25,13 +25,22 @@ import type { LuxatedPart } from '../sim/luxation';
 import type { PartArc } from '../sim/extraction';
 import type { DemoContent, DemoStep } from './types';
 
+/** The instrument as the hand holds it, in the volume's frame (mm). */
+export interface HandPose {
+  tip: Vec3;
+  /** Handle to tip. */
+  axis: Vec3;
+}
+
 export interface DemoInputs {
-  /** Raw stick deflections (before the dead zone), x right / y down. */
-  move: [number, number];
-  aim: [number, number];
+  /** Where the hand holds the instrument; null: not over the field yet. */
+  pose: HandPose | null;
+  /** Pressed: the bur cuts, the blade is held in place, the beaks close. */
   action: boolean;
-  /** Depth slider (mm below the surface where the bur was put down). */
-  depthMm: number;
+  /** Turn of a lever, pressed (degrees). */
+  turnDeg: number;
+  /** Pull of the forceps, pressed (unit direction); null: not pulling. */
+  pull: Vec3 | null;
 }
 
 /** What the player reads from the App, and the set-up it may change (as the UI buttons do). */
@@ -45,29 +54,12 @@ export interface DemoHost {
   burRadiusFor(toolId: string): number | null;
   /** Head of the contra-angle holding the bur `toolId` (null: not a bur, or no head). */
   headFor(toolId: string): HeadShape | null;
-  /** Tip of the instrument held by the hand (the target of the drawn bur). */
-  handTip(): Vec3 | null;
   /** Tip of the instrument as drawn (where the bur cuts). */
   drawnTip(): Vec3 | null;
-  axis(): Vec3 | null;
-  /** Axis the instrument in hand has when held over `p` (its tilt unchanged). */
+  /** Axis the instrument in hand has when held over `p` from the mouth (the trough's tilt). */
   toolAxisAt(p: Vec3): Vec3;
   /** The instrument in hand can work at `p` (its head clear of the teeth and bone). */
   reachable(p: PathPoint): boolean;
-  /** While pressed: the tip at depth 0 of the slider. */
-  depthZero(): Vec3 | null;
-  /** Where the instrument posed as `p` would rest on the matter (hovering): its entry. */
-  restTip(p: PathPoint): Vec3 | null;
-  /** Pointer (client px), for when no instrument is over the matter. */
-  pointer(): [number, number];
-  /**
-   * Where the pointer goes so that the instrument, tilted as it is, has its tip at `tip`: the
-   * pointer holds the handle, off the tip on screen.
-   */
-  gripAt(tip: Vec3): [number, number] | null;
-  project(p: Vec3): [number, number];
-  /** Tilt still to give to reach the axis `want` (rad, in the joystick tilt frame). */
-  tiltError(want: Vec3): [number, number];
   selectTool(id: string): void;
   setIrrigation(on: boolean): void;
   setView(v: 'access' | 'axis38'): void;
@@ -77,10 +69,8 @@ export interface DemoHost {
   luxated(): number;
   /** Centre of the first luxated part not extracted. */
   partCentre(): Vec3 | null;
-  /** Screen direction of the freest way out of that part. */
-  bestPullPx(): [number, number] | null;
-  /** Screen drag that pulls that part along `dir` (at right angles to the handle). */
-  pullPx(dir: Vec3): [number, number] | null;
+  /** The freest way out of that part for forceps held along `axis` (across their handle). */
+  pullFor(axis: Vec3): Vec3 | null;
   /** That part, its curve, the other luxated parts, and the extraction's settings. */
   currentPart(): {
     part: LuxatedPart;
@@ -98,13 +88,18 @@ export interface DemoHost {
       millAboveMm3?: number;
     };
   } | null;
-  /**
-   * Side (+1 right, -1 left) a lever turns to, the one where the screen leaves room: the turn is
-   * a drag of the pointer, which the edge of the screen stops. Absent: right.
-   */
-  turnSign?(): 1 | -1;
   extractions(): { count: number; last: string | null };
   errors(): number;
+}
+
+/** Speeds of the hand in the animation (ergonomics, not clinical). */
+export interface DemoSpeeds {
+  /** Hand moving over the field (mm/s). */
+  moveMmPerS: number;
+  /** Hand turning the instrument's axis over the field (rad/s). */
+  tiltRadPerS: number;
+  /** Lever turned (degrees/s). */
+  turnDegPerS: number;
 }
 
 /** The path functions (injected for the tests). */
@@ -146,8 +141,6 @@ export type DemoState = {
   target?: PathPoint;
   /** Hand and drawn tips when the step stalled (diagnosis). */
   stallAt?: { hand: Vec3 | null; drawn: Vec3 | null };
-  /** Approach: where the instrument is brought to tilt, the walls stopping it elsewhere. */
-  entry?: Vec3 | null;
   /** The way out chosen for the part being taken out, and the bone in it (voxels). */
   exit?: { dir: Vec3; boneVoxels: number; lingualCortexVoxels: number };
   /** Shown instead of the step's caption: why the step had nothing to do. */
@@ -162,8 +155,8 @@ type Action =
       view: 'access' | 'axis38';
       then?: () => Action[];
     }
-  /** `nearRad`: tilt short of the point's that will do when the walls stop the rest. */
-  | { kind: 'pass'; pass: Pass; nearRad?: number; skipStuck?: boolean }
+  /** `skipStuck`: a point the bur cannot get to is left (clearing a way out). */
+  | { kind: 'pass'; pass: Pass; skipStuck?: boolean }
   | {
       kind: 'lever';
       target: () => PathPoint | null;
@@ -171,8 +164,6 @@ type Action =
       count: () => number;
       /** Done, but to be done again (another turn, elsewhere: `target` says where). */
       again?: () => boolean;
-      /** Aimed once in, where hovering refuses the tilt (a blade on the ligament of a root). */
-      aimIn?: boolean;
     }
   /** `dir`: the way out chosen (roots); else the part's own way out, as the App finds it. */
   | { kind: 'pull'; widen: boolean; dir?: Vec3 }
@@ -181,34 +172,18 @@ type Action =
   /** Nothing to do: hold the step `seconds`, long enough to read why. */
   | { kind: 'wait'; seconds: number };
 
-/** Reach tolerances of the approach: 0.25 mm sideways, 2° of tilt. */
-const REACH_MM = 0.25;
-const REACH_RAD = (2 * Math.PI) / 180;
-/**
- * No closer to be had (the edge of the jaw stops a hovering move, the walls of a slot the last
- * degrees of tilt): the instrument is put down within this distance (mm) and tilt.
- */
-const NEAR_MM = 0.5;
-/** The forceps take the part they rest on: their beaks need not be over its very centre. */
-const GRIP_NEAR_MM = 1.5;
-/** Ball clearing a way out: tilt short of the way-out axis that will do (only the centre cuts). */
-const CLEAR_NEAR_RAD = (15 * Math.PI) / 180;
+/** The drawn bur is at a point within this distance (mm). */
+const AT_POINT_MM = 0.25;
 /** Ball clearing a way out: time without progress after which a point is left (s). */
 const SKIP_STUCK_S = 2;
-/**
- * The forceps pull across their handle: beaks a little off the way out still pull within this
- * angle of it (the App drags along the way out, less its handle part).
- */
-const GRIP_NEAR_RAD = (15 * Math.PI) / 180;
-const NEAR_RAD = (5 * Math.PI) / 180;
-/** Aiming without progress for this long (s): the walls stop the tilt here. */
-const AIM_STUCK_S = 0.5;
-/** The drawn bur is at a point of the sweep within this distance (mm). */
-const AT_POINT_MM = 0.25;
 /** A pass that starts this close to where the last one ended is swept on, the bur kept down. */
 const CHAIN_MM = 4;
 /** Smallest change counted as progress (mm). */
 const PROGRESS_MM = 0.02;
+/** The hand travels this far back along the instrument's axis, out of the field (mm). */
+const LIFT_MM = 6;
+/** Turn of a lever beyond which nothing more breaks or moves (degrees; the App caps it at 90). */
+const MAX_TURN_DEG = 90;
 /** Most distal widenings of the trough when the crown is blocked by bone (Binya, 7/12/2026). */
 const MAX_WIDEN = 3;
 /** Ergonomics (not clinical): a step with nothing to do is held this long, to read why (s). */
@@ -222,6 +197,18 @@ const unit = (a: Vec3): Vec3 => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
+const along = (p: Vec3, d: Vec3, k: number): Vec3 => [
+  p[0] + d[0] * k,
+  p[1] + d[1] * k,
+  p[2] + d[2] * k,
+];
+/** `a` turned towards `b` by at most `maxRad`; both unit vectors. */
+function turnToward(a: Vec3, b: Vec3, maxRad: number): Vec3 {
+  const ang = Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
+  if (ang <= maxRad || ang < 1e-9) return b;
+  const k = maxRad / ang;
+  return unit([0, 1, 2].map((q) => a[q]! * (1 - k) + b[q]! * k) as Vec3);
+}
 /** A way out within this angle of the line of sight (towards the viewer) is pulled along the beaks. */
 const ALONG_BEAKS_RAD = (45 * Math.PI) / 180;
 
@@ -264,24 +251,22 @@ export class DemoPlayer {
   private stallAt: DemoState['stallAt'];
   /** Index of the point targeted in the current pass. */
   private idx = 0;
-  private depth = 0;
   private best = Infinity;
   private stillS = 0;
   private before = 0;
-  /** Side of the turn, chosen once when the blade is in place (the pointer crossing the screen middle must not flip it). */
-  private turnDir: 1 | -1 = 1;
+  /** Where the hand holds the instrument (null: not over the field yet). */
+  private hand: HandPose | null = null;
+  /** Turn of the lever held now (degrees). */
+  private turn = 0;
+  /** Waypoints of the hand's travel to the next point: out along the axis, over, in. */
+  private route: HandPose[] = [];
   private widenings = 0;
   private started = false;
 
   constructor(
     private host: DemoHost,
     private content: DemoContent,
-    private tuning: {
-      movePxPerS: number;
-      tiltRadPerS: number;
-      deadZone: number;
-      depthMaxMm?: number;
-    },
+    private speeds: DemoSpeeds,
     private paths: DemoPaths = defaultPaths,
   ) {}
 
@@ -291,7 +276,6 @@ export class DemoPlayer {
     if (this.bridgeMm !== undefined) s.bridgeMm = this.bridgeMm;
     if (this.target) s.target = this.target;
     if (this.stallAt) s.stallAt = this.stallAt;
-    if (this.moveFirst) s.entry = this.entry;
     if (this.exit) s.exit = this.exit;
     if (this.note) s.note = this.note;
     return s;
@@ -350,15 +334,20 @@ export class DemoPlayer {
     return this.content.steps[this.stepIdx] as DemoStep;
   }
 
+  /** The hand where it is, lifted off (nothing pressed). */
   private idle(): DemoInputs {
-    return { move: [0, 0], aim: [0, 0], action: false, depthMm: this.depth };
+    this.turn = 0;
+    return { pose: this.hand, action: false, turnDeg: 0, pull: null };
+  }
+
+  /** The hand where it is, pressed. */
+  private held(turnDeg = 0, pull: Vec3 | null = null): DemoInputs {
+    return { pose: this.hand, action: true, turnDeg, pull };
   }
 
   private go(phase: string): void {
     this.phase = phase;
-    this.aimBest = Infinity;
-    this.aimStuckS = 0;
-    this.moveFirst = false;
+    this.route = [];
     this.best = Infinity;
     this.stillS = 0;
   }
@@ -379,7 +368,7 @@ export class DemoPlayer {
   private stall(why: string): DemoInputs {
     this.status = 'stalled';
     this.why = why;
-    this.stallAt = { hand: this.host.handTip(), drawn: this.host.drawnTip() };
+    this.stallAt = { hand: this.hand?.tip ?? null, drawn: this.host.drawnTip() };
     return this.idle();
   }
 
@@ -511,7 +500,6 @@ export class DemoPlayer {
             target,
             count: () => h.luxated(),
             done: (b) => h.luxated() > b,
-            aimIn: at === 'distal-root' || at === 'mesial-root',
           },
         ];
         break;
@@ -641,7 +629,6 @@ export class DemoPlayer {
             return passes.map((pass): Action => ({
               kind: 'pass',
               pass: { points: pass.points.map((q) => ({ tip: q.tip, axis: q.axis })) },
-              nearRad: CLEAR_NEAR_RAD,
               skipStuck: true,
             }));
           },
@@ -656,6 +643,8 @@ export class DemoPlayer {
   private note: string | undefined;
   /** The view has been turned along the handle for this pull. */
   private pullLooked = false;
+  /** Way the forceps pull the part held. */
+  private pullDir: Vec3 = [0, 0, 1];
   /** The way out chosen for the current part (state, diagnosis). */
   private exit: DemoState['exit'] | null = null;
 
@@ -668,12 +657,6 @@ export class DemoPlayer {
     // the trough's own width is that of the default ball.
     return 2.3 / 2;
   }
-
-  /** Approach: best tilt error so far, time without aim progress, and moving before aiming. */
-  private aimBest = Infinity;
-  private aimStuckS = 0;
-  private moveFirst = false;
-  private entry: Vec3 | null = null;
 
   /** Passes planned for the current step (diagnosis, screenshots). */
   plan: Pass[] = [];
@@ -701,237 +684,111 @@ export class DemoPlayer {
     }
   }
 
-  /** A ball bur's point taken with the instrument's own axis (only the centre matters). */
-  private resolve(t: PathPoint): PathPoint {
-    const axis = this.host.axis();
-    if (!t.ball || !axis) return t;
-    const r = t.ball;
-    const c: Vec3 = [0, 1, 2].map((q) => t.tip[q]! - t.axis[q]! * r) as Vec3;
-    return { tip: [0, 1, 2].map((q) => c[q]! + axis[q]! * r) as Vec3, axis, ball: r };
-  }
-
-  /** Bring the instrument over `t`: its axis through the tip, tilted as `t.axis`. */
-  private approach(
-    t0: PathPoint,
-    dt: number,
-    nearMm = NEAR_MM,
-    nearRad = NEAR_RAD,
-    aimIn = false,
-  ): DemoInputs | 'reached' {
-    const t = this.resolve(t0);
+  /**
+   * Bring the hand, lifted off, to `t`: back out along the instrument's axis, over the point,
+   * then in along the point's axis (a straight move would go through the teeth). Over the
+   * matter the App draws the instrument resting on it. True once there.
+   */
+  private travel(t: PathPoint, dt: number): boolean {
     this.target = t;
-    const h = this.host;
-    const hand = h.handTip();
-    const axis = h.axis();
-    // Walled in where it is, the instrument tilts where it will rest once tilted: go there first.
-    const goal = this.moveFirst ? (this.entry ?? t.tip) : t.tip;
-    let err: [number, number];
-    let side = Infinity;
-    if (hand && axis) {
-      const q: Vec3 = [0, 1, 2].map(
-        (i) => hand[i]! + axis[i]! * dot(sub(goal, hand), axis),
-      ) as Vec3;
-      const pt = h.project(goal);
-      const pq = h.project(q);
-      err = [pt[0] - pq[0], pt[1] - pq[1]];
-      side = len(sub(goal, q));
-    } else {
-      // Off the matter: the pointer holds the handle, so it goes where the tip lands on `goal`.
-      const pt = h.gripAt(goal) ?? h.project(goal);
-      const p = h.pointer();
-      err = [pt[0] - p[0], pt[1] - p[1]];
+    const h = this.hand;
+    if (!h) {
+      // First appearance: above the point, along its axis.
+      this.hand = { tip: along(t.tip, t.axis, -LIFT_MM), axis: t.axis };
+      this.route = [{ tip: t.tip, axis: t.axis }];
+    } else if (!this.route.length) {
+      const near = len(sub(t.tip, h.tip)) <= AT_POINT_MM && dot(h.axis, t.axis) > 0.9998;
+      if (near) return true;
+      this.route = [
+        { tip: along(h.tip, h.axis, -LIFT_MM), axis: h.axis },
+        { tip: along(t.tip, t.axis, -LIFT_MM), axis: t.axis },
+        { tip: t.tip, axis: t.axis },
+      ];
     }
-    const tilt = h.tiltError(t.axis);
-    const tiltErr = Math.hypot(tilt[0], tilt[1]);
-    if (!this.moveFirst && side <= REACH_MM && tiltErr <= REACH_RAD) return 'reached';
-    // Hovering, the App refuses a move that takes the tip off the jaw: a point at the edge of the
-    // matter, seen from the side, may be out of reach by a few tenths; in a slot, its walls stop
-    // the last degrees of tilt. Put the instrument down there: the press steers the rest of the
-    // way, the instrument held (the App lets it move pressed).
-    if (hand && axis && tiltErr <= nearRad && this.stillS >= AIM_STUCK_S) {
-      const q: Vec3 = [0, 1, 2].map(
-        (i) => hand[i]! + axis[i]! * dot(sub(t.tip, hand), axis),
-      ) as Vec3;
-      if (len(sub(t.tip, q)) <= nearMm) {
-        this.moveFirst = false;
-        return 'reached';
-      }
+    const S = this.speeds;
+    let step = S.moveMmPerS * dt;
+    let turn = S.tiltRadPerS * dt;
+    while (this.route.length && this.hand) {
+      const w = this.route[0] as HandPose;
+      const cur = this.hand;
+      const d = sub(w.tip, cur.tip);
+      const l = len(d);
+      const ang = Math.acos(Math.max(-1, Math.min(1, dot(cur.axis, w.axis))));
+      const tip = l <= step ? w.tip : along(cur.tip, d, step / l);
+      const axis = turnToward(cur.axis, w.axis, turn);
+      this.hand = { tip, axis };
+      if (l > step || ang > turn) return false;
+      step -= l;
+      turn -= ang;
+      this.route.shift();
     }
-    // A blade that aims once in (`aimIn`): over the point as near as hovering goes, the tilt
-    // that hovering refuses there is made with the blade in.
-    if (aimIn && hand && axis && this.stillS >= AIM_STUCK_S) {
-      const q: Vec3 = [0, 1, 2].map(
-        (i) => hand[i]! + axis[i]! * dot(sub(t.tip, hand), axis),
-      ) as Vec3;
-      if (len(sub(t.tip, q)) <= nearMm) {
-        this.moveFirst = false;
-        return 'reached';
-      }
-    }
-    const T = this.tuning;
-    // Aim first, then move: while the aim stick is pushed the App pivots the instrument about
-    // its tip and holds the tip in place (a move at the same time would be undone). Where the
-    // walls stop the tilt, move over the point first and aim there.
-    if (tiltErr < this.aimBest - 1e-3) {
-      this.aimBest = tiltErr;
-      this.aimStuckS = 0;
-    } else this.aimStuckS += dt;
-    // Over the point, or as near as hovering goes (the edge of the matter a few tenths short):
-    // tilt there.
-    if (this.moveFirst && (side <= REACH_MM || (side <= nearMm && this.stillS >= AIM_STUCK_S))) {
-      this.moveFirst = false;
-      this.aimStuckS = 0;
-    } else if (!this.moveFirst && this.aimStuckS > AIM_STUCK_S) {
-      this.entry = h.restTip(t);
-      const there = this.entry && hand && axis ? len(sub(this.entry, hand)) : 0;
-      this.moveFirst = there > REACH_MM || side > REACH_MM;
-    }
-    if (!this.moveFirst && this.aimStuckS > AIM_STUCK_S) this.aimStuckS = AIM_STUCK_S / 2;
-    const aiming = tiltErr > REACH_RAD / 2 && !this.moveFirst;
-    // A move refused (the edge of the jaw) is tried again shorter: halved every 0.2 s without
-    // progress, so the hand creeps up to the edge.
-    const creep = 0.5 ** Math.min(4, Math.floor(this.stillS / 0.2));
-    const move: [number, number] = aiming
-      ? [0, 0]
-      : moveStick([err[0] * creep, err[1] * creep], {
-          movePxPerS: T.movePxPerS,
-          dt,
-          deadZone: T.deadZone,
-        });
-    const aim: [number, number] = aiming
-      ? aimStick(tilt, { tiltRadPerS: T.tiltRadPerS, dt, deadZone: T.deadZone })
-      : [0, 0];
-    // Progress: sideways distance (mm) and tilt; off the matter, the distance on screen.
-    const metric = Number.isFinite(side)
-      ? side + tiltErr * 10
-      : 100 + Math.hypot(err[0], err[1]) / 100;
-    if (this.watch(metric, dt, () => ui.demo.whyNoProgress)) return this.idle();
-    return { move, aim, action: false, depthMm: this.depth };
+    return true;
   }
 
-  /** The move stick that puts the hand's axis through the point `t` (the depth does the rest). */
-  private steer(t: PathPoint, dt: number): [number, number] {
-    const h = this.host;
-    const hand = h.handTip();
-    if (!hand) return [0, 0];
-    const ax = h.axis() ?? t.axis;
-    const q: Vec3 = [0, 1, 2].map((i) => hand[i]! + ax[i]! * dot(sub(t.tip, hand), ax)) as Vec3;
-    const pt = h.project(t.tip);
-    const ph = h.project(q);
-    const T = this.tuning;
-    return moveStick([pt[0] - ph[0], pt[1] - ph[1]], {
-      movePxPerS: T.movePxPerS,
-      dt,
-      deadZone: T.deadZone,
-    });
-  }
-
-  /** Depth of the slider that puts the hand's tip at `p` along the axis. */
-  private depthFor(p: Vec3): number {
-    const z = this.host.depthZero();
-    const axis = this.host.axis();
-    if (!z || !axis) return this.depth;
-    return Math.max(0, Math.min(this.tuning.depthMaxMm ?? 10, dot(sub(p, z), axis)));
-  }
-
-  /** Why the drawn bur does not reach `p`: the head stop holds the hand short, or it does not cut. */
-  private whyShort(p: Vec3): string {
-    const hand = this.host.handTip();
-    const axis = this.host.axis();
-    return hand && axis && dot(sub(p, hand), axis) > REACH_MM
-      ? ui.demo.whyHeadStop
-      : ui.demo.whyNoProgress;
+  /** Why the drawn bur does not reach `p`: short along the axis (the head stops it), or not cutting. */
+  private whyShort(p: Vec3, axis: Vec3): string {
+    const d = this.host.drawnTip();
+    return d && dot(sub(p, d), axis) > AT_POINT_MM ? ui.demo.whyHeadStop : ui.demo.whyNoProgress;
   }
 
   /**
-   * A point the instrument cannot get to, while clearing a way out: it is left (the pull says
-   * whether the bone left still holds the part) and the bur is lifted to go to the next one.
-   * Not got to while hovering, the rest of its pass is left too: its points lie next to it,
-   * behind the same walls (a wait for each would hold the demo for minutes).
+   * A point the bur cannot get to, while clearing a way out: it is left (the pull says whether
+   * the bone left still holds the part) and the bur is lifted to go to the next one.
    */
   private skipPoint(pts: readonly PathPoint[]): DemoInputs {
-    const hovering = this.phase === 'approach';
     this.status = 'playing';
     this.why = undefined;
     this.stallAt = undefined;
-    this.best = Infinity;
-    this.stillS = 0;
-    this.idx = hovering ? pts.length : this.idx + 1;
-    this.depth = 0;
+    this.idx++;
     if (this.idx >= pts.length) this.go('release');
-    else this.pending = 'approach';
+    else this.go('approach');
     return this.idle();
   }
 
   private doPass(a: Extract<Action, { kind: 'pass' }>, dt: number): DemoInputs {
     this.takePending();
     const pts = a.pass.points;
-    const t = this.resolve(pts[Math.min(this.idx, pts.length - 1)] as PathPoint);
+    const t = pts[Math.min(this.idx, pts.length - 1)] as PathPoint;
     const h = this.host;
-    if (a.skipStuck && this.phase !== 'release' && this.stillS >= SKIP_STUCK_S)
-      return this.skipPoint(pts);
     switch (this.phase) {
       case 'approach': {
-        const r = this.approach(t, dt, NEAR_MM, a.nearRad ?? NEAR_RAD);
-        if (r !== 'reached')
-          return a.skipStuck && this.status === 'stalled' ? this.skipPoint(pts) : r;
+        if (!this.travel(t, dt)) return this.idle();
         this.go('press');
-        this.depth = 0;
-        return { move: [0, 0], aim: [0, 0], action: true, depthMm: 0 };
+        return this.held();
       }
-      case 'press': {
-        this.depth = this.depthFor(t.tip);
-        const d = h.drawnTip();
-        const e = d ? shortOf(d, t.tip, h.axis()) : Infinity;
-        if (e <= REACH_MM) {
-          this.idx++;
-          this.go(this.idx < pts.length ? 'sweep' : 'release');
-        } else if (this.watch(e, dt, () => this.whyShort(t.tip)))
-          return a.skipStuck ? this.skipPoint(pts) : this.idle();
-        // Put down, the bur may slide a little sideways off the point (a slope, the angulation
-        // corrected by itself): bring it back over the point while it sinks.
-        return { move: this.steer(t, dt), aim: [0, 0], action: true, depthMm: this.depth };
-      }
+      case 'press':
       case 'sweep': {
-        const hand = h.handTip();
-        const d = h.drawnTip();
-        if (!hand || !d) return this.stall(ui.demo.whyNoProgress);
-        this.depth = this.depthFor(t.tip);
+        // The hand holds the bur at the point; the App lets the drawn bur follow only as fast as
+        // it cuts its way there.
         this.target = t;
-        // Higher than where the press began: the depth cannot go below 0, so lift and put the bur
-        // down again at the point (its new depth zero).
-        const z = h.depthZero();
-        if (z && dot(sub(t.tip, z), h.axis() ?? t.axis) < -AT_POINT_MM) {
-          this.pending = 'approach';
-          this.depth = 0;
-          return this.idle();
-        }
-        const e = shortOf(d, t.tip, h.axis());
+        this.hand = { tip: t.tip, axis: t.axis };
+        const d = h.drawnTip();
+        const e = d ? shortOf(d, t.tip, t.axis) : Infinity;
         if (e <= AT_POINT_MM) {
           this.idx++;
           this.best = Infinity;
           this.stillS = 0;
           if (this.idx >= pts.length) this.go('release');
-          return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
+          else this.phase = 'sweep';
+          return this.held();
         }
-        if (this.watch(e, dt, () => this.whyShort(t.tip)))
+        if (a.skipStuck && this.stillS >= SKIP_STUCK_S) return this.skipPoint(pts);
+        if (this.watch(e, dt, () => this.whyShort(t.tip, t.axis)))
           return a.skipStuck ? this.skipPoint(pts) : this.idle();
-        return { move: this.steer(t, dt), aim: [0, 0], action: true, depthMm: this.depth };
+        return this.held();
       }
       default: {
         // release
         this.queue.shift();
         this.idx = 0;
         // Section: the next pass starts where this one ended (back and forth along the lines, one
-        // step deeper): the bur stays down and sweeps on, rather than being lifted and put down
-        // again (in the trough, a new run needs a new depth zero).
+        // step deeper): the bur stays down and sweeps on, rather than being lifted.
         const next = this.queue[0];
         const d = h.drawnTip();
         if (this.step.kind === 'section' && next?.kind === 'pass' && d && next.pass.points[0]) {
-          const p0 = this.resolve(next.pass.points[0]).tip;
-          if (len(sub(p0, d)) <= CHAIN_MM) {
+          if (len(sub(next.pass.points[0].tip, d)) <= CHAIN_MM) {
             this.pending = 'sweep';
-            return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
+            return this.held();
           }
         }
         this.pending = 'approach';
@@ -946,44 +803,21 @@ export class DemoPlayer {
       case 'approach': {
         const t = a.target();
         if (!t) return this.stall(ui.demo.whyNoProgress);
-        // On a root, the blade rests on the ligament round it where hovering may not tilt: it
-        // is aimed once in (the App lets an instrument pressed in tilt).
-        const r = this.approach(t, dt, NEAR_MM, NEAR_RAD, a.aimIn === true);
-        if (r !== 'reached') return r;
+        if (!this.travel(t, dt)) return this.idle();
         this.before = a.count();
-        this.turnDir = this.host.turnSign?.() ?? 1;
+        this.turn = 0;
         this.go('lever');
-        return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
+        return this.held();
       }
       case 'lever': {
         if (a.done(this.before)) {
           this.go('release');
-          return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
+          return this.held(this.turn);
         }
-        const t = a.aimIn ? a.target() : null;
-        if (t) {
-          const tilt = this.host.tiltError(t.axis);
-          const err = Math.hypot(tilt[0], tilt[1]);
-          if (err < this.aimBest - 1e-3) {
-            this.aimBest = err;
-            this.aimStuckS = 0;
-          } else this.aimStuckS += dt;
-          if (err > REACH_RAD && this.aimStuckS <= AIM_STUCK_S) {
-            const T = this.tuning;
-            const aim = aimStick(tilt, { tiltRadPerS: T.tiltRadPerS, dt, deadZone: T.deadZone });
-            return { move: [0, 0], aim, action: true, depthMm: this.depth };
-          }
-        }
-        this.stillS += dt;
-        if (this.stillS >= this.content.stallSeconds.value)
-          return this.stall(ui.demo.whyNoProgress);
-        // Turn the instrument: the move stick to the right, as the drag of the mouse would.
-        return {
-          move: [this.turnDir, 0],
-          aim: [0, 0],
-          action: true,
-          depthMm: this.depth,
-        };
+        if (this.turn >= MAX_TURN_DEG) return this.stall(ui.demo.whyNoProgress);
+        // The blade held where it went in, turned about its axis.
+        this.turn = Math.min(MAX_TURN_DEG, this.turn + this.speeds.turnDegPerS * dt);
+        return this.held(this.turn);
       }
       default:
         if (!a.again?.()) this.queue.shift();
@@ -999,23 +833,24 @@ export class DemoPlayer {
       case 'approach': {
         const c = h.partCentre();
         if (!c) return this.stall(ui.demo.whyNoProgress);
-        // A chosen way out: the pull goes at right angles to the handle (Binya, 8/12/2026), the
-        // beaks at right angles to the handle (question 70): the beaks go in against the way
-        // out, and the view looks along them, centred on the part.
-        let axis = h.axis() ?? h.accessAxis;
-        if (a.dir) {
-          axis = beaksFor(h.accessAxis, a.dir);
-          if (!this.pullLooked) {
-            this.pullLooked = true;
-            h.lookAlong(axis, c);
-          }
+        // A chosen way out: the beaks at right angles to the handle (question 70) go in against
+        // it, and the pull goes at right angles to the handle (Binya, 8/12/2026); the view looks
+        // along the beaks, centred on the part.
+        const axis = a.dir ? beaksFor(h.accessAxis, a.dir) : h.accessAxis;
+        if (!this.pullLooked) {
+          this.pullLooked = true;
+          if (a.dir) h.lookAlong(axis, c);
         }
-        const r = this.approach({ tip: c, axis }, dt, GRIP_NEAR_MM, GRIP_NEAR_RAD);
-        if (r !== 'reached') return r;
+        if (!this.travel({ tip: c, axis }, dt)) return this.idle();
         this.before = h.extractions().count;
-        this.go('pull');
-        return { move: [0, 0], aim: [0, 0], action: true, depthMm: this.depth };
+        this.pullDir = a.dir ?? h.pullFor(axis) ?? [-axis[0], -axis[1], -axis[2]];
+        this.go('grip');
+        return this.held();
       }
+      case 'grip':
+        // The beaks closed on the part, then the pull.
+        this.go('pull');
+        return this.held();
       case 'pull': {
         const ex = h.extractions();
         if (ex.count > this.before) {
@@ -1025,9 +860,7 @@ export class DemoPlayer {
         this.stillS += dt;
         if (this.stillS >= this.content.stallSeconds.value)
           return this.stall(ui.demo.whyNoProgress);
-        const d = (a.dir ? h.pullPx(a.dir) : h.bestPullPx()) ?? [0, -1];
-        const l = Math.hypot(d[0], d[1]) || 1;
-        return { move: [d[0] / l, d[1] / l], aim: [0, 0], action: true, depthMm: this.depth };
+        return this.held(0, this.pullDir);
       }
       default: {
         const last = h.extractions().last;

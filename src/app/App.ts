@@ -157,8 +157,6 @@ export interface AppDebug {
   hoverAt?: (x: number, y: number) => Vec3 | null;
   /** Last tilt about the tip while hovering (diagnosis). */
   pivot?: { tip0: Vec3; hover: Vec3 | null; drawnStart: Vec3 | null; ok: boolean };
-  /** Where the instrument posed as `p` would rest (demo diagnosis). */
-  demoRest?: (p: { tip: Vec3; axis: Vec3 }) => Vec3 | null;
   /** Controls of the demo (as its bar's buttons), for tests. */
   demoControl?: {
     pause(): void;
@@ -208,7 +206,6 @@ export class App {
   private joyAction = false;
   /** Tip about which the right stick tilts the instrument, during one push of the stick. */
   /** Joysticks: the point of the bur's axis at depth 0 while drilling (where it was put down). */
-  private joyDepthZero: Vec3 | null = null;
   /** The head of the handpiece holds the bur up (it would go deeper). */
   private headStopped = false;
   /**
@@ -227,6 +224,8 @@ export class App {
   private cutting = false;
   /** « Démo du geste » (design 2026-12-07): the player drives the joypad. */
   private demo: DemoPlayer | null = null;
+  /** What the demo holds at this simulation step (its pose, press, turn, pull). */
+  private script: DemoInputs | null = null;
   /** Simulation steps per frame during the demo (×1 or ×4). */
   private demoSpeed = 1;
   /** Joystick option before the demo, given back on exit. */
@@ -710,16 +709,14 @@ export class App {
   private async startDemo(step: number): Promise<void> {
     if (!this.vol || !this.debug.caseInfo) return;
     this.demoJoyWas = this.joyOn;
-    this.joyOn = true;
-    this.joypad.setLocked(true);
-    const I = tuning.input;
-    const host = this.demoHost();
-    this.debug.demoRest = (p) => host.restTip(p);
-    this.demo = new DemoPlayer(host, demoJson as DemoContent, {
-      movePxPerS: I.joystickMovePxPerS.value,
-      tiltRadPerS: (I.joystickTiltDegPerS.value * Math.PI) / 180,
-      deadZone: I.joystickDeadZone.value,
-      depthMaxMm: I.joystickDepthMaxMm.value,
+    // The demo holds the instrument itself: no joysticks while it plays.
+    this.joyOn = false;
+    this.updateJoypad();
+    const A = (demoJson as DemoContent).animation;
+    this.demo = new DemoPlayer(this.demoHost(), demoJson as DemoContent, {
+      moveMmPerS: A.moveMmPerS.value,
+      tiltRadPerS: (A.tiltDegPerS.value * Math.PI) / 180,
+      turnDegPerS: A.turnDegPerS.value,
     });
     this.debug.demo = this.demo.state;
     const steps = (demoJson as DemoContent).steps;
@@ -763,7 +760,7 @@ export class App {
     }
     // Stop at the start of the step: instrument lifted.
     if (demo.state.status === 'playing') demo.pause();
-    this.joypad.drive({ move: [0, 0], aim: [0, 0], action: false, depthMm: this.joypad.depthMm });
+    this.script = null;
     this.pointer.pressed = false;
     this.joyAction = false;
     this.ui.setStatus(null);
@@ -776,7 +773,7 @@ export class App {
     if (!this.demo) return;
     this.demo = null;
     this.debug.demo = null;
-    this.joypad.setLocked(false);
+    this.script = null;
     this.pointer.pressed = false;
     this.joyAction = false;
     this.joyOn = this.demoJoyWas;
@@ -819,47 +816,12 @@ export class App {
     this.camera3.updateMatrixWorld();
   }
 
-  /**
-   * Tilt (joystick frame: the handle's direction on screen, its length the angle) that gives the
-   * instrument the axis `want` at the current pointer.
-   */
-  private tiltFor(want: Vec3): [number, number] {
-    const ray = this.viewRay(this.pointer.x, this.pointer.y);
-    const v = ray.dir;
-    const c = Math.max(-1, Math.min(1, want[0] * v[0] + want[1] * v[1] + want[2] * v[2]));
-    const a = Math.acos(c);
-    if (a < 1e-6) return [0, 0];
-    // toolAxis: axis = cos(a) v - sin(a) side, side the handle's direction off the ray.
-    const side: Vec3 = [0, 1, 2].map((q) => -((want[q] as number) - c * (v[q] as number))) as Vec3;
-    const m = this.camera3.matrixWorld.elements;
-    const R: Vec3 = [m[0] as number, m[1] as number, m[2] as number];
-    const U: Vec3 = [m[4] as number, m[5] as number, m[6] as number];
-    const perp = (w: Vec3): Vec3 => {
-      const k = w[0] * v[0] + w[1] * v[1] + w[2] * v[2];
-      return [w[0] - k * v[0], w[1] - k * v[1], w[2] - k * v[2]];
-    };
-    const r = perp(R);
-    const u = perp(U);
-    const d = (p: Vec3, q: Vec3) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
-    const a11 = d(r, r);
-    const a12 = d(r, u);
-    const a22 = d(u, u);
-    const b1 = d(side, r);
-    const b2 = d(side, u);
-    const det = a11 * a22 - a12 * a12 || 1;
-    const tx = (b1 * a22 - b2 * a12) / det;
-    const ty = (a11 * b2 - a12 * b1) / det;
-    const l = Math.hypot(tx, ty) || 1;
-    return [(tx / l) * a, (ty / l) * a];
-  }
-
   /** What the demo player reads from the App, and the set-up it changes as the UI buttons do. */
   private demoHost(): DemoHost {
     const vol = this.vol as VoxelVolume;
     const landmarks = (this.debug.caseInfo as CaseInfo).landmarks;
     const acc = tuning.camera.accessAxis.value;
     const al = Math.hypot(acc[0] as number, acc[1] as number, acc[2] as number);
-    const project = (p: Vec3) => (this.debug.project as (p: Vec3) => [number, number])(p);
     /**
      * Axis of the instrument in hand with its tip over `p`: the pointer holds the handle, so the
      * line of sight is taken where the pointer would be.
@@ -899,9 +861,7 @@ export class App {
           frontMm: 1.5,
         };
       },
-      handTip: () => (this.tools.bur ? this.debug.burTarget?.tip : this.pose?.tip) ?? null,
       drawnTip: () => this.pose?.tip ?? null,
-      axis: () => this.pose?.axis ?? null,
       toolAxisAt: (p) => axisAt(p),
       reachable: (p) => {
         const geo = this.tools.geometry;
@@ -909,39 +869,10 @@ export class App {
         // 1 mm of margin (the head is ~10 mm back, the hand's axis varies a little).
         return headStop(vol, p.tip, p.axis, geo, tuning.section.axialBackMm.value, 2) >= 1;
       },
-      depthZero: () => (this.pointer.pressed ? this.joyDepthZero : null),
       lookAlong: (axis, at) => {
         this.cam?.look([-axis[0], -axis[1], -axis[2]]);
         if (at) this.cam?.centre(at);
         this.syncCamera();
-      },
-      restTip: (p) => {
-        const bur = this.tools.bur;
-        if (!bur || !this.vol) return p.tip;
-        const pose = { tip: p.tip, axis: p.axis };
-        const r = settleBur(this.vol, bur.shape, pose, this.burBody(), 20);
-        return r === pose ? null : r.tip;
-      },
-      turnSign: () => {
-        const r = this.renderer.domElement.getBoundingClientRect();
-        return this.pointer.x > r.left + r.width / 2 ? -1 : 1;
-      },
-      pointer: () => [this.pointer.x, this.pointer.y],
-      gripAt: (tip) => {
-        const geo = this.tools.geometry;
-        if (!geo) return null;
-        const c = this.camera3.position;
-        const d = [tip[0] - c.x, tip[1] - c.y, tip[2] - c.z];
-        const l = Math.hypot(d[0]!, d[1]!, d[2]!) || 1;
-        const dir = d.map((x) => x / l) as Vec3;
-        const v = instrumentFrame(this.toolAxis(dir), dir, this.handleRef(), geo).gripToTip;
-        return project([tip[0] - v[0], tip[1] - v[1], tip[2] - v[2]]);
-      },
-      project,
-      tiltError: (want) => {
-        const t = this.tiltFor(want);
-        const [x, y] = this.tools.tilt;
-        return [t[0] - x, t[1] - y];
       },
       selectTool: (id) => this.selectTool(id),
       setIrrigation: (on) => this.setIrrigation(on),
@@ -952,32 +883,12 @@ export class App {
       },
       luxated: () => this.luxatedParts.filter((lp) => !lp.extracting).length,
       partCentre: () => partCentre(),
-      bestPullPx: () => {
-        const c = partCentre();
-        const exit = this.debug.partExits?.()[0];
-        if (!c) return null;
+      pullFor: (axis) => {
+        if (!partCentre()) return null;
         // Out along the roots' curve, else towards the viewer: across the handle either way.
-        if (!this.pose) return null;
+        const exit = this.debug.partExits?.()[0];
         const back = this.towardViewer();
-        const dir = pullAcrossHandle(this.handleOf(this.pose.axis), exit ?? back, back);
-        const a = project(c);
-        const b = project([c[0] + dir[0] * 5, c[1] + dir[1] * 5, c[2] + dir[2] * 5]);
-        return [b[0] - a[0], b[1] - a[1]];
-      },
-      pullPx: (dir) => {
-        const c = partCentre();
-        if (!c || !this.pose) return null;
-        // The App pulls along the drag with its handle component taken out: drag in the screen
-        // plane so that what is left of it across the handle is `dir`.
-        const H = this.handleOf(this.pose.axis);
-        const V = this.towardViewer();
-        const hv = H[0] * V[0] + H[1] * V[1] + H[2] * V[2];
-        const dv = dir[0] * V[0] + dir[1] * V[1] + dir[2] * V[2];
-        const k = Math.abs(hv) > 1e-3 ? dv / hv : 0;
-        const drag = [0, 1, 2].map((q) => (dir[q] as number) - k * (H[q] as number)) as Vec3;
-        const a = project(c);
-        const b = project([c[0] + drag[0] * 5, c[1] + drag[1] * 5, c[2] + drag[2] * 5]);
-        return [b[0] - a[0], b[1] - a[1]];
+        return pullAcrossHandle(this.handleOf(axis), exit ?? back, back);
       },
       currentPart: () => {
         const lp = this.luxatedParts.find((o) => !o.extracting);
@@ -1387,17 +1298,29 @@ export class App {
    */
   private computePose(): BurPose | null {
     const geo = this.tools.geometry;
-    if (!geo || !this.vol || !this.pointer.inside) {
+    // The demo holds the instrument itself, in the volume's frame (Binya, 9/12/2026: played as
+    // an animation, whatever the screen).
+    const sp = this.demo ? (this.script?.pose ?? null) : undefined;
+    if (!geo || !this.vol || sp === null || (sp === undefined && !this.pointer.inside)) {
       this.hold = null;
       return null;
     }
     const back = tuning.section.axialBackMm.value;
-    const ray = this.viewRay(this.pointer.x, this.pointer.y);
-    const axis = this.toolAxis(ray.dir);
+    const ray = sp
+      ? { origin: sp.tip, dir: this.fromCamera(sp.tip) }
+      : this.viewRay(this.pointer.x, this.pointer.y);
+    const axis = sp ? sp.axis : this.toolAxis(ray.dir);
     const frame = instrumentFrame(axis, ray.dir, this.handleRef(), geo);
     const v = frame.gripToTip;
     let tipBase: Vec3;
-    if (this.pointer.pressed && this.hold) {
+    if (sp) {
+      this.hold = null;
+      // A blade not yet held comes in along its axis until it meets matter, as from the hand.
+      tipBase =
+        this.tools.elevator && !this.elevator
+          ? (axialEntry(this.vol, sp.tip, axis, back) ?? sp.tip)
+          : sp.tip;
+    } else if (this.pointer.pressed && this.hold) {
       const d = this.hold.gripDepth;
       const sh = this.tipShift;
       tipBase = [
@@ -1473,6 +1396,10 @@ export class App {
       // Forceps: the beaks close where the instrument meets the matter (or the empty seat of a
       // luxated part, which is out of the volume).
       tip = tipBase;
+    } else if (sp) {
+      // The demo's bur: the hand's point; the App draws it resting on the matter, or cutting
+      // its way there.
+      tip = tipBase;
     } else {
       const e = axialEntry(this.vol, tipBase, axis, back);
       const uEntry = e
@@ -1487,14 +1414,6 @@ export class App {
       const keepsDepth = this.tools.bur?.shape.kind !== 'ball';
       let u = keepsDepth ? Math.max(this.hold?.u ?? 0, uEntry + pen) : uEntry + pen;
       const stop = headStop(this.vol, tipBase, axis, geo, back, geo.reachMm + 5);
-      if (this.joyOn && this.demo) {
-        // The demo (on hold) still asks a depth below the surface where the bur was put down.
-        const u0 = this.hold ? (this.hold.u0 ??= uEntry + pen) : uEntry + pen;
-        if (this.hold) u = u0 + this.joypad.depthMm;
-        this.joyDepthZero = this.hold
-          ? [tipBase[0] + axis[0] * u0, tipBase[1] + axis[1] * u0, tipBase[2] + axis[2] * u0]
-          : null;
-      }
       // The head of the handpiece stops the plunge: the pad says so while drilling.
       this.headStopped = !!this.hold && u > stop;
       u = Math.min(u, stop);
@@ -1622,11 +1541,12 @@ export class App {
     this.simTime += dt;
     if (this.demo && this.debug.ready) {
       const i = this.demo.update(dt);
-      this.joypad.drive(i);
+      this.script = i;
+      this.pointer.pressed = i.action;
+      this.pointer.pressure = 0.5;
       this.debug.demo = this.demo.state;
       this.debug.demoInputs = i;
-    }
-    this.joystickStep(dt);
+    } else this.joystickStep(dt);
     const bur = this.tools.bur;
     // No drilling before the initial meshing is done (avoids racing the first full mesh job).
     if (!this.tools.toolId || !this.vol || !this.cam || !this.debug.ready) {
@@ -1776,7 +1696,9 @@ export class App {
     }
     const e = this.elevator;
     const S = tuning.section;
-    const turn = (this.pointer.x - e.x0) * S.elevatorTurnDegPerPx.value;
+    const turn = this.demo
+      ? (this.script?.turnDeg ?? 0)
+      : (this.pointer.x - e.x0) * S.elevatorTurnDegPerPx.value;
     e.turnDeg = Math.max(-90, Math.min(90, turn));
     this.pose = { tip: e.tip, axis: e.axis };
     this.bladeDir = e.bladeDir;
@@ -1821,7 +1743,11 @@ export class App {
     }
     const h = this.forcepsHold;
     this.pose = { tip: h.tip, axis: h.axis };
-    const pulled = Math.hypot(this.pointer.x - h.x0, this.pointer.y - h.y0);
+    const pulled = this.demo
+      ? this.script?.pull
+        ? Infinity
+        : 0
+      : Math.hypot(this.pointer.x - h.x0, this.pointer.y - h.y0);
     if (!h.attempted && pulled >= tuning.extraction.pullPx.value) {
       h.attempted = true;
       this.attemptExtraction(h);
@@ -1847,6 +1773,14 @@ export class App {
     if (!geo) return axis;
     const v = this.towardViewer();
     return instrumentFrame(axis, [-v[0], -v[1], -v[2]], this.handleRef(), geo).handle;
+  }
+
+  /** Unit vector from the camera to `p`. */
+  private fromCamera(p: Vec3): Vec3 {
+    const c = this.camera3.position;
+    const d: Vec3 = [p[0] - c.x, p[1] - c.y, p[2] - c.z];
+    const l = Math.hypot(d[0], d[1], d[2]) || 1;
+    return [d[0] / l, d[1] / l, d[2] / l];
   }
 
   /** Unit vector from the scene towards the viewer (the camera's back). */
@@ -1880,11 +1814,9 @@ export class App {
         this.reminders.record('WRONG_FORCEPS', this.simTime, h.tip);
       // Pull: out along the handle, steered by the drag on screen (Binya's simplification of
       // the forceps movements: the student chooses the way out).
-      const dir = this.pullDirection(
-        this.handleOf(h.axis),
-        this.pointer.x - h.x0,
-        this.pointer.y - h.y0,
-      );
+      const dir =
+        (this.demo ? this.script?.pull : null) ??
+        this.pullDirection(this.handleOf(h.axis), this.pointer.x - h.x0, this.pointer.y - h.y0);
       ev.dir = dir;
       const others = this.luxatedParts
         .filter((o) => o !== lp && !o.extracting)

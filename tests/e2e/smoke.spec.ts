@@ -700,29 +700,24 @@ test('démo : le doigt de l’utilisateur ne bouge pas l’instrument pendant la
   test.skip(!isMobile, 'gestures on the phone');
   await page.goto('/?demo=1');
   await demoReady(page);
-  await expect(page.locator('#joypad')).toHaveClass(/driven/);
+  // The demo holds the instrument itself: no joysticks while it plays.
+  await expect(page.locator('#joypad')).toBeHidden();
   await page.evaluate(() =>
     (window as unknown as { simDebug: SimDemo }).simDebug.demoControl!.pause(),
   );
+  type Held = { demoInputs?: { pose: { tip: number[] } | null } };
   const at = () =>
     page.evaluate(() => {
-      const p = (window as unknown as { simDebug: SimDemo }).simDebug.pointer;
-      return [p.x, p.y];
+      const p = (window as unknown as { simDebug: Held }).simDebug.demoInputs?.pose;
+      return p ? [...p.tip] : null;
     });
-  const before = await at();
-  const tilt = () =>
-    page.evaluate(() => [
-      ...(window as unknown as { simDebug: { tools: { tilt: number[] } } }).simDebug.tools.tilt,
-    ]);
-  const tilt0 = await tilt();
-  // A finger on the field and on the angulation stick: neither moves the demo's instrument.
+  await expect.poll(at).not.toBeNull();
+  const before = (await at())!;
+  // A finger on the field does not move the demo's instrument.
   await dragField(page, 60, 0);
-  const release = await touch(page, '#joy-aim', 11, 60, 0);
   await page.waitForTimeout(800);
-  await release();
-  const after = await at();
-  expect(Math.hypot(after[0]! - before[0]!, after[1]! - before[1]!)).toBeLessThan(1);
-  expect(await tilt()).toEqual(tilt0);
+  const after = (await at())!;
+  expect(Math.hypot(...after.map((v, q) => v - before[q]!))).toBeLessThan(0.01);
 });
 
 test('démo : quitter rend la main et l’option inchangée', async ({ page, isMobile }) => {
@@ -731,7 +726,7 @@ test('démo : quitter rend la main et l’option inchangée', async ({ page, isM
   await demoReady(page);
   const joy = page.locator('#tg-joysticks');
   const was = await joy.isChecked();
-  await expect(page.locator('#joypad')).toBeVisible();
+  await expect(page.locator('#joypad')).toBeHidden();
   await page.locator('#demo-quit').click();
   await expect(page.locator('#demo-bar')).toBeHidden();
   await expect(page.locator('#joypad')).toBeHidden();

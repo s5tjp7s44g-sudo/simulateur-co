@@ -1,27 +1,29 @@
 /**
- * Demo player: drives the joypad step by step (approach, press, sweep, release), stalls with a
- * reason when the controls cannot do the step, and widens the trough when the crown is blocked.
- * The host is a fake: the screen is the x/y plane (1 px = 1 mm), the bur goes in along +z.
+ * Demo player, played as an animation: it holds the instrument in the volume's frame (approach,
+ * press, sweep, release), stalls with a reason when the step cannot be done, and widens the
+ * trough when the crown is blocked. The host is a fake: the bur goes in along +z, the drawn bur
+ * follows the hand at 1 mm/s while pressed.
  */
 import { describe, expect, it } from 'vitest';
-import { joystickStep, stickValue } from '../../src/input/joysticks';
 import {
   DemoPlayer,
   type DemoHost,
   type DemoPaths,
   type DemoInputs,
+  type HandPose,
   beaksFor,
 } from '../../src/demo/DemoPlayer';
 import type { DemoContent, DemoStep } from '../../src/demo/types';
 import type { Vec3 } from '../../src/anatomy/caseFormat';
 import type { Pass } from '../../src/demo/paths';
 
-const T = { movePxPerS: 240, tiltRadPerS: 0.5, deadZone: 0.15 };
-const R = 60;
-const pad = (raw: [number, number]) =>
-  stickValue(raw[0] * R, raw[1] * R, { radiusPx: R, deadZone: T.deadZone });
-const bounds = { left: -1e6, top: -1e6, right: 1e6, bottom: 1e6 };
+const T = { moveMmPerS: 20, tiltRadPerS: 2, turnDegPerS: 60 };
 const AX: Vec3 = [0, 0, 1];
+const anim = {
+  moveMmPerS: { value: 20, source: 'x' },
+  tiltDegPerS: { value: 115, source: 'x' },
+  turnDegPerS: { value: 60, source: 'x' },
+};
 
 const step = (over: Partial<DemoStep>): DemoStep => ({
   id: 's',
@@ -39,62 +41,38 @@ const step = (over: Partial<DemoStep>): DemoStep => ({
 const content = (steps: DemoStep[]): DemoContent => ({
   steps,
   stallSeconds: { value: 8, source: 'x' },
+  animation: anim,
 });
 const pass = (...tips: Vec3[]): Pass => ({ points: tips.map((tip) => ({ tip, axis: AX })) });
 
-/** Fake App: pointer on the x/y plane, depth along z, the drawn bur follows the hand at 1 mm/s. */
+/** Fake App: the drawn bur rests on the matter (z = surface) hovering, follows the hand pressed. */
 class FakeHost implements DemoHost {
   vol = null as never;
   landmarks = { focus: [0, 0, 0] } as never;
   accessAxis = AX;
-  px = 10;
-  py = 10;
   pressed = false;
-  depth = 0;
-  /** Head stop: the hand cannot go deeper than this (mm). */
+  hand: HandPose | null = null;
+  /** Head stop: the drawn bur cannot go deeper than this (mm). */
   stopMm = Infinity;
+  /** Where the drawn bur can get to, pressed (elsewhere it does not move). */
+  canReach: (p: Vec3) => boolean = () => true;
   drawn: Vec3 = [10, 10, 0];
-  /** Height where the bur rests when not pressed (the matter's surface under the pointer). */
+  /** Height of the matter's surface (it lies at z above it). */
   surface: (x: number, y: number) => number = () => 0;
-  /** Where the depth counts from: the rest height when the press began. */
-  private z0 = 0;
-  /** Joystick tilt, the tilt the step wants, and where tilting is possible (walls elsewhere). */
-  tilt: [number, number] = [0, 0];
-  wantTilt: [number, number] = [0, 0];
-  canTilt: (x: number, y: number) => boolean = () => true;
-  /** Hovering, the instrument can be there (off the jaw, the App refuses the move). */
-  canHover: (x: number, y: number) => boolean = () => true;
-  /** Where the instrument posed as `p` would rest on the matter (its entry). */
-  restTip = (p: { tip: Vec3 }): Vec3 | null => p.tip;
   tools: string[] = [];
-  /** Side of the turn of a lever (+1 right): where the screen leaves room. */
-  turnSign?: () => 1 | -1;
   extractCount = 0;
   extractResults: ('extracted' | 'bone')[] = [];
-  private x0 = 0;
-  private y0 = 0;
-  /** Sideways kick of the hand when the bur is put down (mm along x), e.g. a tilt corrected. */
-  pressKick = 0;
+  /** Pulls made (one per press of the forceps). */
+  pulls: Vec3[] = [];
+  /** Lever turns that reached 20° (one per press, as the App). */
+  turns = 0;
+  private attempted = false;
   burRadiusMm = () => 1;
   burRadiusFor = () => 0.8;
   headFor = () => ({ reachMm: 11, radiusMm: 5.25, backMm: 3, frontMm: 1.5 });
-  hand(): Vec3 {
-    const rest = this.surface(this.px, this.py);
-    return [this.px, this.py, this.pressed ? this.z0 + Math.min(this.depth, this.stopMm) : rest];
-  }
-  handTip: DemoHost['handTip'] = () => this.hand();
   drawnTip = () => this.drawn;
-  axis = () => AX;
   toolAxisAt = () => AX;
   reachable = () => true;
-  depthZero = (): Vec3 | null => (this.pressed ? [this.px, this.py, this.z0] : null);
-  pointer = (): [number, number] => [this.px, this.py];
-  gripAt: DemoHost['gripAt'] = () => null;
-  project = (p: Vec3): [number, number] => [p[0], p[1]];
-  tiltError = (): [number, number] => [
-    this.wantTilt[0] - this.tilt[0],
-    this.wantTilt[1] - this.tilt[1],
-  ];
   selectTool = (id: string) => void this.tools.push(id);
   setIrrigation = () => {};
   setView = () => {};
@@ -107,51 +85,41 @@ class FakeHost implements DemoHost {
   fragments = () => 1;
   luxated = () => 0;
   partCentre = (): Vec3 | null => [0, 0, 0];
-  bestPullPx = (): [number, number] | null => [0, -1];
-  pullPx = (d: Vec3): [number, number] | null => [d[0], d[1]];
+  pullFor = (): Vec3 | null => [0, -1, 0];
   currentPart: DemoHost['currentPart'] = () => null;
   extractions = () => ({
     count: this.extractCount,
     last: this.extractCount ? (this.extractResults[this.extractCount - 1] ?? 'extracted') : null,
   });
   errors = () => 0;
-  /** One simulation step of the App with the inputs of the player. */
+  /** One simulation step of the App with what the player holds. */
   apply(i: DemoInputs, dt: number): void {
-    const r = joystickStep(
-      { x: this.px, y: this.py },
-      this.tilt,
-      pad(i.move),
-      pad(i.aim),
-      dt,
-      T,
-      bounds,
-    );
-    if (i.action && !this.pressed) {
-      r.x += this.pressKick;
-      this.x0 = r.x;
-      this.y0 = r.y;
-      this.z0 = this.surface(r.x, r.y);
-    }
-    if (this.pressed || i.action || this.canHover(r.x, r.y)) {
-      this.px = r.x;
-      this.py = r.y;
-    }
-    if (this.canTilt(r.x, r.y)) this.tilt = r.tilt;
+    this.hand = i.pose;
     this.pressed = i.action;
-    this.depth = i.depthMm;
-    if (
-      this.pressed &&
-      this.tools.at(-1)?.startsWith('forceps') &&
-      Math.hypot(this.px - this.x0, this.py - this.y0) >= 30
-    ) {
-      this.extractCount++;
-      this.x0 = Infinity;
+    if (!i.action) this.attempted = false;
+    else if (!this.attempted) {
+      if (i.turnDeg >= 20) {
+        this.attempted = true;
+        this.turns++;
+      }
+      if (i.pull && this.tools.at(-1)?.startsWith('forceps')) {
+        this.attempted = true;
+        this.pulls.push(i.pull);
+        this.extractCount++;
+      }
     }
-    const h = this.hand();
-    const d = h.map((v, q) => v - this.drawn[q]!) as Vec3;
+    if (!this.hand) return;
+    const h = this.hand.tip;
+    if (!this.pressed) {
+      this.drawn = [h[0], h[1], Math.min(h[2], this.surface(h[0], h[1]))];
+      return;
+    }
+    const goal: Vec3 = [h[0], h[1], Math.min(h[2], this.stopMm)];
+    const d = goal.map((v, q) => v - this.drawn[q]!) as Vec3;
     const l = Math.hypot(...d);
     const k = Math.min(1, (1 * dt) / (l || 1));
-    this.drawn = this.pressed ? (this.drawn.map((v, q) => v + d[q]! * k) as Vec3) : h;
+    const next = this.drawn.map((v, q) => v + d[q]! * k) as Vec3;
+    if (this.canReach(next)) this.drawn = next;
   }
 }
 
@@ -193,128 +161,50 @@ describe('demo player', () => {
     expect(p.state.status).toBe('done');
   });
 
-  it('brings the bur back over the point when it slid sideways as it was put down', () => {
+  it('travels lifted between two passes: out along the bur, over the next point, then in', () => {
     const host = new FakeHost();
-    host.pressKick = 0.3;
-    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, 2], [3, 0, 2])]));
-    run(host, p, 30, 1 / 60);
-    expect(p.state.status).toBe('done');
-  });
-
-  it('takes a point above the surface as reached when the bur rests below it', () => {
-    const host = new FakeHost();
-    // Bur put down at z = 0; the point is 1 mm above (in the gingiva hidden by the flap).
-    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, -1], [3, 0, -1])]));
-    run(host, p, 20, 1 / 60);
-    expect(p.state.status).toBe('done');
-  });
-
-  it('lifts and puts the bur down again for a point higher than where the press began', () => {
-    const host = new FakeHost();
-    // A pit 2 mm deep at x < 10.5; the next point is 1 mm up, beside it.
-    host.surface = (x) => (x < 10.5 ? 2 : 0);
-    const B: Vec3 = [11, 10, 1];
-    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([10, 10, 3], B)]));
-    let closest = Infinity;
-    for (let t = 0; t < 30; t += 1 / 60) {
+    const p = new DemoPlayer(
+      host,
+      content([step({})]),
+      T,
+      paths([pass([0, 0, 1]), pass([10, 0, 1])]),
+    );
+    let lowestOnTheWay = Infinity;
+    for (let t = 0; t < 30 && p.state.status === 'playing'; t += 1 / 60) {
       host.apply(p.update(1 / 60), 1 / 60);
-      if (host.pressed)
-        closest = Math.min(closest, Math.hypot(...host.drawn.map((v, q) => v - B[q]!)));
+      const h = host.hand?.tip;
+      // Halfway between the two points, the hand is out of the matter (z < 0).
+      if (h && h[0] > 4 && h[0] < 6) lowestOnTheWay = Math.min(lowestOnTheWay, -h[2]);
     }
     expect(p.state.status).toBe('done');
-    expect(closest).toBeLessThanOrEqual(0.3);
+    expect(lowestOnTheWay).toBeGreaterThan(4);
   });
 
-  it('puts the bur down a little off the point when hovering cannot go closer, and steers there', () => {
+  it('lever: the blade stays where it went in and turns in degrees until the part moves', () => {
     const host = new FakeHost();
-    // Off the jaw past x = 0.3 (hovering): the last few tenths to the point are made pressed.
-    host.canHover = (x) => x >= 0.3;
-    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, 2], [3, 0, 2])]));
-    const log: string[] = [];
-    run(host, p, 30, 1 / 60, log);
-    expect(log).toContain('press');
-    expect(p.state.status).toBe('done');
-  });
-
-  it('takes the part with the forceps a millimetre off its centre when hovering cannot go closer', () => {
-    const host = new FakeHost();
-    // The beaks rest on the part 0.8 mm short of its centre (hovering stops there).
-    host.canHover = (x) => x >= 0.8;
-    host.px = 5;
-    host.py = 0;
+    let lux = 0;
+    host.luxated = () => lux;
+    const seen: { tip: Vec3; turn: number }[] = [];
+    const apply = host.apply.bind(host);
+    host.apply = (i, dt) => {
+      apply(i, dt);
+      if (i.action && i.pose) seen.push({ tip: i.pose.tip, turn: i.turnDeg });
+      if (host.turns) lux = 1;
+    };
+    const ps: DemoPaths = { ...paths([]), slot: () => ({ tip: [1, 2, 3], axis: AX }) };
     const p = new DemoPlayer(
       host,
-      content([step({ kind: 'extract', tool: 'forceps-roots' })]),
+      content([step({ kind: 'luxate', tool: 'elevator-straight', leverAt: 'crown-slot' })]),
       T,
-      paths([]),
+      ps,
     );
-    run(host, p, 30, 1 / 60);
+    run(host, p, 10, 1 / 60);
     expect(p.state.status).toBe('done');
-  });
-
-  it('puts the instrument down when the walls stop the last few degrees of tilt', () => {
-    const host = new FakeHost();
-    host.wantTilt = [0.3, 0];
-    // Tilting stops at 0.25 rad (3° short), over the point.
-    host.canTilt = () => host.tilt[0] < 0.25;
-    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, 2], [3, 0, 2])]));
-    const log: string[] = [];
-    run(host, p, 30, 1 / 60, log);
-    expect(log).toContain('press');
-  });
-
-  it('takes the part with the handle a little off the right angle when the walls stop the tilt', () => {
-    const host = new FakeHost();
-    host.wantTilt = [0.3, 0];
-    // The beaks stop tilting 0.2 rad (11°) short: still well across the way out.
-    host.canTilt = () => host.tilt[0] < 0.1;
-    const p = new DemoPlayer(
-      host,
-      content([step({ kind: 'extract', tool: 'forceps-roots' })]),
-      T,
-      paths([]),
-    );
-    run(host, p, 30, 1 / 60);
-    expect(p.state.status).toBe('done');
-  });
-
-  it('moves over the point first when the tilt is blocked where the bur is', () => {
-    const host = new FakeHost();
-    // Tilt 0.5 rad wanted; walls stop any tilt away from the point (x = 0).
-    host.wantTilt = [0.5, 0];
-    host.canTilt = (x) => Math.abs(x) < 1;
-    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, 2], [3, 0, 2])]));
-    const log: string[] = [];
-    run(host, p, 30, 1 / 60, log);
-    expect(log).toContain('press');
-    expect(p.state.status).toBe('done');
-  });
-
-  it('moving over the point first, tilts there when hovering stops a few tenths short of it', () => {
-    const host = new FakeHost();
-    // Tilt blocked away from the point; hovering stops some 0.35 mm short of it (the blade on
-    // the ligament round a root, the target inside it).
-    host.wantTilt = [0.5, 0];
-    host.canTilt = (x) => Math.abs(x) < 1;
-    host.canHover = (x) => x >= 0.25;
-    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, 2], [3, 0, 2])]));
-    const log: string[] = [];
-    run(host, p, 30, 1 / 60, log);
-    expect(log).toContain('press');
-    expect(p.state.status).toBe('done');
-  });
-
-  it('tilts where the instrument will rest when the point itself is walled in', () => {
-    const host = new FakeHost();
-    // The point is in a groove (no tilt there); the instrument tilted as wanted rests at x = 5.
-    host.wantTilt = [0.5, 0];
-    host.canTilt = (x) => Math.abs(x - 5) < 1;
-    host.restTip = () => [5, 0, 0];
-    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, 2], [3, 0, 2])]));
-    const log: string[] = [];
-    run(host, p, 40, 1 / 60, log);
-    expect(log).toContain('press');
-    expect(p.state.status).toBe('done');
+    expect(seen.length).toBeGreaterThan(10);
+    expect(seen.every((x) => x.tip.join() === '1,2,3')).toBe(true);
+    const turns = seen.map((x) => x.turn);
+    expect(Math.max(...turns)).toBeGreaterThanOrEqual(20);
+    expect(turns.every((v, k) => k === 0 || v >= turns[k - 1]!)).toBe(true);
   });
 
   it('looks along the section bur, the view turned as far as the mouth allows', () => {
@@ -384,16 +274,12 @@ describe('demo player', () => {
     const host = new FakeHost();
     let frag = 1;
     host.fragments = () => frag;
-    // Each half second of turning breaks one bridge.
-    let turning = 0;
+    // Each turn of 20° breaks one bridge.
     const apply = host.apply.bind(host);
     host.apply = (i, dt) => {
+      const before = host.turns;
       apply(i, dt);
-      turning = i.action && i.move[0] > 0 ? turning + dt : 0;
-      if (turning > 0.5) {
-        frag++;
-        turning = 0;
-      }
+      if (host.turns > before) frag++;
     };
     const at: Vec3[] = [
       [0, 0, 1],
@@ -420,64 +306,6 @@ describe('demo player', () => {
     // Asked where to go after each turn: the second turn goes where the bridge still holds.
     expect(asked).toContain(2);
     expect(asked).toContain(3);
-  });
-
-  it('turns the instrument to the side where the screen leaves room (narrow screens)', () => {
-    const host = new FakeHost();
-    // The pointer is near the right edge: the turn goes left (the sign does not matter to the
-    // fracture, which counts the angle turned).
-    host.turnSign = () => -1;
-    let turned = 0;
-    let fragments = 1;
-    host.fragments = () => fragments;
-    const apply = host.apply.bind(host);
-    host.apply = (i, dt) => {
-      apply(i, dt);
-      if (i.action && i.move[0] < 0) turned += dt;
-      if (turned > 0.5) fragments = 2;
-    };
-    const ps: DemoPaths = {
-      ...paths([]),
-      slot: () => ({ tip: [0, 0, 1], axis: AX }),
-      bridge: () => null,
-    };
-    const p = new DemoPlayer(
-      host,
-      content([step({ kind: 'fracture', tool: 'syndesmotome-straight' })]),
-      T,
-      ps,
-    );
-    run(host, p, 30, 1 / 30);
-    expect(p.state.status).toBe('done');
-  });
-
-  it('keeps the side of a turn once chosen, though the pointer crosses the middle of the screen', () => {
-    const host = new FakeHost();
-    // The side is where the pointer has room: it flips as the pointer goes over the middle.
-    host.turnSign = () => (host.px > 5 ? -1 : 1);
-    host.px = 8;
-    let fragments = 1;
-    host.fragments = () => fragments;
-    let moved = 0;
-    const apply = host.apply.bind(host);
-    host.apply = (i, dt) => {
-      apply(i, dt);
-      if (i.action) moved = Math.max(moved, Math.abs(host.px - 8));
-      if (moved > 60) fragments = 2;
-    };
-    const ps: DemoPaths = {
-      ...paths([]),
-      slot: () => ({ tip: [8, 0, 1], axis: AX }),
-      bridge: () => null,
-    };
-    const p = new DemoPlayer(
-      host,
-      content([step({ kind: 'fracture', tool: 'syndesmotome-straight' })]),
-      T,
-      ps,
-    );
-    run(host, p, 30, 1 / 30);
-    expect(p.state.status).toBe('done');
   });
 
   it('roots section: nothing cut when the roots are already apart, the step says why', () => {
@@ -546,25 +374,6 @@ describe('demo player', () => {
     expect(handAxis).toEqual(host.toolAxisAt());
   });
 
-  it('luxate: on a root where hovering cannot tilt, aims the blade once it is in, then turns', () => {
-    const host = new FakeHost();
-    // Hovering, the blade rests on the ligament a few tenths off the point and cannot tilt
-    // there; in (pressed), it tilts freely. The root comes loose with the blade as wanted.
-    host.wantTilt = [0.5, 0];
-    host.canTilt = () => host.pressed;
-    host.canHover = (x) => x >= 0.25;
-    host.luxated = () => (host.pressed && Math.abs(host.tilt[0] - 0.5) < 0.05 ? 1 : 0);
-    const ps: DemoPaths = { ...paths([]), lever: () => ({ tip: [0, 0, 2], axis: AX }) };
-    const p = new DemoPlayer(
-      host,
-      content([step({ kind: 'luxate', tool: 'elevator-straight', leverAt: 'mesial-root' })]),
-      T,
-      ps,
-    );
-    run(host, p, 30, 1 / 60);
-    expect(p.state.status).toBe('done');
-  });
-
   it('root: takes the bone in its way with the ball, then pulls along its way out', () => {
     const dir: Vec3 = [0.6, 0.8, 0];
     const seen: { region?: number[]; axis?: Vec3 } = {};
@@ -579,12 +388,7 @@ describe('demo player', () => {
     };
     const host = new FakeHost();
     host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
-    const pulls: Vec3[] = [];
-    const px = host.pullPx;
-    host.pullPx = (d: Vec3) => {
-      pulls.push(d);
-      return px(d);
-    };
+    const pulls = host.pulls;
     const p = new DemoPlayer(
       host,
       content([step({ kind: 'extract', tool: 'forceps-roots', root: 'distal' })]),
@@ -619,12 +423,7 @@ describe('demo player', () => {
     const host = new FakeHost();
     host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
     host.extractResults = ['bone', 'extracted'];
-    const pulls: Vec3[] = [];
-    const px = host.pullPx;
-    host.pullPx = (d: Vec3) => {
-      pulls.push(d);
-      return px(d);
-    };
+    const pulls = host.pulls;
     const p = new DemoPlayer(
       host,
       content([
@@ -766,27 +565,6 @@ describe('demo player', () => {
     expect(cones).toEqual([90]);
   });
 
-  it('clears the way out with the ball even when the walls stop its tilt 11° short', () => {
-    const ps: DemoPaths = {
-      ...paths([]),
-      rootExit: () => ({ dir: [0, 1, 0], bone: [1], lingualCortex: 0 }),
-      region: () => [pass([0, 0, 1], [1, 0, 1])],
-    };
-    const host = new FakeHost();
-    host.wantTilt = [0.3, 0];
-    host.canTilt = () => host.tilt[0] < 0.1;
-    host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
-    const log: string[] = [];
-    const p = new DemoPlayer(
-      host,
-      content([step({ kind: 'extract', tool: 'forceps-roots', root: 'distal' })]),
-      T,
-      ps,
-    );
-    run(host, p, 30, 1 / 60, log);
-    expect(log).toContain('sweep');
-  });
-
   it('clearing a way out, leaves a point the instrument cannot get to and goes on', () => {
     const ps: DemoPaths = {
       ...paths([]),
@@ -795,7 +573,7 @@ describe('demo player', () => {
     };
     const host = new FakeHost();
     // Hovering cannot go past x = 30: the second pass is out of reach.
-    host.canHover = (x) => x <= 30;
+    host.canReach = (q) => q[0] <= 30;
     host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
     const p = new DemoPlayer(
       host,
@@ -814,7 +592,7 @@ describe('demo player', () => {
       region: () => [pass([60, 0, 1]), pass([61, 0, 1]), pass([62, 0, 1]), pass([63, 0, 1])],
     };
     const host = new FakeHost();
-    host.canHover = (x) => x <= 30;
+    host.canReach = (q) => q[0] <= 30;
     host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
     const p = new DemoPlayer(
       host,
@@ -988,7 +766,7 @@ describe('demo player', () => {
       region: () => [far, pass([0, 0, 1])],
     };
     const host = new FakeHost();
-    host.canHover = (x) => x <= 30;
+    host.canReach = (q) => q[0] <= 30;
     host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
     const log: string[] = [];
     const p = new DemoPlayer(
@@ -1014,18 +792,6 @@ describe('demo player', () => {
     run(host, p, 5, 1 / 30);
     expect(p.state.status).toBe('stalled');
     expect(p.state.why).toContain('racine');
-  });
-
-  it('off the matter, brings the pointer where it holds the handle over the point, not the tip', () => {
-    // The pointer holds the handle: the tip is 20 px to its left on screen.
-    const host = new FakeHost();
-    host.px = 300;
-    host.py = 300;
-    host.handTip = () => null;
-    host.gripAt = (tip: Vec3): [number, number] => [tip[0] + 20, tip[1]];
-    const p = new DemoPlayer(host, content([step({})]), T, paths([pass([5, 5, 0])]));
-    run(host, p, 4, 1 / 60);
-    expect(Math.hypot(host.px - 25, host.py - 5)).toBeLessThan(2);
   });
 
   it('bevel: nothing to do when the head has room', () => {
@@ -1088,10 +854,9 @@ describe('demo player', () => {
   it('gives the same result whatever the frame rate', () => {
     const go = (dt: number) => {
       const host = new FakeHost();
-      host.px = 400;
       const p = new DemoPlayer(host, content([step({})]), T, paths([pass([0, 0, 2], [3, 0, 2])]));
       run(host, p, 1, dt);
-      return { phase: p.state.phase, hand: host.hand() };
+      return { phase: p.state.phase, hand: host.hand?.tip ?? [0, 0, 0] };
     };
     const a = go(1 / 60);
     const b = go(1 / 6);

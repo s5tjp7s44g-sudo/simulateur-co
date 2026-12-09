@@ -55,4 +55,10 @@ export interface DemoContent {
   steps: DemoStep[];
   /** No progress for this long (s): the step is impossible with the controls. */
   stallSeconds: Sourced<number>;
+  /** Speeds of the hand in the animation (ergonomics, not clinical). */
+  animation: {
+    moveMmPerS: Sourced<number>;
+    tiltDegPerS: Sourced<number>;
+    turnDegPerS: Sourced<number>;
+  };
 }
