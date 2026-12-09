@@ -462,7 +462,9 @@ export class DemoPlayer {
               })
             : at === 'crown-slot'
               ? this.paths.slot(h.vol, h.landmarks, 'crown', h.accessAxis)
-              : this.paths.lever(h.vol, h.landmarks, at === 'distal-root' ? 'distal' : 'mesial');
+              : this.paths.lever(h.vol, h.landmarks, at === 'distal-root' ? 'distal' : 'mesial', {
+                  axisAt: (p) => h.toolAxisAt(p),
+                });
         this.queue = [
           setup(() => {
             // Off the access axis (the slot, along a root): look along the blade, centred on it.

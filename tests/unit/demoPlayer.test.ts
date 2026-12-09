@@ -442,11 +442,13 @@ describe('demo player', () => {
     const ps: DemoPaths = {
       ...paths([]),
       slot: () => ({ tip: [1, 2, 3], axis: tilted }),
-      lever: (_v, _l, root) => {
+      lever: (_v, _l, root, o) => {
         asked.push(root);
+        handAxis = o?.axisAt?.([4, 5, 6]);
         return { tip: [4, 5, 6], axis: AX };
       },
     };
+    let handAxis: Vec3 | undefined;
     let host = new FakeHost();
     new DemoPlayer(
       host,
@@ -465,6 +467,8 @@ describe('demo player', () => {
     ).update(1 / 60);
     expect(asked[0]).toBe('distal');
     expect(host.centres).toEqual([[4, 5, 6]]);
+    // The blade along the root, held as the hand comes there.
+    expect(handAxis).toEqual(host.toolAxisAt());
   });
 
   it('root: takes the bone in its way with the ball, then pulls along its way out', () => {

@@ -34,6 +34,21 @@ describe('elevator point for a root', () => {
     expect(bone).toBe(true);
   });
 
+  it('the blade lies along the root face, held as the hand comes (not tilted to the root)', () => {
+    const hand: Vec3 = [0.59, -0.73, -0.32];
+    for (const root of ['distal', 'mesial'] as const) {
+      const p = rootLeverPoint(vol, l, root, { axisAt: () => hand })!;
+      const face = root === 'distal' ? f.distal : f.buccal;
+      expect(Math.abs(dot(p.axis, face))).toBeLessThan(1e-6); // along the face
+      expect(dot(p.axis, f.axis)).toBeLessThan(0); // into the socket
+      // As near the hand's own axis as the face allows.
+      const k = dot(hand, face);
+      const along = hand.map((v, q) => v - k * face[q]!) as Vec3;
+      const n = Math.hypot(...along);
+      expect(dot(p.axis, along) / n).toBeCloseTo(1, 5);
+    }
+  });
+
   it('mesial root: off its buccal face, on the mesial side (away from the 37)', () => {
     const p = rootLeverPoint(vol, l, 'mesial')!;
     expect(p).not.toBeNull();

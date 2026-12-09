@@ -49,10 +49,20 @@ export function rootLeverPoint(
   vol: VoxelVolume,
   l: CaseLandmarks,
   root: 'mesial' | 'distal',
+  o: { axisAt?: (p: Vec3) => Vec3 } = {},
 ): PathPoint | null {
   const f = crownFrame(l);
   const down: Vec3 = [-f.axis[0], -f.axis[1], -f.axis[2]];
   const face = root === 'distal' ? f.distal : f.buccal;
+  // The blade slides along the root face: held as the hand comes (`axisAt`), less what would
+  // take it off the face; else straight down the tooth.
+  const blade = (p: Vec3): Vec3 => {
+    if (!o.axisAt) return down;
+    const a = o.axisAt(p);
+    const k = a[0] * face[0] + a[1] * face[1] + a[2] * face[2];
+    const r = unit([a[0] - k * face[0], a[1] - k * face[1], a[2] - k * face[2]]);
+    return r[0] * down[0] + r[1] * down[1] + r[2] * down[2] > 0 ? r : down;
+  };
   for (let h = 1.5; h <= 8; h += 0.5) {
     // The root's centre at this depth: tooth voxels of a slab across the axis, on its side.
     const c0 = add(f.centre, down, h);
@@ -74,7 +84,10 @@ export function rootLeverPoint(
     let bone = false;
     for (let t = last + STEP; t <= last + 1.5 && !bone; t += STEP)
       bone = isBone(vol, at(vol, add(c, face, t)));
-    if (bone) return { tip: add(c, face, last + 0.25), axis: down };
+    if (bone) {
+      const tip = add(c, face, last + 0.25);
+      return { tip, axis: blade(tip) };
+    }
   }
   return null;
 }
