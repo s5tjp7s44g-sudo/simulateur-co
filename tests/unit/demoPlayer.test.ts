@@ -678,28 +678,38 @@ describe('demo player', () => {
     expect(planned).toEqual([5, 6]);
   });
 
-  it('clearing a way out, holds the ball as the hand comes from the mouth at each point', () => {
-    let axisAt: ((p: Vec3) => Vec3) | undefined;
+  it('clearing a way out again, holds the ball as the hand comes from the mouth', () => {
+    const axes: (((p: Vec3) => Vec3) | undefined)[] = [];
     const ps: DemoPaths = {
       ...paths([]),
-      rootExit: () => ({ dir: [0, 0, 1], bone: [5, 6], lingualCortex: 0 }),
+      rootExit: () => ({ dir: [0, 1, 0], bone: [5, 6], lingualCortex: 0 }),
       region: (_v, _r, o) => {
-        axisAt = o.axisAt;
-        return [pass([0, 0, 1])];
+        axes.push(o.axisAt);
+        return [pass([axes.length, 0, 1])];
       },
     };
     const host = new FakeHost();
     host.currentPart = () => ({ part: {} as never, arc: null, others: [], exit: {} as never });
-    host.toolAxisAt = () => [0.6, 0, -0.8];
+    host.extractResults = ['bone', 'extracted'];
     const p = new DemoPlayer(
       host,
-      content([step({ kind: 'extract', tool: 'forceps-roots', root: 'distal' })]),
+      content([
+        step({
+          id: 'crown-extract',
+          kind: 'extract',
+          tool: 'forceps-roots',
+          widenOnBlock: { value: true, source: 'x' },
+        }),
+      ]),
       T,
       ps,
     );
-    run(host, p, 2, 1 / 30);
-    // Not the way-out axis itself (the hand cannot come from the cheek): the ball cuts all round.
-    expect(axisAt?.([1, 2, 3])).toEqual([0.6, 0, -0.8]);
+    run(host, p, 200, 1 / 30);
+    // First along the way out; then, the part still held, from the mouth (the ball cuts all round).
+    expect(p.state.status).toBe('done');
+    expect(axes.length).toBe(2);
+    expect(axes[0]).toBeUndefined();
+    expect(axes[1]?.([1, 2, 3])).toEqual(host.toolAxisAt());
   });
 
   it('clearing a way out, leaves the rest of a pass whose point is out of reach', () => {

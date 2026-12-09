@@ -503,7 +503,7 @@ export class DemoPlayer {
    * pull along it, at right angles to their handle. A crown still held by bone is then freed by
    * widening the trough distally (Binya, 7/12/2026); a root stops with the reason.
    */
-  private exitActions(s: DemoStep): Action[] {
+  private exitActions(s: DemoStep, again = false): Action[] {
     const h = this.host;
     const widen = s.widenOnBlock?.value ?? false;
     const cp = h.currentPart();
@@ -537,12 +537,12 @@ export class DemoPlayer {
             const radius = h.burRadiusMm() ?? this.troughRadius();
             const o = { ballRadiusMm: radius, passDepthMm: 1, axis: down };
             // Only the bone in the way: room made for the head of the contra-angle would more
-            // than double it; a point where the head stops is not planned (reachable). The ball
-            // cuts all round: it is held as the hand comes from the mouth, not along the way out
-            // (from the cheek, the tilt cannot get there).
+            // than double it; a point where the head stops is not planned (reachable). Taken
+            // again (the part still held), the ball is held as the hand comes from the mouth: it
+            // cuts all round, and what is left is where the tilt toward the cheek cannot get.
             const passes = this.paths.region(h.vol, r.bone, {
               ...o,
-              axisAt: (p) => h.toolAxisAt(p),
+              ...(again ? { axisAt: (p: Vec3) => h.toolAxisAt(p) } : {}),
               reachable: (p) => h.reachable(p),
             });
             const pts = passes.flatMap((p) => p.points);
@@ -920,7 +920,7 @@ export class DemoPlayer {
         // it taken with the ball (Binya, 9/12/2026, question 67), not the distal trough.
         if (last === 'bone' && a.dir && this.widenings < MAX_WIDEN) {
           this.widenings++;
-          this.queue.unshift(...this.exitActions(this.step));
+          this.queue.unshift(...this.exitActions(this.step, true));
           return this.idle();
         }
         if (last === 'bone' && a.widen && this.widenings < MAX_WIDEN) {
