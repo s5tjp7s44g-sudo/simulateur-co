@@ -149,7 +149,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 
 - La démo fait maintenant le tour de la couronne à la fraise boule, de haut en bas, jusqu'à la jonction (étape 4). Côtés vestibulaire et distal, la boule y arrive.
 - **Mésial** : la boule ne peut pas passer entre la couronne de la 38 et la 37 sans toucher la 37. L'os mésial reste au contact.
-- **Lingual** : la tête du contre-angle (rayon 5 mm, 10 mm derrière la boule) bute sur la couronne de la 38, même avec la fraise inclinée jusqu'à 30°. Fraiser là exposerait aussi la corticale linguale et le nerf lingual.
+- **Lingual** : la démo n'y fraise pas. Un premier essai qui faisait aussi le tour lingual a perforé la corticale linguale (erreur « Perforation ou fracture de la corticale linguale » pendant la démo) : le nerf lingual est juste en dedans (Spec §5). Par ailleurs, la tête du contre-angle bute sur la couronne de la 38 à la plupart de ces points.
 - **Bas du distal** : près de la jonction, la tête bute aussi par endroits.
 - **Que faire de l'os mésial et lingual au contact de la couronne ?** Par exemple :
   - **le laisser** : il cède à la luxation, ou la section de la couronne le libère ;

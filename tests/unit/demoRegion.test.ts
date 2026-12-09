@@ -361,4 +361,16 @@ describe('ball passes round the crown down to the enamel-cement junction', () =>
       }
     expect(hits).toBe(0);
   });
+
+  it('never go round the lingual side of the crown (lingual plate, lingual nerve)', () => {
+    const vol = fresh();
+    const f = crownFrame(info.landmarks);
+    const passes = crownContactPasses(vol, info.landmarks, { ballRadiusMm: BALL_R });
+    for (const q of passes.flatMap((p) => p.points)) {
+      const c = [0, 1, 2].map((i) => q.tip[i]! - q.axis[i]! * BALL_R - f.centre[i]!) as Vec3;
+      const b = dot3(c, f.buccal);
+      const d = dot3(c, f.distal);
+      expect(Math.abs(b) > Math.abs(d) && b < 0).toBe(false);
+    }
+  });
 });

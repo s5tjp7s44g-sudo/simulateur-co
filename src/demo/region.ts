@@ -4,12 +4,20 @@
  * 8/12/2026), or the bone in the way of a root pulled out (the inter-radicular septum).
  * Pure functions: they read the volume, never change it.
  */
-import type { Vec3 } from '../anatomy/caseFormat';
+import type { CaseLandmarks, Vec3 } from '../anatomy/caseFormat';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
 import { Label } from '../anatomy/labels';
 import tuning from '../../content/tuning.json';
 import { SHANK_RADIUS_MM, type BurShape } from '../sim/bur';
-import { CLEAR_37, CLEAR_CANAL, PLUNGE_MM, clearance, type Pass, type PathPoint } from './paths';
+import {
+  CLEAR_37,
+  CLEAR_CANAL,
+  PLUNGE_MM,
+  clearance,
+  crownFrame,
+  type Pass,
+  type PathPoint,
+} from './paths';
 
 const SOLID = 127.5;
 /** Sampling step along the axis (mm): half a voxel. */
@@ -346,7 +354,7 @@ const NECK_MM = 10;
  */
 export function crownContactPasses(
   vol: VoxelVolume,
-  l: { axis38: { point: Vec3; direction: Vec3 } },
+  l: CaseLandmarks,
   o: {
     ballRadiusMm: number;
     axisAt?: (p: Vec3) => Vec3;
@@ -355,6 +363,7 @@ export function crownContactPasses(
 ): Pass[] {
   const a = unit(l.axis38.direction);
   const c0 = l.axis38.point;
+  const fr = crownFrame(l);
   const r = o.ballRadiusMm;
   const h = vol.spacing;
   const ball: BurShape = { kind: 'ball', radius: r, length: 2 * r };
@@ -448,6 +457,10 @@ export function crownContactPasses(
     const rad = sub(q.v, [a[0] * q.ht, a[1] * q.ht, a[2] * q.ht]);
     if (Math.hypot(...rad) < 1e-6) continue;
     const out = unit(rad);
+    // Never the lingual side: the lingual plate and the lingual nerve just inside it (Spec §5:
+    // no lingual ostectomy; error LINGUAL_PLATE_PERFORATION).
+    const ob = dot(out, fr.buccal);
+    if (ob < 0 && Math.abs(ob) > Math.abs(dot(out, fr.distal))) continue;
     // The point just inside the ball, then out until the ball only skins the crown.
     let c = add(q.p, out, r - h);
     for (let s = 0; s < 1.5 && bite(c) > CROWN_SKIN_MM; s += h / 2) c = add(c, out, h / 2);
