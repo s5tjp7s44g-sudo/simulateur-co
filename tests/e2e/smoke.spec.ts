@@ -749,8 +749,8 @@ type SimRun = {
   fragments?: unknown;
   extracted?: number;
 };
-const runDemo = async (page: import('@playwright/test').Page) => {
-  await page.goto('/?demo=1');
+const runDemo = async (page: import('@playwright/test').Page, from = 0) => {
+  await page.goto(from ? `/?demo=1&step=${from}` : '/?demo=1');
   await demoReady(page);
   await page.evaluate(() => {
     const d = (window as unknown as { simDebug: SimRun }).simDebug;
@@ -780,7 +780,8 @@ const runDemo = async (page: import('@playwright/test').Page) => {
 test('démo complète : geste de référence sans erreur', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'the demo is checked on the phone, where Binya tests');
   test.setTimeout(300_000);
-  const { d, steps } = await runDemo(page);
+  // Steps 1–11 run without drawing (the same simulation, faster), the last one is played.
+  const { d, steps } = await runDemo(page, 11);
   expect(d.demo?.why ?? '').toBe('');
   expect(d.demo?.status).toBe('done');
   expect(steps.at(-1)).toBe(11);
