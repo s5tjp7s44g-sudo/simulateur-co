@@ -169,6 +169,17 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
   - **autre chose**.
 - **Réponse de Binya (10/12/2026)** : « Accepter le gros fraisage, on gérera cela par la suite ». La section reste horizontale ; le fraisage vestibulaire sera revu avec la correction du niveau osseux.
 
+## Mandibule anatomique : valeurs à valider (10/12/2026)
+
+74\. **La mandibule est maintenant construite à partir de coupes anatomiques** (cours d'ostéologie et littérature ; détail et sources dans `docs/decisions.md`). Les valeurs moyennes publiées sont respectées (largeur de crête, concavité linguale, position du canal, épaisseur de la branche montante). Quelques valeurs n'ont pas de source chiffrée et sont **à valider** :
+
+- longueur du triangle rétromolaire : 8 mm derrière le bord antérieur de la branche montante ;
+- profondeur de la fosse rétromolaire : 1,5 mm ;
+- courbure du bord antérieur de la branche montante ;
+- hauteur de la ligne mylo-hyoïdienne et forme des coupes en distal de la 36 (aucune mesure trouvée à cet endroit) ;
+- **os vestibulaire à mi-racine de la 38 : 5,6 mm sur le cas**, contre 4,0 ± 1,5 mm chez Parhiz 2019 (doi:10.18502/fid.v16i4.2087). Il vient de l'os de 5,6 mm au-dessus de la jonction de la 38, validé le 10/12/2026 ; à revoir avec la correction du niveau osseux ?
+- largeur à la base alvéolaire de la 37 : 10,7 mm, dans l'intervalle publié mais du côté bas (13,0 ± 2,7 mm, Alqutaibi 2024).
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).

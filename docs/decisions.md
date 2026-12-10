@@ -334,3 +334,32 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
   - une incision qui part en lingual est une erreur (nerf lingual).
   - Sources : lambeau de Ward, dont l'incision distale va « posteriorly and buccally along the line of external oblique ridge » ; lambeau de Koener, dont l'incision distale commence près de la ligne oblique externe, sur la face latérale, et mesure 0,75 pouce, soit environ 19 mm (Kumar 2014, doi:10.4103/0976-237X.132308).
 - **Conséquence sur la démo (question 73)** : elle retire 1038 mm³ d'os au lieu de 452, surtout pour faire de la place à la tête du contre-angle pendant la section de la couronne. La démo va jusqu'au bout sans erreur (3 extractions, aucun fragment). Binya (10/12/2026) : « Accepter le gros fraisage, on gérera cela par la suite ». À reprendre avec la correction du niveau osseux.
+
+## Mandibule anatomique (approche A) — 10 décembre 2026
+
+- **Demande de Binya (10/12/2026)** : « je ne suis pas convaincu de la forme de l'os […] il ne se décale pas vraiment en vestibulaire […] je veux que la mandibule soit réaliste ». Sources demandées : le cours d'ostéologie (OSTEOLOGIE_CRANE_FACE_2A_2022, partie 2) et la littérature anatomique.
+- **Approche choisie par Binya** : « essaie A, puis B si on n'est pas satisfait ». A = mandibule procédurale construite à partir de coupes anatomiques sourcées ; B = maillage d'atlas ; C = CBCT réel. Document de conception : `docs/superpowers/specs/2026-12-10-mandibule-realiste-design.md`.
+- **Ce que fait le modèle** (`src/anatomy/procedural/mandible.ts`) :
+  - **corps** : trois coupes vestibulo-linguales (en distal de la 36, au centre de la 37, en distal de la 37), avec la forme en poire du cours : crête étroite, renflement vestibulaire au niveau de la ligne oblique externe, concavité linguale sous la ligne mylo-hyoïdienne (fosse sous-mandibulaire), bord basilaire arrondi. Les coupes sont interpolées entre elles ;
+  - **ligne oblique externe** : un relief vestibulaire qui monte d'avant en arrière et rejoint le bord antérieur de la branche montante ;
+  - **plate-forme vestibulaire** (« buccal shelf ») derrière la 37, calculée pour garder 5,6 mm d'os vestibulaire au-dessus de la jonction émail-cément de la 38 (décision du 10/12/2026). Elle vaut 2,7 mm sur le cas actuel ;
+  - **branche montante** : une lame décalée en vestibulaire par rapport à la rangée des dents, de 6,5 mm d'épaisseur à la hauteur de la lingula. Le bord antérieur monte en s'inclinant vers l'arrière. Derrière, une petite fosse rétromolaire et la crête temporale. Sa face interne (linguale) part verticalement de la crête linguale, dans le prolongement de la table linguale de la 38, et ne s'amincit que plus haut, vers la lingula. Un premier essai où elle s'écartait vers le vestibulaire dès la crête mettait la face linguale à 1 mm du milieu de la face distale de la 38 : la démo la perforait (« perforation de la corticale linguale ») à l'étape 2 ;
+  - le volume du cas descend jusqu'au bord basilaire (4 mm de plus vers le bas).
+- **Valeurs moyennes contrôlées par les tests** (moyenne ± écart-type ; le cas doit rester dans cet intervalle) :
+
+  | Mesure                                   | Littérature   | Cas actuel | Source                                                          |
+  | ---------------------------------------- | ------------- | ---------- | --------------------------------------------------------------- |
+  | Largeur de crête, 37                     | 14,0 ± 2,7 mm | 13,7 mm    | Alqutaibi 2024, doi:10.1002/cre2.858                            |
+  | Largeur à la base alvéolaire, 37         | 13,0 ± 2,7 mm | 10,7 mm    | Alqutaibi 2024                                                  |
+  | Concavité linguale, 37                   | 2,1 ± 0,8 mm  | 2,1 mm     | Alqutaibi 2024                                                  |
+  | Crête → canal, 37                        | 15,0 ± 3,0 mm | 17,0 mm    | Basheer Taha 2024, doi:10.1016/j.sdentj.2024.02.016             |
+  | Canal → bord basilaire, 37               | 6,6 ± 2,0 mm  | 5,5 mm     | Basheer Taha 2024                                               |
+  | Canal → bord basilaire, 38               | 9,5 ± 3,0 mm  | 8,7 mm     | Basheer Taha 2024                                               |
+  | Corticale vestibulaire → canal, 37       | 5,2 ± 1,3 mm  | 5,5 mm     | Basheer Taha 2024 ; Levine 2007, doi:10.1016/j.joms.2006.05.056 |
+  | Os vestibulaire, racine distale de la 37 | 6,5 ± 1,5 mm  | 6,6 mm     | Sreenivasagan 2021, doi:10.1016/j.ortho.2021.06.001             |
+  | Épaisseur de la branche montante         | 6,5 ± 1,6 mm  | 6,5 mm     | Tay & Ngeow 2026, doi:10.1016/j.ijom.2026.04.040                |
+
+  Hauteur de la lingula : 6,2 mm au-dessus du plan d'occlusion (Andrade 2024, doi:10.1007/s12663-023-02072-6). Profondeur de l'os à 4 et 6 mm en vestibulaire de la 37 : Nucera 2017, doi:10.2319/011117-34.1.
+
+- **Valeurs encore « à valider »** (question 74) : courbure du bord antérieur de la branche montante, longueur du triangle rétromolaire (8 mm), profondeur de la fosse rétromolaire (1,5 mm), hauteur de la ligne mylo-hyoïdienne et forme des coupes en distal de la 36.
+- **Rendu** : les voxels de gencive qui chevauchent la surface de l'os portent maintenant la densité partielle de l'os. Avant, sous la gencive, la surface de l'os tombait toujours entre deux voxels et la plate-forme vestibulaire, en pente douce, montrait des rayures horizontales.

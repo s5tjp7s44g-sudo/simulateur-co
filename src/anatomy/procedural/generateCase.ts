@@ -17,6 +17,7 @@ import {
   smoothMin,
   sub,
 } from './sdf';
+import { buildMandible, type BodySection, type Mandible, type MandibleShape } from './mandible';
 
 type Sourced<T> = { value: T; source: string };
 type Section = Record<string, Sourced<unknown>>;
@@ -25,6 +26,7 @@ export interface ProceduralParams {
   label: string;
   volume: Section;
   mandible: Section;
+  mandibleChecks?: Section;
   tooth37: Section;
   tooth38: Section;
   canal: Section;
@@ -164,67 +166,54 @@ export function generateProceduralCase(
   const size = arr<Vec3>(P.volume, 'sizeMm');
   const h = opts.spacingMm ?? num(P.volume, 'spacingMm');
   const dims: Vec3 = [Math.round(size[0] / h), Math.round(size[1] / h), Math.round(size[2] / h)];
-  const origin: Vec3 = [0, 0, 0];
+  const origin: Vec3 = P.volume.originMm ? arr<Vec3>(P.volume, 'originMm') : [0, 0, 0];
 
   // ---- Mandible ---------------------------------------------------------------------------
   const M = P.mandible;
   const inf = num(M, 'inferiorBorderY');
   const crest = num(M, 'crestY');
   const cz = num(M, 'centerZ');
-  const hwBase = num(M, 'bodyHalfWidthBaseMm');
-  const hwLingualBase = num(M, 'bodyLingualHalfWidthBaseMm');
-  const hwCrest = num(M, 'bodyHalfWidthCrestMm');
-  const ramusX = num(M, 'ramusAnteriorBorderXAtCrest');
-  const ramusSlope = num(M, 'ramusAnteriorBorderSlope');
-  const ramusHw = num(M, 'ramusHalfWidthMm');
-  const ramusCz = num(M, 'ramusCenterZ');
   const tBuccal = num(M, 'buccalCorticalThicknessMm');
   const tLingual = num(M, 'lingualCorticalThicknessMm');
   const tBasal = num(M, 'basalCorticalThicknessMm');
-  const flareX0 = num(M, 'buccalFlareStartXMm');
-  const flareX1 = num(M, 'buccalFlareEndXMm');
-  /** Buccal widening behind the 37 (Binya, 10/12/2026), solved once the 38 is placed. */
-  let flareMm = 0;
-  const flare = (x: number): number => {
-    const t = clamp((x - flareX0) / (flareX1 - flareX0), 0, 1);
-    return flareMm * t * t * (3 - 2 * t);
+  const ramusX = num(M, 'ramusAnteriorBorderXAtCrest');
+  // Realistic mandible (Binya, 10/12/2026): body lofted from measured cross-sections, ramus
+  // offset buccally (see mandible.ts). The width of the buccal shelf behind the 37 is solved
+  // once the 38 is placed (buccal bone over the 38, Zambrano-De la Peña 2020).
+  const mandibleShape: MandibleShape = {
+    crestY: crest,
+    inferiorBorderY: inf,
+    centerZ: cz,
+    crestRoundMm: num(M, 'crestRoundMm'),
+    baseRoundMm: num(M, 'baseRoundMm'),
+    sections: arr<BodySection[]>(M, 'bodySections'),
+    ramus: {
+      anteriorBorderXAtCrest: ramusX,
+      anteriorBorderSlope: num(M, 'ramusAnteriorBorderSlope'),
+      anteriorBorderCurvature: num(M, 'ramusAnteriorBorderCurvature'),
+      thicknessMm: num(M, 'ramusThicknessMm'),
+      thicknessLevelY: 0, // set once the occlusal plane is known (lingula level)
+      retromolarTriangleLengthMm: num(M, 'retromolarTriangleLengthMm'),
+      retromolarFossaDepthMm: num(M, 'retromolarFossaDepthMm'),
+    },
+    xRange: [origin[0] - 2, origin[0] + size[0] + 2],
+    gridMm: 0.25,
   };
-
-  const sdBody = (x: number, y: number, z: number): number => {
-    const t = clamp((y - inf) / (crest - inf), 0, 1);
-    // Lingual side narrower at the base (submandibular fossa); the buccal side widens behind
-    // the 37, the lingual side does not move.
-    const buccal = z >= cz;
-    const hw = (buccal ? hwBase : hwLingualBase) * (1 - t) + hwCrest * t + (buccal ? flare(x) : 0);
-    const r = 3;
-    const qz = Math.abs(z - cz) - hw + r;
-    const qy = Math.max(inf - y, y - crest) + r;
-    return Math.hypot(Math.max(qz, 0), Math.max(qy, 0)) + Math.min(Math.max(qz, qy), 0) - r;
-  };
-  const sdRamus = (x: number, y: number, z: number): number => {
-    const qx = ramusX + ramusSlope * (y - crest) - x;
-    const qy = inf - y;
-    // Only the buccal face follows the flare: the lingual face stays where it was.
-    const f = flare(x);
-    const qz = Math.abs(z - ramusCz - f / 2) - ramusHw - f / 2;
-    return (
-      Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) +
-      Math.min(Math.max(qx, qy, qz), 0)
-    );
-  };
-  const sdBone = (x: number, y: number, z: number): number =>
-    smoothMin(sdBody(x, y, z), sdRamus(x, y, z), 3);
+  let shelfMm = 0;
+  let mandible: Mandible = buildMandible(mandibleShape, shelfMm);
+  const sdBone = (x: number, y: number, z: number): number => mandible.sd(x, y, z);
   /** Bone of the case: the mandible, plus the bone over the crown once the 38 is placed. */
   let caseBone = sdBone;
   /** z of the lingual bone surface at (x, y), marching from the lingual side. */
+  // The ramus lies buccal to the tooth row: march across the whole volume.
   const lingualSurfaceZ = (x: number, y: number): number => {
-    let z = 0;
-    while (z < cz && caseBone(x, y, z) > 0) z += 0.02;
+    let z = origin[2];
+    while (z < origin[2] + size[2] && caseBone(x, y, z) > 0) z += 0.02;
     return z;
   };
   const buccalSurfaceZ = (x: number, y: number): number => {
-    let z = size[2];
-    while (z > cz && caseBone(x, y, z) > 0) z -= 0.02;
+    let z = origin[2] + size[2];
+    while (z > origin[2] && caseBone(x, y, z) > 0) z -= 0.02;
     return z;
   };
 
@@ -354,7 +343,7 @@ export function generateProceduralCase(
   const softTopAt37 = t37.cej[1] + num(ST, 'marginAboveCej37Mm');
   const apices38 = t38.roots.map((p) => apexOf(t38, p));
 
-  // Buccal flare (Binya, 10/12/2026): widen the buccal side behind the 37 until the bone over
+  // Buccal shelf (Binya, 10/12/2026): widen the buccal side behind the 37 until the bone over
   // the 38, at the height of its junction, is the literature thickness (Zambrano-De la Peña 2020).
   /** Thinnest horizontal bone over the buccal face of the 38 at the height of its junction. */
   const buccalPlateAtCej = (bone: (x: number, y: number, z: number) => number): number => {
@@ -364,17 +353,23 @@ export function generateProceduralCase(
       let zt = cz + 12;
       while (zt > cz - 12 && sdTooth(t38, toLocal(t38, x, y, zt)) > 0) zt -= 0.02;
       if (zt <= cz - 12) continue;
-      let zb = size[2];
+      let zb = origin[2] + size[2];
       while (zb > zt && bone(x, y, zb) > 0) zb -= 0.02;
       thinnest = Math.min(thinnest, zb - zt);
     }
     return thinnest;
   };
+  // The ramus reaches its published thickness at the level of the lingula (above the occlusal
+  // plane of the 37, Andrade 2024).
+  mandibleShape.ramus.thicknessLevelY =
+    t37.cej[1] + t37.crownCenterU + t37.crownRadii[1] + num(M, 'lingulaAboveOcclusalPlaneMm');
+  mandible = buildMandible(mandibleShape, shelfMm);
   const plateTarget = num(M, 'buccalPlateOver38CejMm');
-  for (let it = 0; it < 6; it++) {
+  for (let it = 0; it < 12; it++) {
     const miss = plateTarget - buccalPlateAtCej(sdBone);
     if (Math.abs(miss) < 0.02) break;
-    flareMm = Math.max(0, flareMm + miss);
+    shelfMm = Math.max(0, shelfMm + miss);
+    mandible = buildMandible(mandibleShape, shelfMm);
   }
 
   // Bone around the crown below the crest (Binya, 6/12/2026): at least `crownCover` mm of bone
@@ -494,6 +489,20 @@ export function generateProceduralCase(
           // Cortical layer: lingual / buccal / basal thickness.
           const t = y < inf + 4 ? tBasal : z < cz ? tLingual : tBuccal;
           label = -dBone < t ? Label.Cortical : Label.Cancellous;
+          // Under the gingiva the union density is solid up to the gingival surface; keep the
+          // bone's own sub-voxel surface in its density, so the bone mesh shows no terracing
+          // on gently sloping faces (still >= 127.5: the voxel stays solid). The gingiva voxels
+          // just outside carry the rest (below).
+          if (dSoft < dBone && dBone <= 0) {
+            density[idx] = Math.round(clamp(0.5 - dBone / h, 0, 1) * 255);
+          }
+        } else if (dBone < half) {
+          // Gingiva voxel straddling the bone surface: give it to the bone with the bone's own
+          // partial density (< 127.5, not solid), so the bone mesh's iso falls between voxels
+          // instead of snapping to their boundaries (horizontal terracing on sloping faces).
+          // Same label as the bone just beneath, so vertex colours do not stripe either.
+          label = dRoots > 0 && isLigament(l38, dRoots) ? Label.Pdl38 : Label.Cortical;
+          density[idx] = Math.round(clamp(0.5 - dBone / h, 0, 1) * 255);
         } else {
           label = Label.SoftTissue;
         }
@@ -546,8 +555,101 @@ export function generateProceduralCase(
     while (sdTooth(t37, toLocal(t37, x, yy, cz)) < 0) x += 0.01;
     distal37 = Math.max(distal37, x);
   }
+  // Anterior border of the ramus at the occlusal plane: the most mesial bone at that height.
+  const boneAcross = (x: number, y: number): boolean => {
+    for (let z = origin[2]; z <= origin[2] + size[2]; z += 0.25) if (sdBone(x, y, z) <= 0) return true;
+    return false;
+  };
   let ramusFront = distal37;
-  while (sdBone(ramusFront, occlusalY, ramusCz) > 0 && ramusFront < size[0]) ramusFront += 0.02;
+  while (!boneAcross(ramusFront, occlusalY) && ramusFront < origin[0] + size[0]) ramusFront += 0.02;
+
+  // ---- Mandible measured against the published means (mandibleChecks) ----------------------
+  const canalAt = (x: number): Vec3 =>
+    canalLine.reduce((a, b) => (Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a));
+  /** Lowest bone under (x, z): the inferior border. */
+  const inferiorBorderAt = (x: number, z: number): number => {
+    let y = origin[1];
+    while (y < crest && sdBone(x, y, z) > 0) y += 0.02;
+    return y;
+  };
+  const x37 = t37.cej[0];
+  const c37 = canalAt(x37);
+  const c38 = canalAt(deepestApex[0]);
+  const canalTop37 = c37[1] + canalR;
+  const widthAt = (x: number, y: number): number => buccalSurfaceZ(x, y) - lingualSurfaceZ(x, y);
+  // Lingual concavity (Alqutaibi 2024): deepest gap between the lingual surface and the line
+  // resting on its prominences (mylohyoid line above, inferior border region below).
+  const lingualConcavity = (x: number): number => {
+    const pts: [number, number][] = [];
+    for (let y = inf + 1; y <= crest - 1; y += 0.25) pts.push([y, lingualSurfaceZ(x, y)]);
+    let deepest = 0;
+    for (let i = 0; i < pts.length; i++)
+      for (let k = i + 2; k < pts.length; k++) {
+        const [ya, za] = pts[i] as [number, number];
+        const [yb, zb] = pts[k] as [number, number];
+        let rests = true;
+        let gap = 0;
+        for (let m = i + 1; m < k; m++) {
+          const [ym, zm] = pts[m] as [number, number];
+          const line = za + ((zb - za) * (ym - ya)) / (yb - ya);
+          if (zm < line - 1e-6) {
+            rests = false;
+            break;
+          }
+          gap = Math.max(gap, zm - line);
+        }
+        if (rests) deepest = Math.max(deepest, gap);
+      }
+    return deepest;
+  };
+  /** External oblique line: the most buccal point of the body surface below the crest. */
+  const obliqueLine = (x: number): { depth: number; z: number } => {
+    let best = { depth: 0, z: -Infinity };
+    for (let y = inf + 2; y <= crest - 0.5; y += 0.1) {
+      const z = mandible.buccalZ(x, y);
+      if (z > best.z) best = { depth: crest - y, z };
+    }
+    return best;
+  };
+  const ridge37 = obliqueLine(x37);
+  // Buccal bone over the distal root of the 37, 10 mm below its junction (Sreenivasagan 2021).
+  const distalRoot37 = (): number => {
+    const x = x37 + num(T7, 'rootSpacingMm');
+    const y = t37.cej[1] - 10;
+    let z = cz;
+    while (sdRoots(t37, toLocal(t37, x, y, z)) < 0) z += 0.01;
+    return buccalSurfaceZ(x, y) - z;
+  };
+  // Ramus: mid-plane and thickness behind the 38, at the occlusal plane and at the lingula.
+  const ramusX0 = origin[0] + size[0] - 2;
+  const ramusSpan = (y: number): { med: number; lat: number } => {
+    let med = origin[2];
+    while (med < origin[2] + size[2] && sdBone(ramusX0, y, med) > 0) med += 0.02;
+    let lat = origin[2] + size[2];
+    while (lat > med && sdBone(ramusX0, y, lat) > 0) lat -= 0.02;
+    return { med, lat };
+  };
+  const occl = ramusSpan(occlusalY);
+  const lingulaY = Math.min(mandibleShape.ramus.thicknessLevelY, origin[1] + size[1] - 0.5);
+  const atLingula = ramusSpan(lingulaY);
+  // Anterior face of the ramus 2 mm above the crest: front edge across the face.
+  const faceY = crest + 2;
+  const faceSpan = ramusSpan(faceY);
+  const frontAt = (z: number): number => {
+    let x = ramusX - 4;
+    while (x < origin[0] + size[0] && sdBone(x, faceY, z) > 0) x += 0.02;
+    return x;
+  };
+  const inset = 2;
+  const zA = faceSpan.lat - inset;
+  const zB = faceSpan.med + inset;
+  const xLatFront = frontAt(zA);
+  const xMedFront = frontAt(zB);
+  let fossa = 0;
+  for (let z = zB; z <= zA; z += 0.25) {
+    const line = xMedFront + ((xLatFront - xMedFront) * (z - zB)) / (zA - zB);
+    fossa = Math.max(fossa, frontAt(z) - line);
+  }
 
   // Plane between the two roots (Binya, question 50: the roots are separated from each other
   // after the crown): through the middle of the furcation, along the shared distal curve.
@@ -589,10 +691,26 @@ export function generateProceduralCase(
       lingualPlateMidRootMm: lingualPlate,
       buccalPlateMidRootMm: buccalPlate,
       buccalPlateCejMm: buccalPlateAtCej(caseBone),
-      buccalFlareMm: flareMm,
+      buccalShelfMm: shelfMm,
       lingualCortexToCanalMm: lingualGap(canalLine),
       buccalCortexToCanalMm: buccalGap(canalLine),
       ramusSpaceAtOcclusalPlaneMm: ramusFront - distal37,
+      crestWidth37Mm: widthAt(x37, crest - 2),
+      alveolarBaseWidth37Mm: widthAt(x37, canalTop37 + 2),
+      lingualConcavity37Mm: lingualConcavity(x37),
+      crestToCanal37Mm: crest - canalTop37,
+      canalToInferiorBorder37Mm: c37[1] - canalR - inferiorBorderAt(c37[0], c37[2]),
+      canalToInferiorBorder38Mm: c38[1] - canalR - inferiorBorderAt(c38[0], c38[2]),
+      buccalCortexToCanal37Mm: buccalSurfaceZ(c37[0], c37[1]) - (c37[2] + canalR),
+      buccalBone37DistalRootMm: distalRoot37(),
+      ramusThicknessMm: atLingula.lat - atLingula.med,
+      ramusMidZ: (occl.med + occl.lat) / 2,
+      retromolarFossaMm: fossa,
+      temporalCrestBehindBorderMm: xMedFront - xLatFront,
+      obliqueLineDepth36Mm: obliqueLine(x37 - 8).depth,
+      obliqueLineDepth37Mm: ridge37.depth,
+      obliqueLineDepth38Mm: obliqueLine(t38.cej[0]).depth,
+      obliqueLineProminence37Mm: ridge37.z - mandible.buccalZ(x37, inf + 6),
       crownWidth38Mm: 2 * (t38.crownRadii[0] as number),
       contactHeightVsCej37Mm: contactY - t37.cej[1],
       contactX: contactX,

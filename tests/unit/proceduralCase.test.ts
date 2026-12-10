@@ -144,6 +144,68 @@ describe('procedural case', () => {
     expect(Math.abs(back.lingual - front.lingual)).toBeLessThan(1.01);
   });
 
+  // Realistic mandible (Binya, 10/12/2026): measurements of the model against the published
+  // means, within one standard deviation (content/case-procedural.json, mandibleChecks).
+  describe('realistic mandible (published means ± 1 SD)', () => {
+    const checks = (P as unknown as { mandibleChecks: Record<string, { value: [number, number] }> })
+      .mandibleChecks;
+    const keys = [
+      'crestWidth37Mm',
+      'alveolarBaseWidth37Mm',
+      'lingualConcavity37Mm',
+      'crestToCanal37Mm',
+      'canalToInferiorBorder37Mm',
+      'canalToInferiorBorder38Mm',
+      'buccalCortexToCanal37Mm',
+      'buccalBone37DistalRootMm',
+      'ramusThicknessMm',
+    ];
+    for (const key of keys) {
+      it(key, () => {
+        const ref = checks?.[key]?.value;
+        expect(ref, `mandibleChecks.${key}`).toBeDefined();
+        const [mean, sd] = ref as [number, number];
+        const m = info.measurements[key] as number;
+        expect(m, key).toBeGreaterThanOrEqual(mean - sd);
+        expect(m, key).toBeLessThanOrEqual(mean + sd);
+      });
+    }
+  });
+
+  it('has a salient external oblique line that rises towards the ramus (course, Paris Cité)', () => {
+    const m = info.measurements;
+    // The buccal surface is most buccal at the oblique line, then turns in towards the base.
+    expect(m.obliqueLineProminence37Mm).toBeGreaterThan(2);
+    // Low in front, high behind (it continues the anterior border of the ramus).
+    expect(m.obliqueLineDepth36Mm).toBeGreaterThan(m.obliqueLineDepth37Mm as number);
+    expect(m.obliqueLineDepth37Mm).toBeGreaterThan(m.obliqueLineDepth38Mm as number);
+  });
+
+  it('has the ramus offset buccally, with a retromolar fossa (course, Paris Cité)', () => {
+    const m = info.measurements;
+    const cz = value('mandible', 'centerZ');
+    // The ramus is not in line with the tooth row: its mid-plane is buccal to it.
+    expect(m.ramusMidZ).toBeGreaterThan(cz + 3);
+    // Anterior face: the temporal crest (medial) lies behind the anterior border (lateral),
+    // with the retromolar fossa between them.
+    expect(m.retromolarFossaMm).toBeGreaterThan(0.5);
+    expect(m.temporalCrestBehindBorderMm).toBeGreaterThan(2);
+  });
+
+  it('keeps the whole mandible inside the volume (inferior border visible)', () => {
+    let lowest = Infinity;
+    for (let k = 0; k < vol.nz; k++)
+      for (let j = 0; j < vol.ny; j++)
+        for (let i = 0; i < vol.nx; i++) {
+          const l = vol.labels[vol.index(i, j, k)];
+          if (l === Label.Cortical || l === Label.Cancellous) {
+            lowest = Math.min(lowest, j);
+            break;
+          }
+        }
+    expect(lowest).toBeGreaterThan(2);
+  });
+
   it('round-trips through the volume.bin format', () => {
     const packed = packVolume(volume);
     const back = unpackVolume(info, packed.buffer as ArrayBuffer);

@@ -169,11 +169,13 @@ describe('ball passes over a region', () => {
     const vol = fresh();
     // A block 3 mm under the bone surface, below the crest of the ramus side: pick bone voxels
     // in a 4 mm cube centred 3 mm deeper than the first bone met from the crown centre outwards.
+    // The search line runs 3 mm buccal to the crown: the ramus lies buccal to the tooth row
+    // (realistic mandible, 10/12/2026), so straight above the crown the line meets the 38.
     const l = info.landmarks;
     const c0 = l.axis38.point as Vec3;
     let start: Vec3 | null = null;
     for (let s = 0; s < 30 && !start; s += 0.25) {
-      const p = c0.map((v, q) => v + -into[q]! * 0 + [6, 0, 0][q]! + into[q]! * (s - 10)) as Vec3;
+      const p = c0.map((v, q) => v + -into[q]! * 0 + [6, 0, 3][q]! + into[q]! * (s - 10)) as Vec3;
       const [i, j, k] = vol.worldToVoxel(p);
       const lab = vol.inBounds(i, j, k) ? vol.labels[vol.index(i, j, k)] : 0;
       if (lab === Label.Cortical) start = p;

@@ -4,8 +4,12 @@
   "label": "Cas procédural — 38 mésio-angulée, Pell & Gregory II-B",
   "volume": {
     "sizeMm": {
-      "value": [40, 40, 40],
-      "source": "Spec §4.2 étape 5 (cube d'environ 40 mm)"
+      "value": [40, 44, 40],
+      "source": "Spec §4.2 étape 5 (cube d'environ 40 mm) ; prolongé de 4 mm vers le bas le 10/12/2026 pour contenir le bord basilaire de la mandibule réaliste (voir mandible.inferiorBorderY)"
+    },
+    "originMm": {
+      "value": [0, -4, 0],
+      "source": "géométrie procédurale : le volume commence 4 mm sous l'ancien bas du cube, sans déplacer les coordonnées des dents, du canal ni de la démo (10/12/2026)"
     },
     "spacingMm": {
       "value": 0.25,
@@ -14,8 +18,8 @@
   },
   "mandible": {
     "inferiorBorderY": {
-      "value": 4,
-      "source": "géométrie procédurale (non clinique)"
+      "value": 0,
+      "source": "hauteur du corps réglée pour que le canal (placé par la distance apex → canal, validée) soit à la distance publiée du bord basilaire : 6,6 mm sous la 2e molaire et 9,5 mm sous la 3e molaire (moyennes des 4 groupes dentés de Basheer Taha 2024, doi:10.1016/j.sdentj.2024.02.016, n = 400) ; crête → toit du canal à la 2e molaire ≈ 15 mm (même étude ; Levine 2007, doi:10.1016/j.joms.2006.05.056 : 17,4 mm à la 1re molaire). Contrôlé par mandibleChecks."
     },
     "crestY": {
       "value": 26,
@@ -25,17 +29,76 @@
       "value": 20,
       "source": "géométrie procédurale (non clinique)"
     },
-    "bodyHalfWidthBaseMm": {
-      "value": 6.0,
-      "source": "à valider — réglé pour que l'os vestibulaire à mi-racine (≈ 4,5 mm) soit proche de Parhiz 2019, doi:10.18502/fid.v16i4.2087 (4,01 ± 1,45 mm) ; conservé par Binya le 5/12/2026 malgré l'écart avec Meyyappan 2025 (corticale vestibulaire → canal)"
+    "crestRoundMm": {
+      "value": 1.5,
+      "source": "géométrie procédurale (arrondi de la crête alvéolaire, non clinique)"
     },
-    "bodyLingualHalfWidthBaseMm": {
-      "value": 4.5,
-      "source": "à valider (concavité de la fosse sous-mandibulaire)"
+    "baseRoundMm": {
+      "value": 4,
+      "source": "géométrie procédurale : bord basilaire épais et arrondi (cours d'ostéologie de Binya, Université Paris Cité, « os basal … étui cortical dense ») ; rayon non clinique"
     },
-    "bodyHalfWidthCrestMm": {
-      "value": 6.5,
-      "source": "à valider"
+    "bodySections": {
+      "value": [
+        {
+          "xMm": 0,
+          "buccal": [
+            [0, 6.0, 0],
+            [6, 6.3, 0],
+            [13, 7.4, 0],
+            [20, 5.0, 0],
+            [25.5, 4.0, 0]
+          ],
+          "lingual": [
+            [0, -6.0],
+            [7, -6.6],
+            [13, -5.2],
+            [19, -5.3],
+            [23, -4.6],
+            [25.5, -3.0]
+          ]
+        },
+        {
+          "xMm": 10.5,
+          "buccal": [
+            [0, 6.5, 0],
+            [4, 7.0, 0],
+            [9, 8.8, 0],
+            [17.5, 5.2, 0],
+            [25.5, 4.5, 0]
+          ],
+          "lingual": [
+            [0, -6.5],
+            [5, -7.3],
+            [12, -4.2],
+            [19, -5.2],
+            [23, -4.4],
+            [25.5, -3.0]
+          ]
+        },
+        {
+          "xMm": 18,
+          "buccal": [
+            [0, 6.5, 0.5],
+            [1, 6.5, 0.8],
+            [3, 6.5, 1.0],
+            [15, 4.6, 0],
+            [25.5, 4.5, 0]
+          ],
+          "lingual": [
+            [0, -6.5],
+            [4, -7.3],
+            [11, -4.6],
+            [16, -5.0],
+            [22, -4.4],
+            [25.5, -3.0]
+          ]
+        }
+      ],
+      "source": "Coupes transversales du corps (points : [profondeur sous la crête, décalage depuis centerZ, + = vestibulaire, poids de la tablette vestibulaire]), x = 0 région de la 36, 10,5 = centre de la 37, 18 = distal de la 37 (38 et région rétromolaire au-delà), interpolées selon x. Formes d'après le cours d'ostéologie de Binya (Université Paris Cité, Anatomie crânio-faciale 2A, La mandibule) : ligne oblique saillante en regard des molaires, basse en avant et qui remonte jusqu'au bord antérieur de la branche ; ligne mylo-hyoïdienne au-dessus de la ligne des apex ; fosse sous-mandibulaire en dessous ; molaires en dedans du bord basilaire. Chiffres : largeur de crête et largeur au-dessus du canal à la 37, concavité linguale 2,1 ± 0,8 mm sur 12,5 mm (Alqutaibi 2024, doi:10.1002/cre2.858) ; os vestibulaire de 6,4–6,6 mm en regard de la racine distale de la 37 à 8–12 mm sous la jonction (Sreenivasagan 2021, doi:10.1016/j.ortho.2021.06.001) et tablette vestibulaire à 4–6 mm de la jonction (Nucera 2017, doi:10.2319/011117-34.1) ; canal → corticale vestibulaire ≈ 5,2 mm à la 2e molaire (Basheer Taha 2024, doi:10.1016/j.sdentj.2024.02.016). Points intermédiaires et région de la 36 : à valider. La tablette vestibulaire est maximale en distal de la 7 (Flores-Villamarín 2025, J Clin Exp Dent ; Athira 2023, doi:10.4103/jos.jos_13_23) ; le poids de tablette multiplie la largeur réglée automatiquement par buccalPlateOver38CejMm."
+    },
+    "buccalPlateOver38CejMm": {
+      "value": 5.6,
+      "source": "os vestibulaire au-dessus d'une 38 mésio-angulée en position B, région supérieure : 4,85 ± 3,06 mm (inclinaison vestibulaire, n = 44) et 6,21 ± 3,27 mm (inclinaison linguale, n = 57), moyenne pondérée 5,6 mm — Zambrano-De la Peña 2020, doi:10.1007/s00276-020-02447-1. Validé par Binya le 10/12/2026. Mesuré dans le modèle à la hauteur de la jonction émail-cément de la 38, de la face vestibulaire de la dent à la surface de l'os."
     },
     "ramusAnteriorBorderXAtCrest": {
       "value": 19,
@@ -45,25 +108,25 @@
       "value": 0.45,
       "source": "géométrie procédurale (non clinique)"
     },
-    "ramusHalfWidthMm": {
-      "value": 5,
-      "source": "à valider"
+    "ramusAnteriorBorderCurvature": {
+      "value": 0.008,
+      "source": "à valider — bord antérieur de la branche concave en avant (cours d'ostéologie de Binya, Université Paris Cité) ; courbure non clinique"
     },
-    "ramusCenterZ": {
-      "value": 20.5,
-      "source": "géométrie procédurale (non clinique)"
+    "ramusThicknessMm": {
+      "value": 6.5,
+      "source": "épaisseur de la branche à la lingula : 6,53 ± 1,59 mm (Tay & Ngeow 2026, doi:10.1016/j.ijom.2026.04.040, 412 hémimandibules)"
     },
-    "buccalPlateOver38CejMm": {
-      "value": 5.6,
-      "source": "os vestibulaire au-dessus d'une 38 mésio-angulée en position B, région supérieure : 4,85 ± 3,06 mm (inclinaison vestibulaire, n = 44) et 6,21 ± 3,27 mm (inclinaison linguale, n = 57), moyenne pondérée 5,6 mm — Zambrano-De la Peña 2020, doi:10.1007/s00276-020-02447-1. Validé par Binya le 10/12/2026. Mesuré dans le modèle à la hauteur de la jonction émail-cément de la 38, de la face vestibulaire de la dent à la surface de l'os."
+    "lingulaAboveOcclusalPlaneMm": {
+      "value": 6.21,
+      "source": "foramen mandibulaire 6,21 mm au-dessus du plan d'occlusion (groupe témoin d'Andrade 2024, doi:10.1007/s12663-023-02072-6) ; hauteur où la branche atteint ramusThicknessMm"
     },
-    "buccalFlareStartXMm": {
-      "value": 10.5,
-      "source": "géométrie procédurale : l'écart vestibulaire commence au centre de la 37 (tooth37.centerX) et s'achève en distal de la 37 — l'os vestibulaire s'épaissit vers l'arrière, maximal en distal de la 7 (Flores-Villamarín 2025, J Clin Exp Dent) ; « la branche montante dévie en vestibulaire une fois que la 8 est dépassée » (Binya, 10/12/2026)."
+    "retromolarTriangleLengthMm": {
+      "value": 8,
+      "source": "à valider — la crête temporale (dedans) s'écarte du bord antérieur (dehors) vers le bas et délimite la fosse rétromolaire puis le triangle rétromolaire (cours d'ostéologie de Binya, Université Paris Cité) ; écart non trouvé en moyenne"
     },
-    "buccalFlareEndXMm": {
-      "value": 18,
-      "source": "géométrie procédurale : fin de la rampe juste après le distal de la 37 (non clinique)."
+    "retromolarFossaDepthMm": {
+      "value": 1.5,
+      "source": "à valider — fosse rétromolaire entre le bord antérieur et la crête temporale (cours d'ostéologie de Binya, Université Paris Cité) ; profondeur non trouvée en moyenne"
     },
     "buccalCorticalThicknessMm": {
       "value": 2.0,
@@ -76,6 +139,45 @@
     "basalCorticalThicknessMm": {
       "value": 2.5,
       "source": "à valider"
+    }
+  },
+  "mandibleChecks": {
+    "_comment": "Mesures du modèle comparées aux moyennes publiées (valeur : [moyenne, écart type]) ; tests/unit/proceduralCase.test.ts vérifie moyenne ± 1 écart type.",
+    "crestWidth37Mm": {
+      "value": [14.0, 2.7],
+      "source": "largeur vestibulo-linguale 2 mm sous la crête, 37 (Alqutaibi 2024, doi:10.1002/cre2.858, n = 150)"
+    },
+    "alveolarBaseWidth37Mm": {
+      "value": [13.0, 2.7],
+      "source": "largeur vestibulo-linguale 2 mm au-dessus du canal, 37 (Alqutaibi 2024, doi:10.1002/cre2.858, n = 150)"
+    },
+    "lingualConcavity37Mm": {
+      "value": [2.1, 0.8],
+      "source": "profondeur de la concavité linguale, 37, crêtes en contre-dépouille (62,6 % des 37) (Alqutaibi 2024, doi:10.1002/cre2.858)"
+    },
+    "crestToCanal37Mm": {
+      "value": [15.0, 3.0],
+      "source": "toit du canal → crête vestibulaire, 2e molaire dentée : 14,8 à 15,2 mm selon les groupes, écart type ≈ 3 (Basheer Taha 2024, doi:10.1016/j.sdentj.2024.02.016)"
+    },
+    "canalToInferiorBorder37Mm": {
+      "value": [6.6, 2.0],
+      "source": "canal → bord basilaire, 2e molaire dentée : 5,6 à 7,8 mm selon les groupes (Basheer Taha 2024, doi:10.1016/j.sdentj.2024.02.016)"
+    },
+    "canalToInferiorBorder38Mm": {
+      "value": [9.5, 3.0],
+      "source": "canal → bord basilaire, 3e molaire dentée : 8,4 à 11,1 mm selon les groupes (Basheer Taha 2024, doi:10.1016/j.sdentj.2024.02.016)"
+    },
+    "buccalCortexToCanal37Mm": {
+      "value": [5.2, 1.3],
+      "source": "canal → surface vestibulaire, 2e molaire dentée : 4,8 à 5,5 mm (Basheer Taha 2024, doi:10.1016/j.sdentj.2024.02.016) ; 4,9 mm à la 1re molaire (Levine 2007, doi:10.1016/j.joms.2006.05.056)"
+    },
+    "buccalBone37DistalRootMm": {
+      "value": [6.5, 1.5],
+      "source": "os vestibulaire en regard de la racine distale de la 2e molaire, 8–12 mm sous la jonction : 6,41–6,56 mm (Sreenivasagan 2021, doi:10.1016/j.ortho.2021.06.001, n = 30 ; écart type élargi, population unique)"
+    },
+    "ramusThicknessMm": {
+      "value": [6.5, 1.6],
+      "source": "épaisseur de la branche à la lingula : 6,53 ± 1,59 mm (Tay & Ngeow 2026, doi:10.1016/j.ijom.2026.04.040)"
     }
   },
   "tooth37": {
