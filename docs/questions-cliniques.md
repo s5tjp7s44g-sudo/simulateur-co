@@ -156,6 +156,18 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
   - **fraise plus longue** (fraise boule à long col) pour descendre le long de la couronne ;
   - **autre chose**.
 
+## Os vestibulaire plus épais : la démo fraise beaucoup plus (10/12/2026)
+
+73\. **Avec l'os vestibulaire porté à 5,6 mm, la démo retire 1038 mm³ d'os au lieu de 452.** Elle va jusqu'au bout sans erreur : 3 extractions, aucun fragment. Mais presque tout l'écart vient d'une seule étape : le biseau qui fait de la place à la tête du contre-angle avant la section de la couronne.
+
+- La Zekrya sectionne la couronne presque à l'horizontale, de vestibulaire vers lingual, dans le plan de la jonction. La tête du contre-angle est donc 11 mm en dehors de la dent, côté vestibulaire, un peu sous la crête. C'est justement là que l'os s'est épaissi.
+- L'os qui gêne la tête passe de 232 à 658 mm³, puis la fraise boule en prend davantage pour faire un biseau.
+- **Quelle conduite la démo doit-elle montrer ?** Par exemple :
+  - **Zekrya plus verticale** pour la section : elle vient plus d'occlusal, la tête reste au-dessus de la crête et il y a beaucoup moins d'os à enlever pour elle ;
+  - **garder la section horizontale** et accepter le gros fraisage vestibulaire, puis le réduire avec la correction du niveau osseux prévue plus tard ;
+  - **un écartement vestibulaire plus bas**, sous la crête (une plate-forme vestibulaire), avec une crête alvéolaire qui reste fine au-dessus de la 38 ;
+  - **autre chose**.
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).
