@@ -162,6 +162,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 15. Déroulé opératoire du service (§5) : type de lambeau, direction de la décharge (M3). Fin de l'odontosection et instruments : répondu (voir tableau).
     - **Réponse de Binya (10/12/2026), lambeau** : « Une incision intra sulculaire vestibulaire allant du mésial de 6 jusqu'au distal de 7, ensuite une incision droite le long de la crête derrière 7, ensuite une décharge le long de la branche montante. »
     - **Précision de Binya (10/12/2026)** : « On fera un lambeau qui concernera uniquement la 37. » L'incision intrasulculaire vestibulaire va donc du mésial au distal de la 37 ; pas de 36 à ajouter au modèle.
+    - **Décharge (10/12/2026)**, d'après la littérature, validée par Binya : sur le bord antérieur de la branche montante, côté vestibulaire, le long de la ligne oblique externe, sur 15 à 19 mm derrière la 37 (Kumar 2014, lambeaux de Ward et de Koener). Voir `docs/decisions.md`.
 16. Plateau d'instruments complet (§8.2) — les fraises du jalon M1 sont traitées aux questions 22 à 30.
 17. Seuils de force, de chaleur, de volume osseux (§8, §9).
 18. Pondérations du score et seuils du guidage (§10).

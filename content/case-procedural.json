@@ -53,6 +53,18 @@
       "value": 20.5,
       "source": "géométrie procédurale (non clinique)"
     },
+    "buccalPlateOver38CejMm": {
+      "value": 5.6,
+      "source": "os vestibulaire au-dessus d'une 38 mésio-angulée en position B, région supérieure : 4,85 ± 3,06 mm (inclinaison vestibulaire, n = 44) et 6,21 ± 3,27 mm (inclinaison linguale, n = 57), moyenne pondérée 5,6 mm — Zambrano-De la Peña 2020, doi:10.1007/s00276-020-02447-1. Validé par Binya le 10/12/2026. Mesuré dans le modèle à la hauteur de la jonction émail-cément de la 38, de la face vestibulaire de la dent à la surface de l'os."
+    },
+    "buccalFlareStartXMm": {
+      "value": 10.5,
+      "source": "géométrie procédurale : l'écart vestibulaire commence au centre de la 37 (tooth37.centerX) et s'achève en distal de la 37 — l'os vestibulaire s'épaissit vers l'arrière, maximal en distal de la 7 (Flores-Villamarín 2025, J Clin Exp Dent) ; « la branche montante dévie en vestibulaire une fois que la 8 est dépassée » (Binya, 10/12/2026)."
+    },
+    "buccalFlareEndXMm": {
+      "value": 18,
+      "source": "géométrie procédurale : fin de la rampe juste après le distal de la 37 (non clinique)."
+    },
     "buccalCorticalThicknessMm": {
       "value": 2.0,
       "source": "à valider (Spec §3 : issue du CBCT, sinon 2 mm)"

@@ -314,3 +314,22 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 ## Zekrya sans angulation automatique — 10 décembre 2026
 
 - **Demande de Binya (10/12/2026)** : « contrairement à la fraise boule, la zekrya ne doit pas bénéficier de changement d'angulation automatique ». L'angulation corrigée automatiquement (8 décembre 2026) ne s'applique plus qu'aux fraises boules. Avec la Zekrya, l'angulation reste celle que donne l'opérateur : quand la tête du contre-angle bute, la fraise s'arrête de descendre, sans que l'angulation change.
+
+## Mandibule qui s'écarte en vestibulaire derrière la 37 ; tracé de la décharge — 10 décembre 2026
+
+- **Défaut signalé par Binya (10/12/2026)** : « la mandibule dévie un petit peu en vestibulaire. L'os, la branche montante dévie en vestibulaire, une fois que la 8 est dépassée. » Le modèle avait une face vestibulaire parfaitement droite de la 36 jusque derrière la 38, et seulement 3 mm d'os vestibulaire au-dessus de la couronne de la 38.
+- **Consigne de Binya** : « base-toi sur les articles scientifiques et sur les données moyennes ». Valeur retenue, validée par Binya (« oui ») :
+  - os vestibulaire au-dessus d'une 38 mésio-angulée, position B, région supérieure : 4,85 ± 3,06 mm (inclinaison vestibulaire, n = 44) et 6,21 ± 3,27 mm (inclinaison linguale, n = 57), soit une moyenne pondérée de **5,6 mm** (Zambrano-De la Peña 2020, doi:10.1007/s00276-020-02447-1) ;
+  - la 38 incluse est le plus souvent plaquée côté lingual : 87 % de 110 dents (Ge 2016, doi:10.1038/srep16375) ;
+  - l'os vestibulaire s'épaissit vers l'arrière et est le plus large en distal de la 7 (Flores-Villamarín 2025, J Clin Exp Dent).
+  - Les angles branche montante / plan sagittal médian (Kheir & Kau 2014, doi:10.4103/2231-0746.133073) ne sont pas utilisés : ils sont pris sur le bord basilaire (condylion, gonion, menton), pas sur la rangée des molaires.
+- **Ce que fait le modèle** :
+  - à partir du centre de la 37, la face vestibulaire du corps et de la branche montante s'écarte progressivement ; la rampe est finie juste après le distal de la 37 ;
+  - l'écart est calculé à la génération du cas, pour que l'os au-dessus de la 38, à la hauteur de sa jonction émail-cément, mesure 5,6 mm. Il vaut 2,76 mm sur le cas actuel ;
+  - la face linguale ne bouge pas.
+  - Paramètres : `mandible.buccalPlateOver38CejMm`, `buccalFlareStartXMm`, `buccalFlareEndXMm` dans `content/case-procedural.json`. Mesures du cas : `buccalPlateCejMm`, `buccalFlareMm`.
+- **Décharge du lambeau (M3), validée par Binya (« oui »)** :
+  - l'incision droite derrière la 37 se prolonge sur le bord antérieur de la branche montante, **côté vestibulaire, le long de la ligne oblique externe** ;
+  - elle mesure **15 à 19 mm** en tout derrière la 37 ;
+  - une incision qui part en lingual est une erreur (nerf lingual).
+  - Sources : lambeau de Ward, dont l'incision distale va « posteriorly and buccally along the line of external oblique ridge » ; lambeau de Koener, dont l'incision distale commence près de la ligne oblique externe, sur la face latérale, et mesure 0,75 pouce, soit environ 19 mm (Kumar 2014, doi:10.4103/0976-237X.132308).

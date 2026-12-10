@@ -116,6 +116,34 @@ describe('procedural case', () => {
     expect(info.measurements.lingualPlateMidRootMm).toBeLessThan(3);
   });
 
+  it('has the literature buccal bone over the 38 at its junction (Zambrano-De la Peña 2020)', () => {
+    expect(info.measurements.buccalPlateCejMm).toBeCloseTo(
+      value('mandible', 'buccalPlateOver38CejMm'),
+      0,
+    );
+  });
+
+  it('flares buccally behind the 37 (Binya, 10/12/2026), lingual face unchanged', () => {
+    const y = value('mandible', 'crestY') - 2;
+    const surfaces = (x: number) => {
+      const i = Math.round((x - vol.origin[0]) / vol.spacing);
+      const j = Math.round((y - vol.origin[1]) / vol.spacing);
+      const bone = (k: number) => {
+        const l = vol.labelAt(i, j, k);
+        return l === Label.Cortical || l === Label.Cancellous;
+      };
+      let kb = vol.nz - 1;
+      while (kb > 0 && !bone(kb)) kb--;
+      let kl = 0;
+      while (kl < vol.nz - 1 && !bone(kl)) kl++;
+      return { buccal: kb * vol.spacing, lingual: kl * vol.spacing };
+    };
+    const front = surfaces(6);
+    const back = surfaces(36);
+    expect(back.buccal - front.buccal).toBeGreaterThan(2);
+    expect(Math.abs(back.lingual - front.lingual)).toBeLessThan(1.01);
+  });
+
   it('round-trips through the volume.bin format', () => {
     const packed = packVolume(volume);
     const back = unpackVolume(info, packed.buffer as ArrayBuffer);

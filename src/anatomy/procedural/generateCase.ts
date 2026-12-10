@@ -181,11 +181,21 @@ export function generateProceduralCase(
   const tBuccal = num(M, 'buccalCorticalThicknessMm');
   const tLingual = num(M, 'lingualCorticalThicknessMm');
   const tBasal = num(M, 'basalCorticalThicknessMm');
+  const flareX0 = num(M, 'buccalFlareStartXMm');
+  const flareX1 = num(M, 'buccalFlareEndXMm');
+  /** Buccal widening behind the 37 (Binya, 10/12/2026), solved once the 38 is placed. */
+  let flareMm = 0;
+  const flare = (x: number): number => {
+    const t = clamp((x - flareX0) / (flareX1 - flareX0), 0, 1);
+    return flareMm * t * t * (3 - 2 * t);
+  };
 
-  const sdBody = (y: number, z: number): number => {
+  const sdBody = (x: number, y: number, z: number): number => {
     const t = clamp((y - inf) / (crest - inf), 0, 1);
-    // Lingual side narrower at the base (submandibular fossa).
-    const hw = (z < cz ? hwLingualBase : hwBase) * (1 - t) + hwCrest * t;
+    // Lingual side narrower at the base (submandibular fossa); the buccal side widens behind
+    // the 37, the lingual side does not move.
+    const buccal = z >= cz;
+    const hw = (buccal ? hwBase : hwLingualBase) * (1 - t) + hwCrest * t + (buccal ? flare(x) : 0);
     const r = 3;
     const qz = Math.abs(z - cz) - hw + r;
     const qy = Math.max(inf - y, y - crest) + r;
@@ -194,14 +204,16 @@ export function generateProceduralCase(
   const sdRamus = (x: number, y: number, z: number): number => {
     const qx = ramusX + ramusSlope * (y - crest) - x;
     const qy = inf - y;
-    const qz = Math.abs(z - ramusCz) - ramusHw;
+    // Only the buccal face follows the flare: the lingual face stays where it was.
+    const f = flare(x);
+    const qz = Math.abs(z - ramusCz - f / 2) - ramusHw - f / 2;
     return (
       Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) +
       Math.min(Math.max(qx, qy, qz), 0)
     );
   };
   const sdBone = (x: number, y: number, z: number): number =>
-    smoothMin(sdBody(y, z), sdRamus(x, y, z), 3);
+    smoothMin(sdBody(x, y, z), sdRamus(x, y, z), 3);
   /** Bone of the case: the mandible, plus the bone over the crown once the 38 is placed. */
   let caseBone = sdBone;
   /** z of the lingual bone surface at (x, y), marching from the lingual side. */
@@ -341,6 +353,29 @@ export function generateProceduralCase(
   const softBottom = crest - num(ST, 'extentBelowCrestMm');
   const softTopAt37 = t37.cej[1] + num(ST, 'marginAboveCej37Mm');
   const apices38 = t38.roots.map((p) => apexOf(t38, p));
+
+  // Buccal flare (Binya, 10/12/2026): widen the buccal side behind the 37 until the bone over
+  // the 38, at the height of its junction, is the literature thickness (Zambrano-De la Peña 2020).
+  /** Thinnest horizontal bone over the buccal face of the 38 at the height of its junction. */
+  const buccalPlateAtCej = (bone: (x: number, y: number, z: number) => number): number => {
+    const y = t38.cej[1];
+    let thinnest = Infinity;
+    for (let x = t38.cej[0] - 8; x <= t38.cej[0] + 8; x += 0.25) {
+      let zt = cz + 12;
+      while (zt > cz - 12 && sdTooth(t38, toLocal(t38, x, y, zt)) > 0) zt -= 0.02;
+      if (zt <= cz - 12) continue;
+      let zb = size[2];
+      while (zb > zt && bone(x, y, zb) > 0) zb -= 0.02;
+      thinnest = Math.min(thinnest, zb - zt);
+    }
+    return thinnest;
+  };
+  const plateTarget = num(M, 'buccalPlateOver38CejMm');
+  for (let it = 0; it < 6; it++) {
+    const miss = plateTarget - buccalPlateAtCej(sdBone);
+    if (Math.abs(miss) < 0.02) break;
+    flareMm = Math.max(0, flareMm + miss);
+  }
 
   // Bone around the crown below the crest (Binya, 6/12/2026): at least `crownCover` mm of bone
   // over the crown, lingual side included, where the mandible contour alone would leave it bare.
@@ -553,6 +588,8 @@ export function generateProceduralCase(
       highestPoint38Y: highest38,
       lingualPlateMidRootMm: lingualPlate,
       buccalPlateMidRootMm: buccalPlate,
+      buccalPlateCejMm: buccalPlateAtCej(caseBone),
+      buccalFlareMm: flareMm,
       lingualCortexToCanalMm: lingualGap(canalLine),
       buccalCortexToCanalMm: buccalGap(canalLine),
       ramusSpaceAtOcclusalPlaneMm: ramusFront - distal37,
