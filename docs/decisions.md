@@ -398,4 +398,5 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 
 - **Tests** : l'approche A reste le cas par défaut et garde tous ses tests. Le cas B (`public/cases/atlas`, `?cas=atlas`) est vérifié sur les valeurs qui le construisent (apex → canal, corticales → canal, os vestibulaire au-dessus de la 38, canal dans l'os, source et licence citées).
 - **Démo sur le cas B** : elle va jusqu'au bout sans erreur (3 extractions, aucun fragment), mais retire 1 417 mm³ d'os contre 939 avec A : l'os vestibulaire est plus épais (spécimen plus élargissement) et le bord antérieur de la branche montante du spécimen couvre toute la couronne de la 38 (en A, le haut de la couronne affleure).
-- **Questions ouvertes** : question 76.
+- **Décision de Binya (10/12/2026)** : « On part sur A ». La mandibule construite (approche A) reste le cas du simulateur. Le code de l'approche B et le cas `atlas` (`?cas=atlas`) restent dans le dépôt, sans être utilisés ; la page privée de l'essai B n'est plus mise à jour.
+- **Questions ouvertes** : question 76 (essai B seulement).

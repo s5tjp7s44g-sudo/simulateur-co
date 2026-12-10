@@ -201,6 +201,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 - **mesures hors des moyennes publiées** : canal → bord basilaire sous la 37 : 3,8 mm (6,6 ± 2,0) ; os vestibulaire de la racine distale de la 37 : 9,2 mm (6,5 ± 1,5) ; os lingual à mi-racine de la 38 : 3,3 mm (plus épais que dans A, 1,8 mm).
 - **couronne de la 38 entièrement sous l'os** : le bord antérieur de la branche montante du spécimen est juste derrière la 37 ; il couvre toute la couronne (en A, le haut de la couronne affleure). La démo retire donc beaucoup plus d'os : 1 417 mm³ contre 939 (sans erreur, 3 extractions, aucun fragment).
 - **Question principale : l'approche B est-elle plus réaliste que l'approche A ?** On garde l'une ou l'autre comme cas par défaut ; l'autre reste disponible.
+- **Réponse de Binya (10/12/2026)** : « On part sur A ». L'approche A reste le cas par défaut ; les valeurs à valider ci-dessus ne concernent que l'essai B, qui reste dans le code (cas `atlas`) sans être utilisé.
 
 ## Reste de la liste §14 (pas encore utilisé)
 
