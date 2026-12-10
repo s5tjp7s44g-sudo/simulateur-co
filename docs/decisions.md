@@ -363,3 +363,4 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 
 - **Valeurs encore « à valider »** (question 74) : courbure du bord antérieur de la branche montante, longueur du triangle rétromolaire (8 mm), profondeur de la fosse rétromolaire (1,5 mm), hauteur de la ligne mylo-hyoïdienne et forme des coupes en distal de la 36.
 - **Rendu** : les voxels de gencive qui chevauchent la surface de l'os portent maintenant la densité partielle de l'os. Avant, sous la gencive, la surface de l'os tombait toujours entre deux voxels et la plate-forme vestibulaire, en pente douce, montrait des rayures horizontales.
+- **Conséquence sur la démo (question 75)** : elle va sans erreur jusqu'à l'étape 7, puis la couronne reste bloquée par la base du bord antérieur de la branche montante (16 mm³ d'os que la fraise ne peut pas atteindre). En attente de la réponse de Binya.

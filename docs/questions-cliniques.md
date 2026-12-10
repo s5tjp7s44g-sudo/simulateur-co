@@ -180,6 +180,15 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 - **os vestibulaire à mi-racine de la 38 : 5,6 mm sur le cas**, contre 4,0 ± 1,5 mm chez Parhiz 2019 (doi:10.18502/fid.v16i4.2087). Il vient de l'os de 5,6 mm au-dessus de la jonction de la 38, validé le 10/12/2026 ; à revoir avec la correction du niveau osseux ?
 - largeur à la base alvéolaire de la 37 : 10,7 mm, dans l'intervalle publié mais du côté bas (13,0 ± 2,7 mm, Alqutaibi 2024).
 
+75\. **Avec la nouvelle mandibule, la démo bloque à l'étape 8 (retrait de la couronne).** Elle va sans erreur jusqu'à l'étape 7. La couronne part vers le vestibulaire et un peu vers le haut et le distal (décision de la question 67). À 7 mm de course, elle bute sur l'os de la base du bord antérieur de la branche montante : en distal de la couronne, 2 à 5 mm au-dessus de la crête, entre le milieu de la face distale et 3 mm en vestibulaire. Il en reste 16 mm³ après trois reprises à la fraise boule : sous la branche montante, la tête du contre-angle ne peut pas y amener la fraise.
+
+- Avant, la branche montante était centrée sur la rangée des dents. Elle va maintenant jusqu'à la ligne oblique externe, environ 9 mm en vestibulaire de la rangée des dents, comme sur une vraie mandibule : c'est elle qui ferme la sortie vestibulaire de la couronne.
+- **Quelle conduite la démo doit-elle montrer ?** Par exemple :
+  - **ostéotomie distale plus large** : retirer à la fraise la base du bord antérieur de la branche montante derrière la couronne (encore plus d'os retiré, voir question 73) ;
+  - **sortie de la couronne plus occlusale et distale**, dans la place dégagée par le prolongement distal (étape 2), plutôt que vers le vestibulaire ;
+  - **couronne sectionnée en deux** (moitié mésiale, moitié distale) pour qu'elle sorte sans toucher la branche montante ;
+  - **autre chose**.
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).
