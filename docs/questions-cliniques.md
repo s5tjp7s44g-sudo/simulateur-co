@@ -188,6 +188,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
   - **sortie de la couronne plus occlusale et distale**, dans la place dégagée par le prolongement distal (étape 2), plutôt que vers le vestibulaire ;
   - **couronne sectionnée en deux** (moitié mésiale, moitié distale) pour qu'elle sorte sans toucher la branche montante ;
   - **autre chose**.
+- **Réponse de Binya (10/12/2026)** : « pour le blocage de la couronne on peut prendre en compte la dilatation de l'os lors de la mobilisation ». L'os qui cède à la luxation de la couronne passe de 12 à 18 mm³ (`extraction.yieldBoneMm3` dans `content/tuning.json`), juste au-dessus des 16 mm³ que la fraise ne peut pas atteindre.
 
 ## Reste de la liste §14 (pas encore utilisé)
 

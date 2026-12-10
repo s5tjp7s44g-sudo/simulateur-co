@@ -229,8 +229,8 @@
       "source": "réglage : nombre minimal de voxels qui butent pour bloquer le fragment"
     },
     "yieldBoneMm3": {
-      "value": 12,
-      "source": "Binya 9/12/2026 (question 68) : les quelques mm³ d'os restant sur le trajet du fragment cèdent à la luxation (dilatation de l'alvéole) ; valeur arrondie au-dessus des ~11 mm³ mesurés sur la sortie vestibulaire de la couronne"
+      "value": 18,
+      "source": "Binya 9/12/2026 (question 68) : les quelques mm³ d'os restant sur le trajet du fragment cèdent à la luxation (dilatation de l'alvéole). Binya 10/12/2026 (question 75) : « on peut prendre en compte la dilatation de l'os lors de la mobilisation » ; valeur arrondie au-dessus des ~16 mm³ que la fraise ne peut pas atteindre sous la branche montante (nouvelle mandibule)"
     },
     "yieldBoneRootMm3": {
       "value": 30,
