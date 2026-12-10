@@ -133,3 +133,9 @@ Ces points sont tranchés après la relecture du constructeur ; Binya peut les c
 1. **Fraiser avant d'avoir décollé le lambeau** : faut-il bloquer, signaler une erreur, ou ne rien faire ?
 2. **La gencive qui n'est pas dans le lambeau vestibulaire** : la partie linguale de la crête recouvre une partie de la couronne de la 38, et la démo fraise aussi en distal. Faut-il la décoller un peu côté lingual (sans écarteur lingual) ? La laisser en place, la fraise passant au travers sans l'abîmer ? Ou autre chose ?
 3. **Le lambeau sans écarteur** : ne fait-il que retomber à l'image, ou gêne-t-il vraiment (il cache l'os, la fraise ne peut plus passer) ?
+
+### Réponses de Binya (10/12/2026)
+
+1. Fraiser avant d'avoir décollé : « bloquer ».
+2. Gencive hors du lambeau vestibulaire : « décoller un peu en distal ».
+3. Lambeau sans écarteur : « il gêne ».
