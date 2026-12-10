@@ -41,10 +41,12 @@ La suture fait l'objet d'une partie 2 séparée.
   - Il pivote vers le vestibule autour de sa base, une charnière le long du fond du vestibule, selon la part déjà décollée.
 - **`FLAP_TEAR` devient active**, réduite à un seul cas : décoller au-delà d'un bord que l'incision n'a pas coupé, comme une décharge trop courte ou un segment oublié. Le lambeau se déchire alors.
 - **L'écarteur (type Minnesota).** Posé sur le lambeau décollé, côté vestibulaire, il le tient rabattu.
-  - Sans écarteur, le lambeau décollé retombe en partie sur le champ ; à préciser en « Questions ».
+  - **Sans écarteur, le lambeau gêne** (Binya, 10/12/2026 : « il gêne ») : il retombe en place sur l'os. Il cache l'os et la fraise ne peut pas le traverser : elle est bloquée, avec un rappel « Posez l'écarteur » (message, pas une erreur ; texte dans `content/ui.json`). Quand on reprend l'écarteur, le lambeau se rabat de nouveau.
   - **`LINGUAL_RETRACTOR` devient active** quand l'écarteur est glissé côté lingual, sous le périoste (Pichler 2001, spécification §5).
 - **`LINGUAL_NERVE` devient active** pour tout instrument dont la partie active entre dans le tube du nerf lingual : bistouri, fraise, élévateur, écarteur. Ce tube existe déjà dans les repères du cas (`landmarks.lingualNerve`) ; le nerf reste invisible (spécification §5).
 - **Fin du lambeau simulé.** Prendre une fraise ne masque plus la gencive.
+  - **Fraiser avant d'avoir décollé est bloqué** (Binya, 10/12/2026 : « bloquer ») : sur la gencive non décollée, la fraise ne coupe pas, avec un rappel « Décollez d'abord le lambeau » (message, pas une erreur ; texte dans `content/ui.json`). Il en va de même pour l'élévateur et le syndesmotome.
+- **Petit décollement distal** (Binya, 10/12/2026 : « décoller un peu en distal »). La gencive de la crête en distal de la 37, qui couvre la couronne de la 38 côté lingual de l'incision de crête, peut être décollée au décolleur sur une petite largeur, sans écarteur lingual et sans `FLAP_TEAR`. Cette largeur est **à valider** par Binya (proposition de Claude : 3 mm en lingual de l'incision de crête, réglage non clinique). Au-delà, `FLAP_TEAR`. La démo s'en sert pour dégager la couronne en distal.
   - Le menu « Gencive » reste disponible pour la masquer, la rendre transparente ou la montrer, comme aujourd'hui.
 - **La démo commence par le lambeau**, avec trois étapes nouvelles avant le fraisage :
   1. les trois segments d'incision ;
@@ -134,7 +136,7 @@ Ces points sont tranchés après la relecture du constructeur ; Binya peut les c
 2. **La gencive qui n'est pas dans le lambeau vestibulaire** : la partie linguale de la crête recouvre une partie de la couronne de la 38, et la démo fraise aussi en distal. Faut-il la décoller un peu côté lingual (sans écarteur lingual) ? La laisser en place, la fraise passant au travers sans l'abîmer ? Ou autre chose ?
 3. **Le lambeau sans écarteur** : ne fait-il que retomber à l'image, ou gêne-t-il vraiment (il cache l'os, la fraise ne peut plus passer) ?
 
-### Réponses de Binya (10/12/2026)
+### Réponses de Binya (10/12/2026), intégrées dans « Objectifs »
 
 1. Fraiser avant d'avoir décollé : « bloquer ».
 2. Gencive hors du lambeau vestibulaire : « décoller un peu en distal ».
