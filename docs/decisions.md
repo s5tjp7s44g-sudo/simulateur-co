@@ -333,3 +333,4 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
   - elle mesure **15 à 19 mm** en tout derrière la 37 ;
   - une incision qui part en lingual est une erreur (nerf lingual).
   - Sources : lambeau de Ward, dont l'incision distale va « posteriorly and buccally along the line of external oblique ridge » ; lambeau de Koener, dont l'incision distale commence près de la ligne oblique externe, sur la face latérale, et mesure 0,75 pouce, soit environ 19 mm (Kumar 2014, doi:10.4103/0976-237X.132308).
+- **Conséquence sur la démo (question 73)** : elle retire 1038 mm³ d'os au lieu de 452, surtout pour faire de la place à la tête du contre-angle pendant la section de la couronne. La démo va jusqu'au bout sans erreur (3 extractions, aucun fragment). Binya (10/12/2026) : « Accepter le gros fraisage, on gérera cela par la suite ». À reprendre avec la correction du niveau osseux.

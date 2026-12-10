@@ -167,6 +167,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
   - **garder la section horizontale** et accepter le gros fraisage vestibulaire, puis le réduire avec la correction du niveau osseux prévue plus tard ;
   - **un écartement vestibulaire plus bas**, sous la crête (une plate-forme vestibulaire), avec une crête alvéolaire qui reste fine au-dessus de la 38 ;
   - **autre chose**.
+- **Réponse de Binya (10/12/2026)** : « Accepter le gros fraisage, on gérera cela par la suite ». La section reste horizontale ; le fraisage vestibulaire sera revu avec la correction du niveau osseux.
 
 ## Reste de la liste §14 (pas encore utilisé)
 
