@@ -17,6 +17,14 @@
     }
   },
   "mandible": {
+    "model": {
+      "value": "procedural",
+      "source": "« procedural » : mandibule construite à partir des coupes anatomiques (approche A, cas par défaut). « atlas » : os d'une mandibule sèche scannée (approche B, essai demandé par Binya le 10/12/2026 : « je préfère essayer l'autre option », source « zenodo » : Kızılay et al. 2026, doi:10.5281/zenodo.21361756, CC BY 4.0, voir content/atlas-mandible.json) ; le cas « atlas » (public/cases/atlas, ?cas=atlas) est généré avec cette valeur."
+    },
+    "atlasAlveolarBoneMm": {
+      "value": 1.5,
+      "source": "à valider — épaisseur de l'os alvéolaire reconstruit autour des racines de la 37 (la mandibule scannée a perdu ses dents ; la paroi linguale de l'alvéole de la 37 est basse)"
+    },
     "inferiorBorderY": {
       "value": 0,
       "source": "hauteur du corps réglée pour que le canal (placé par la distance apex → canal, validée) soit à la distance publiée du bord basilaire : 6,6 mm sous la 2e molaire et 9,5 mm sous la 3e molaire (moyennes des 4 groupes dentés de Basheer Taha 2024, doi:10.1016/j.sdentj.2024.02.016, n = 400) ; crête → toit du canal à la 2e molaire ≈ 15 mm (même étude ; Levine 2007, doi:10.1016/j.joms.2006.05.056 : 17,4 mm à la 1re molaire). Contrôlé par mandibleChecks."
@@ -337,6 +345,10 @@
     "lingualCortexToCanalMm": {
       "value": 1.37,
       "source": "Meyyappan 2025, doi:10.4103/njms.njms_7_24 (corticale linguale externe → canal en regard de la 3e molaire : 1,37 ± 0,40 mm, n = 45)"
+    },
+    "atlasBuccalCortexToCanal37Mm": {
+      "value": 5.2,
+      "source": "approche B seulement (le canal du spécimen est comblé) : canal → surface vestibulaire, 2e molaire dentée : 4,8 à 5,5 mm (Basheer Taha 2024, doi:10.1016/j.sdentj.2024.02.016) ; entre la 37 et l'apex le plus profond de la 38, le canal passe linéairement de cette distance vestibulaire à la distance linguale (Meyyappan 2025)"
     }
   },
   "lingualNerve": {

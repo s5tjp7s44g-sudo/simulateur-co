@@ -190,6 +190,18 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
   - **autre chose**.
 - **Réponse de Binya (10/12/2026)** : « pour le blocage de la couronne on peut prendre en compte la dilatation de l'os lors de la mobilisation ». L'os qui cède à la luxation de la couronne passe de 12 à 18 mm³ (`extraction.yieldBoneMm3` dans `content/tuning.json`), juste au-dessus des 16 mm³ que la fraise ne peut pas atteindre.
 
+## Mandibule scannée (approche B, essai) : à valider (10/12/2026)
+
+76\. **Essai de l'approche B** : l'os vient d'une vraie mandibule sèche scannée (Kızılay et al. 2026, Zenodo, doi:10.5281/zenodo.21361756, CC BY 4.0) ; détail dans `docs/decisions.md`. Le spécimen n'a plus ses dents et n'a jamais eu de 38 : le simulateur ajoute de l'os, et ces ajouts sont **à valider** :
+
+- **os alvéolaire autour des racines de la 37 et de la 38 : 1,5 mm** (aucune mesure trouvée pour ce cas) ;
+- **élargissement vestibulaire de 5,8 mm** en distal de la 37, pour garder les 5,6 mm d'os validés au-dessus de la jonction de la 38 : sans lui, le spécimen n'avait presque pas d'os vestibulaire à cet endroit ;
+- **orientation** : le corps du spécimen en distal de la 37 a été aligné sur l'axe mésio-distal du cas (rotation de 23° vers le vestibulaire), sinon les racines de la 38 sortaient de l'os en lingual ;
+- **canal** : celui du spécimen est comblé ; le simulateur le place à 1,37 mm de la corticale linguale à l'apex de la 38 et à 5,2 mm de la corticale vestibulaire à la 37 (valeurs sourcées), en ligne droite entre les deux ;
+- **mesures hors des moyennes publiées** : canal → bord basilaire sous la 37 : 3,8 mm (6,6 ± 2,0) ; os vestibulaire de la racine distale de la 37 : 9,2 mm (6,5 ± 1,5) ; os lingual à mi-racine de la 38 : 3,3 mm (plus épais que dans A, 1,8 mm).
+- **couronne de la 38 entièrement sous l'os** : le bord antérieur de la branche montante du spécimen est juste derrière la 37 ; il couvre toute la couronne (en A, le haut de la couronne affleure). La démo retire donc beaucoup plus d'os : 1 417 mm³ contre 939 (sans erreur, 3 extractions, aucun fragment).
+- **Question principale : l'approche B est-elle plus réaliste que l'approche A ?** On garde l'une ou l'autre comme cas par défaut ; l'autre reste disponible.
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).

@@ -17,10 +17,15 @@ try {
   throw err;
 }
 (window as unknown as { simDebug: unknown }).simDebug = app.debug;
-const caseId = new URLSearchParams(location.search).get('cas') ?? 'procedural';
-// Standalone build (VITE_CASE_IN_BROWSER=1): the procedural case is generated in the browser
-// instead of loading cases/procedural/volume.bin (for hosts that cannot serve binary files).
-const inBrowser = import.meta.env.VITE_CASE_IN_BROWSER === '1' && caseId === 'procedural';
+// ?cas=atlas: the scanned mandible (approach B, trial); VITE_CASE sets the default of a build.
+const caseId =
+  new URLSearchParams(location.search).get('cas') ??
+  (import.meta.env.VITE_CASE as string | undefined) ??
+  'procedural';
+// Standalone build (VITE_CASE_IN_BROWSER=1): the procedural cases are generated in the browser
+// instead of loading cases/<id>/volume.bin (for hosts that cannot serve binary files).
+const inBrowser =
+  import.meta.env.VITE_CASE_IN_BROWSER === '1' && (caseId === 'procedural' || caseId === 'atlas');
 void app.start(
   inBrowser
     ? async () => {
@@ -28,9 +33,13 @@ void app.start(
           import('./anatomy/procedural/generateCase'),
           import('../content/case-procedural.json'),
         ]);
-        const g = generateProceduralCase(
-          params.default as unknown as Parameters<typeof generateProceduralCase>[0],
-        );
+        const p = structuredClone(params.default) as unknown as Parameters<
+          typeof generateProceduralCase
+        >[0];
+        (p.mandible as Record<string, { value: unknown }>).model = {
+          value: caseId === 'atlas' ? 'atlas' : 'procedural',
+        };
+        const g = generateProceduralCase(p);
         return { info: g.info, volume: g.volume };
       }
     : `${import.meta.env.BASE_URL}cases/${encodeURIComponent(caseId)}`,

@@ -18,6 +18,8 @@ import {
   sub,
 } from './sdf';
 import { buildMandible, type BodySection, type Mandible, type MandibleShape } from './mandible';
+import { atlasMandible, widenedAtlasMandible, type AtlasGrid } from './atlasMandible';
+import atlasGrid from '../../../content/atlas-mandible.json';
 
 type Sourced<T> = { value: T; source: string };
 type Section = Record<string, Sourced<unknown>>;
@@ -37,6 +39,11 @@ export interface ProceduralParams {
 function num(s: Section, key: string): number {
   const e = s[key];
   if (!e || typeof e.value !== 'number') throw new Error(`Paramètre manquant : ${key}`);
+  return e.value;
+}
+function str(s: Section, key: string): string {
+  const e = s[key];
+  if (!e || typeof e.value !== 'string') throw new Error(`Paramètre manquant : ${key}`);
   return e.value;
 }
 function arr<T>(s: Section, key: string): T {
@@ -200,22 +207,47 @@ export function generateProceduralCase(
     gridMm: 0.25,
   };
   let shelfMm = 0;
-  let mandible: Mandible = buildMandible(mandibleShape, shelfMm);
-  const sdBone = (x: number, y: number, z: number): number => mandible.sd(x, y, z);
+  // Approach B (Binya, 10/12/2026): the bone of a scanned dry mandible (content/atlas-mandible.json),
+  // with an alveolar process built round the roots of the 37 (the specimen lost its teeth).
+  const useAtlas = str(M, 'model') === 'atlas';
+  const zRange: [number, number] = [origin[2], origin[2] + size[2]];
+  const atlas = useAtlas ? atlasMandible(atlasGrid as unknown as AtlasGrid, zRange) : null;
+  /** Approach B: the atlas widened buccally behind the 37 (set once the 38 is placed). */
+  let atlasWidened: (shift: number) => Mandible = () => atlas as Mandible;
+  const build = (shelf: number): Mandible =>
+    atlas ? atlasWidened(shelf) : buildMandible(mandibleShape, shelf);
+  let mandible: Mandible = atlas ?? buildMandible(mandibleShape, shelfMm);
+  // Far (finite: smoothMin multiplies by 0, Infinity would give NaN).
+  const FAR = 1e3;
+  let alveolus37: (x: number, y: number, z: number) => number = () => FAR;
+  let alveolus38: (x: number, y: number, z: number) => number = () => FAR;
+  const sdBone = (x: number, y: number, z: number): number =>
+    useAtlas
+      ? smoothMin(smoothMin(mandible.sd(x, y, z), alveolus37(x, y, z), 3), alveolus38(x, y, z), 1)
+      : mandible.sd(x, y, z);
   /** Bone of the case: the mandible, plus the bone over the crown once the 38 is placed. */
   let caseBone = sdBone;
   /** z of the lingual bone surface at (x, y), marching from the lingual side. */
   // The ramus lies buccal to the tooth row: march across the whole volume.
-  const lingualSurfaceZ = (x: number, y: number): number => {
-    let z = origin[2];
-    while (z < origin[2] + size[2] && caseBone(x, y, z) > 0) z += 0.02;
-    return z;
+  // March in 0.25 mm steps, then refine the crossing by bisection (to 0.002 mm).
+  const surfaceZ = (x: number, y: number, from: number, to: number): number => {
+    const step = from < to ? 0.25 : -0.25;
+    let z = from;
+    while ((step > 0 ? z < to : z > to) && caseBone(x, y, z) > 0) z += step;
+    if (z === from || (step > 0 ? z >= to : z <= to)) return z;
+    let out = z - step;
+    let inside = z;
+    for (let i = 0; i < 7; i++) {
+      const mid = 0.5 * (out + inside);
+      if (caseBone(x, y, mid) > 0) out = mid;
+      else inside = mid;
+    }
+    return inside;
   };
-  const buccalSurfaceZ = (x: number, y: number): number => {
-    let z = origin[2] + size[2];
-    while (z > origin[2] && caseBone(x, y, z) > 0) z -= 0.02;
-    return z;
-  };
+  const lingualSurfaceZ = (x: number, y: number): number =>
+    surfaceZ(x, y, origin[2], origin[2] + size[2]);
+  const buccalSurfaceZ = (x: number, y: number): number =>
+    surfaceZ(x, y, origin[2] + size[2], origin[2]);
 
   // ---- 37 -----------------------------------------------------------------------------------
   const T7 = P.tooth37;
@@ -363,13 +395,44 @@ export function generateProceduralCase(
   // plane of the 37, Andrade 2024).
   mandibleShape.ramus.thicknessLevelY =
     t37.cej[1] + t37.crownCenterU + t37.crownRadii[1] + num(M, 'lingulaAboveOcclusalPlaneMm');
-  mandible = buildMandible(mandibleShape, shelfMm);
+  if (atlas) {
+    // The specimen lost its teeth and never had a 38: alveolar bone is rebuilt round the roots
+    // of the 37 and of the 38, and the bone is widened buccally from the distal of the 37
+    // (plane through the centre of the 38) until the buccal plate over the 38 is the published one.
+    const alveolarT = num(M, 'atlasAlveolarBoneMm');
+    // Outside a box round the tooth the alveolar bone is farther than the blend width (3 mm):
+    // it cannot change the bone surface, so it is not evaluated there.
+    const box37a = toothBox(t37, alveolarT + 3.5);
+    const box38a = toothBox(t38, alveolarT + 3.5);
+    alveolus37 = (x, y, z) =>
+      inBox(box37a, x, y, z)
+        ? Math.max(sdTooth(t37, toLocal(t37, x, y, z)) - alveolarT, y - crest)
+        : FAR;
+    alveolus38 = (x, y, z) =>
+      inBox(box38a, x, y, z)
+        ? Math.max(sdTooth(t38, toLocal(t38, x, y, z)) - alveolarT, y - crest)
+        : FAR;
+    const xDistal37 = t37.cej[0] + t37.crownRadii[0];
+    atlasWidened = (shift) =>
+      widenedAtlasMandible(
+        atlasGrid as unknown as AtlasGrid,
+        {
+          shiftMm: shift,
+          xStart: t37.cej[0],
+          xFull: xDistal37 + 1,
+          yFull: targetTop + 1,
+          yEnd: mandibleShape.ramus.thicknessLevelY,
+        },
+        zRange,
+      );
+  }
+  mandible = build(shelfMm);
   const plateTarget = num(M, 'buccalPlateOver38CejMm');
   for (let it = 0; it < 12; it++) {
     const miss = plateTarget - buccalPlateAtCej(sdBone);
     if (Math.abs(miss) < 0.02) break;
     shelfMm = Math.max(0, shelfMm + miss);
-    mandible = buildMandible(mandibleShape, shelfMm);
+    mandible = build(shelfMm);
   }
 
   // Bone around the crown below the crest (Binya, 6/12/2026): at least `crownCover` mm of bone
@@ -407,11 +470,39 @@ export function generateProceduralCase(
     );
     return buccalSurfaceZ(q[0], q[1]) - (q[2] + canalR);
   };
+  // Approach B: the canal follows the cortices of the scanned bone (its own course is lost in
+  // the filled tunnel): at the published distance from the lingual cortex at the deepest apex of
+  // the 38, from the buccal cortex at the 37, and in between linearly.
+  const xCej37 = t37.cej[0];
+  const buccalTo37 = useAtlas ? num(C, 'atlasBuccalCortexToCanal37Mm') : 0;
+  const followCortices = (line: Vec3[]): Vec3[] =>
+    line.map(([x, y0, z0]) => {
+      const xc = clamp(x, origin[0] + 0.5, origin[0] + size[0] - 0.5);
+      // Behind the 38 the inferior border of the scanned bone rises towards the angle: the
+      // canal rises with it, above the basal cortex.
+      let y = y0;
+      if (x > deepestApex[0] + 1) {
+        // The border rises steeply: clear it over the width of the canal along x too.
+        let border = origin[1];
+        for (const dx of [-canalR, 0, canalR]) {
+          const xb = clamp(xc + dx, origin[0] + 0.5, origin[0] + size[0] - 0.5);
+          let b = origin[1];
+          while (b < crest && caseBone(xb, b, z0) > 0) b += 0.05;
+          border = Math.max(border, b);
+        }
+        y = Math.max(y0, border + tBasal + canalR);
+      }
+      const t = clamp((x - xCej37) / (deepestApex[0] - xCej37), 0, 1);
+      const zl = lingualSurfaceZ(xc, y) + toLingualCortex + canalR;
+      const zb = buccalSurfaceZ(xc, y) - buccalTo37 - canalR;
+      return [x, y, zb + (zl - zb) * t] as Vec3;
+    });
   for (let it = 0; it < 40; it++) {
     canalLine = catmullRom(
       shape.map((p) => [p[0], p[1] + dy, p[2] + dz] as Vec3),
       12,
     );
+    if (useAtlas) canalLine = followCortices(canalLine);
     const g = apexGap(canalLine);
     const l = lingualGap(canalLine);
     if (Math.abs(g - targetGap) < 1e-3 && Math.abs(l - toLingualCortex) < 0.03) break;
@@ -557,7 +648,8 @@ export function generateProceduralCase(
   }
   // Anterior border of the ramus at the occlusal plane: the most mesial bone at that height.
   const boneAcross = (x: number, y: number): boolean => {
-    for (let z = origin[2]; z <= origin[2] + size[2]; z += 0.25) if (sdBone(x, y, z) <= 0) return true;
+    for (let z = origin[2]; z <= origin[2] + size[2]; z += 0.25)
+      if (sdBone(x, y, z) <= 0) return true;
     return false;
   };
   let ramusFront = distal37;
@@ -581,7 +673,9 @@ export function generateProceduralCase(
   // resting on its prominences (mylohyoid line above, inferior border region below).
   const lingualConcavity = (x: number): number => {
     const pts: [number, number][] = [];
-    for (let y = inf + 1; y <= crest - 1; y += 0.25) pts.push([y, lingualSurfaceZ(x, y)]);
+    // Approach B: the scanned inferior border is not at inferiorBorderY.
+    const bottom = useAtlas ? inferiorBorderAt(x, cz) : inf;
+    for (let y = bottom + 1; y <= crest - 1; y += 0.25) pts.push([y, lingualSurfaceZ(x, y)]);
     let deepest = 0;
     for (let i = 0; i < pts.length; i++)
       for (let k = i + 2; k < pts.length; k++) {
@@ -605,7 +699,7 @@ export function generateProceduralCase(
   /** External oblique line: the most buccal point of the body surface below the crest. */
   const obliqueLine = (x: number): { depth: number; z: number } => {
     let best = { depth: 0, z: -Infinity };
-    for (let y = inf + 2; y <= crest - 0.5; y += 0.1) {
+    for (let y = (useAtlas ? inferiorBorderAt(x, cz) : inf) + 2; y <= crest - 0.5; y += 0.1) {
       const z = mandible.buccalZ(x, y);
       if (z > best.z) best = { depth: crest - y, z };
     }
@@ -660,8 +754,8 @@ export function generateProceduralCase(
 
   const info: CaseInfo = {
     formatVersion: 1,
-    id: P.id,
-    label: P.label,
+    id: useAtlas ? 'atlas' : P.id,
+    label: useAtlas ? `${P.label} — mandibule scannée (essai)` : P.label,
     dims,
     spacingMm: h,
     originMm: origin,
@@ -716,8 +810,12 @@ export function generateProceduralCase(
       contactX: contactX,
       contactY: contactY,
     },
-    attribution: 'Cas procédural généré par le simulateur (pas de données de patient).',
-    licence: 'Généré par le code du projet ; aucune donnée tierce.',
+    attribution: useAtlas
+      ? `Os : ${(atlasGrid as unknown as AtlasGrid).source} Dents, canal et ajouts : générés par le simulateur (pas de données de patient).`
+      : 'Cas procédural généré par le simulateur (pas de données de patient).',
+    licence: useAtlas
+      ? 'Os : CC BY 4.0 (Kızılay et al. 2026, doi:10.5281/zenodo.21361756), modifié (comblement des alvéoles, élargissement vestibulaire, os alvéolaire). Reste : code du projet.'
+      : 'Généré par le code du projet ; aucune donnée tierce.',
   };
   return { info, volume: { dims, spacingMm: h, originMm: origin, labels, density } };
 }

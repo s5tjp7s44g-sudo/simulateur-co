@@ -364,3 +364,38 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
 - **Valeurs encore « à valider »** (question 74) : courbure du bord antérieur de la branche montante, longueur du triangle rétromolaire (8 mm), profondeur de la fosse rétromolaire (1,5 mm), hauteur de la ligne mylo-hyoïdienne et forme des coupes en distal de la 36.
 - **Rendu** : les voxels de gencive qui chevauchent la surface de l'os portent maintenant la densité partielle de l'os. Avant, sous la gencive, la surface de l'os tombait toujours entre deux voxels et la plate-forme vestibulaire, en pente douce, montrait des rayures horizontales.
 - **Conséquence sur la démo (question 75)** : elle va sans erreur jusqu'à l'étape 7, puis la couronne reste bloquée par la base du bord antérieur de la branche montante (16 mm³ d'os que la fraise ne peut pas atteindre). Binya (10/12/2026) : « on peut prendre en compte la dilatation de l'os lors de la mobilisation » : l'os qui cède à la luxation de la couronne passe de 12 à 18 mm³. La démo va alors jusqu'au bout sans erreur (3 extractions, aucun fragment) ; elle retire 939 mm³ d'os (1038 avec l'ancienne mandibule).
+
+## Mandibule d'une vraie mandibule scannée (approche B, essai) — 10 décembre 2026
+
+- **Demande de Binya (10/12/2026)** : « je préfère essayer l'autre option », puis « zenodo » pour la source. L'approche A reste disponible : `mandible.model` vaut `"atlas"` (B) ou `"procedural"` (A) dans `content/case-procedural.json`.
+- **Source** : Kızılay, Kopuz, Çorumlu, Akçer, Eldiven (2026). _3D Mandible Model Generated from Real Bone Scanning Data for Anatomy Education._ Zenodo, doi:10.5281/zenodo.21361756, licence CC BY 4.0 (réutilisation permise en citant les auteurs). Fichier `mab1.stl` : une mandibule sèche d'adulte scannée, sans dents (alvéoles vides), sans 38. Seule la région postérieure gauche est utilisée.
+- **Traitement** (hors ligne, `scripts/atlas/build_mandible_sdf.py`, réglages dans `scripts/atlas/params.json`) :
+  1. on garde la mandibule et on retire le socle d'impression ;
+  2. on place l'alvéole de la 37 du spécimen sur la 37 du cas, la crête alvéolaire à la hauteur de la crête du cas. L'axe mésio-distal du cas suit le corps du spécimen en distal de la 37, qui s'écarte vers la branche montante (direction tournée de 23° vers le vestibulaire par rapport à la rangée des dents ; sinon les racines de la 38 sortaient de l'os côté lingual) ;
+  3. on comble les alvéoles vides jusqu'à la crête voisine, et le tunnel du canal ;
+  4. on enregistre la distance à la surface de l'os sur une grille de 0,5 mm (`content/atlas-mandible.json`, 0,8 Mo).
+- **Ce que le simulateur ajoute à l'os scanné** (`src/anatomy/procedural/generateCase.ts`, `atlasMandible.ts`) :
+  - **os alvéolaire autour des racines de la 37 et de la 38** : 1,5 mm (`atlasAlveolarBoneMm`, **à valider**), parce que le spécimen a perdu ses dents et n'a jamais eu de 38 ;
+  - **élargissement vestibulaire** en distal de la 37 : le spécimen, sans 38, est plus étroit qu'une mandibule qui porte une 38 incluse. Les surfaces vestibulaires sont poussées vers le vestibulaire jusqu'à ce qu'il y ait 5,6 mm d'os au-dessus de la jonction émail-cément de la 38 (valeur validée, Zambrano-De la Peña 2020). Il faut 5,8 mm. L'élargissement s'arrête au-dessus de la couronne de la 38 : plus haut, la branche montante garde l'épaisseur du spécimen ;
+  - **canal** : celui du spécimen est comblé, il est donc placé par le simulateur. Il suit les corticales de l'os scanné : 1,37 mm de la corticale linguale à l'apex le plus profond de la 38 (Meyyappan 2025), 5,2 mm de la corticale vestibulaire à la 37 (Basheer Taha 2024), entre les deux en ligne droite ; derrière la 38 il remonte avec le bord basilaire du spécimen. Sa hauteur garde 2,0 mm entre l'apex et le toit du canal (valeur validée).
+- **Comparaison avec les moyennes publiées** (mêmes mesures que pour l'approche A ; le spécimen est une seule mandibule, il n'est pas tenu aux moyennes) :
+
+  | Mesure                                     | Littérature         | A       | B       |
+  | ------------------------------------------ | ------------------- | ------- | ------- |
+  | Largeur de crête, 37                       | 14,0 ± 2,7 mm       | 13,7 mm | 13,1 mm |
+  | Largeur à la base alvéolaire, 37           | 13,0 ± 2,7 mm       | 10,7 mm | 11,8 mm |
+  | Concavité linguale, 37                     | 2,1 ± 0,8 mm        | 2,1 mm  | 2,8 mm  |
+  | Crête → canal, 37                          | 15,0 ± 3,0 mm       | 17,0 mm | 16,5 mm |
+  | Canal → bord basilaire, 37                 | 6,6 ± 2,0 mm        | 5,5 mm  | 3,8 mm  |
+  | Canal → bord basilaire, 38                 | 9,5 ± 3,0 mm        | 8,7 mm  | 7,4 mm  |
+  | Corticale vestibulaire → canal, 37         | 5,2 ± 1,3 mm        | 5,6 mm  | 5,2 mm  |
+  | Os vestibulaire, racine distale de la 37   | 6,5 ± 1,5 mm        | 6,6 mm  | 9,2 mm  |
+  | Épaisseur de la branche montante (lingula) | 6,5 ± 1,6 mm        | 6,6 mm  | 3,7 mm  |
+  | Os lingual à mi-racine de la 38            | mince (Gumber 2023) | 1,8 mm  | 3,3 mm  |
+  | Os vestibulaire à mi-racine de la 38       | 4,0 ± 1,5 mm        | 5,6 mm  | 5,9 mm  |
+
+  En B, le canal → bord basilaire sous la 37 et l'épaisseur de la branche montante sont sous l'intervalle, l'os vestibulaire de la racine distale de la 37 au-dessus (l'élargissement commence au centre de la 37). L'épaisseur de la branche montante est mesurée au bord haut du volume (hauteur de la lingula) : à vérifier sur l'image.
+
+- **Tests** : l'approche A reste le cas par défaut et garde tous ses tests. Le cas B (`public/cases/atlas`, `?cas=atlas`) est vérifié sur les valeurs qui le construisent (apex → canal, corticales → canal, os vestibulaire au-dessus de la 38, canal dans l'os, source et licence citées).
+- **Démo sur le cas B** : elle va jusqu'au bout sans erreur (3 extractions, aucun fragment), mais retire 1 417 mm³ d'os contre 939 avec A : l'os vestibulaire est plus épais (spécimen plus élargissement) et le bord antérieur de la branche montante du spécimen couvre toute la couronne de la 38 (en A, le haut de la couronne affleure).
+- **Questions ouvertes** : question 76.

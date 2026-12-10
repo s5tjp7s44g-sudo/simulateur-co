@@ -1,0 +1,16 @@
+{
+  "source": "Kızılay, Kopuz, Çorumlu, Akçer, Eldiven (2026). 3D Mandible Model Generated from Real Bone Scanning Data for Anatomy Education. Zenodo. doi:10.5281/zenodo.21361756 — CC BY 4.0. Région postérieure gauche, alvéoles vides comblées, canal reconstruit comblé.",
+  "rowDirection": [-0.743, -0.674, 0],
+  "specimenAnchor": [101.5, 130.5, 27.5],
+  "caseAnchor": [10.5, 26, 20],
+  "voxelMm": 0.25,
+  "originMm": [0, -4, 0],
+  "sizeMm": [40, 44, 40],
+  "padMm": 3,
+  "socketClosingMm": 3.5,
+  "socketFillMaxXMm": 20,
+  "socketFillMaxDepthMm": 14,
+  "smoothMm": 0.35,
+  "gridMm": 0.5,
+  "unitMm": 0.0625
+}
