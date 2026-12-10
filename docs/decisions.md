@@ -310,3 +310,7 @@ Conception : `docs/superpowers/specs/2026-12-08-fraisage-tactile-simplifie-desig
   - distal : 495 → 300 voxels, surtout le coin disto-lingual, laissé exprès ;
   - lingual (363) et mésial (623) : inchangés. Côté mésial, la boule toucherait la 37. Question 72 posée à Binya.
   - La démo va jusqu'au bout sans erreur (3 extractions, aucun fragment). Os retiré au total : 452 mm³ (437 avant).
+
+## Zekrya sans angulation automatique — 10 décembre 2026
+
+- **Demande de Binya (10/12/2026)** : « contrairement à la fraise boule, la zekrya ne doit pas bénéficier de changement d'angulation automatique ». L'angulation corrigée automatiquement (8 décembre 2026) ne s'applique plus qu'aux fraises boules. Avec la Zekrya, l'angulation reste celle que donne l'opérateur : quand la tête du contre-angle bute, la fraise s'arrête de descendre, sans que l'angulation change.

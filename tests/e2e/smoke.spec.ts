@@ -432,7 +432,35 @@ test('joysticks : la fraise boule remonte à la surface quand on la décale', as
   expect(errors).toEqual([]);
 });
 
-test('fraisage : la tête du contre-angle qui bute change seule l’angulation', async ({
+test('fraisage : la tête du contre-angle qui bute change seule l’angulation de la fraise boule', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'gestures measured on the phone, where Binya tests');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await ready(page);
+  await page.locator('[data-tool="ball-2.3"]').click();
+  await page.waitForFunction(() => (window as unknown as BurDebug).simDebug.pose !== null);
+  type TiltDebug = { simDebug: { tools: { tiltAngle: number }; removedMm3: number } };
+  const tilt0 = await page.evaluate(
+    () => (window as unknown as TiltDebug).simDebug.tools.tiltAngle,
+  );
+  // Held still, the ball sinks by its tip until the head of the handpiece meets the tooth or bone.
+  const releaseAction = await startDrill(page);
+  await expect(page.locator('#joy-autotilt')).toBeVisible({ timeout: 30_000 });
+  await page.waitForFunction(
+    (t0) => (window as unknown as TiltDebug).simDebug.tools.tiltAngle > t0 + (10 * Math.PI) / 180,
+    tilt0,
+    { timeout: 15_000 },
+  );
+  await releaseAction();
+  await expect(page.locator('#joy-autotilt')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('fraisage : la Zekrya garde son angulation quand la tête du contre-angle bute', async ({
   page,
   isMobile,
 }) => {
@@ -443,27 +471,20 @@ test('fraisage : la tête du contre-angle qui bute change seule l’angulation',
   await ready(page);
   await page.locator('[data-tool="fissure"]').click();
   await page.waitForFunction(() => (window as unknown as BurDebug).simDebug.pose !== null);
-  type TiltDebug = { simDebug: { tools: { tiltAngle: number }; removedMm3: number } };
+  type TiltDebug = {
+    simDebug: { tools: { tiltAngle: number }; removedMm3: number; headStopped?: boolean };
+  };
   const tilt0 = await page.evaluate(
     () => (window as unknown as TiltDebug).simDebug.tools.tiltAngle,
   );
-  // Held still, the Zekrya plunges until the head of the handpiece meets the tooth or bone.
+  // Held still, the Zekrya plunges until the head of the handpiece meets the tooth or bone; the
+  // angulation is the operator's (Binya, 10/12/2026): it does not turn by itself.
   const releaseAction = await startDrill(page);
-  await expect(page.locator('#joy-autotilt')).toBeVisible({ timeout: 15_000 });
-  await page.waitForFunction(
-    (t0) => (window as unknown as TiltDebug).simDebug.tools.tiltAngle > t0 + (10 * Math.PI) / 180,
-    tilt0,
-    { timeout: 15_000 },
-  );
-  // Freed, it goes on cutting.
-  const r0 = await page.evaluate(() => (window as unknown as TiltDebug).simDebug.removedMm3);
-  await page.waitForFunction(
-    (r) => (window as unknown as TiltDebug).simDebug.removedMm3 > r + 2,
-    r0,
-    { timeout: 10_000 },
-  );
-  await releaseAction();
+  await page.waitForTimeout(12_000);
+  const tilt = await page.evaluate(() => (window as unknown as TiltDebug).simDebug.tools.tiltAngle);
   await expect(page.locator('#joy-autotilt')).toBeHidden();
+  expect(Math.abs(tilt - tilt0)).toBeLessThan(1e-6);
+  await releaseAction();
   expect(errors).toEqual([]);
 });
 

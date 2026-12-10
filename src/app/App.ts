@@ -1451,13 +1451,15 @@ export class App {
   /**
    * While drilling, the head of the handpiece or the shank of the bur against bone or tooth turns
    * the angulation, a little at each step, towards the nearest one where they are free again
-   * (Binya, 8/12/2026). The tip stays where it is. True if the angulation turned.
+   * (Binya, 8/12/2026). The tip stays where it is. True if the angulation turned. Ball burs
+   * only: the Zekrya keeps the angulation the operator gives it (Binya, 10/12/2026).
    */
   private autoTilt(dt: number): boolean {
     const bur = this.tools.bur;
     const vol = this.vol;
     const drawn = this.burDrawn;
-    if (!bur || !vol || !drawn || !this.hold) return (this.autoTilted = false);
+    if (!bur || bur.shape.kind !== 'ball' || !vol || !drawn || !this.hold)
+      return (this.autoTilted = false);
     const T = tuning.input;
     const body = this.burBody();
     const view = this.viewRay(this.pointer.x, this.pointer.y).dir;
