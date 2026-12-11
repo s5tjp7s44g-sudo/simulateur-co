@@ -165,6 +165,13 @@ const liftedAt = (vol: VoxelVolume, flap: FlapState): Vec3[] => {
     if (flap.isLifted(idx)) out.push(centre(vol, idx));
   return out;
 };
+/** Lowest y of the lifted voxels lingual of the crest (the strip), and their least z there. */
+const stripFold = (vol: VoxelVolume, flap: FlapState): { y: number; z: number } => {
+  const strip = liftedAt(vol, flap).filter((p) => p[2] < ZC);
+  const y = Math.min(...strip.map((p) => p[1]));
+  const z = Math.min(...strip.filter((p) => p[1] <= y + 1).map((p) => p[2]));
+  return { y, z };
+};
 /** Centres of the voxels torn since the cuts (marked in `cut` by elevate). */
 const tornAt = (vol: VoxelVolume, flap: FlapState, cutBefore: Uint8Array): Vec3[] => {
   const out: Vec3[] = [];
@@ -497,8 +504,12 @@ describe('FlapState strip and drawing (reach 1.5 mm)', () => {
     sweep(vol, flap, stripTips(7.75, DISTAL_END - params.reachMm));
     const s = flap.pieces(vol).strip;
     expect(s).not.toBeNull();
-    expect(s!.hinge.point[2]).toBeCloseTo(ZC - params.stripMm);
-    expect(s!.hinge.point[1]).toBeCloseTo(GUM_TOP, 0);
+    // At the strip's fold: its lowest row, its most lingual voxels there.
+    const fold = stripFold(vol, flap);
+    expect(s!.hinge.point[1]).toBeCloseTo(fold.y);
+    // (a line fitted through each column's most lingual voxel: within half a mm of the least z)
+    expect(s!.hinge.point[2]).toBeGreaterThanOrEqual(fold.z - 1e-6);
+    expect(s!.hinge.point[2]).toBeLessThanOrEqual(fold.z + 0.5);
     // Pointing mesially: a positive turn folds the strip lingually.
     expect(s!.hinge.dir[0]).toBeCloseTo(-1);
 
@@ -520,7 +531,7 @@ describe('FlapState hinges with a crest that turns lingually behind the 37', () 
       ...line([T37.x1 + 1, GUM_TOP, ZC], [RELEASE_X, GUM_TOP, ZC]).slice(1),
     ],
   };
-  it('hinges the buccal flap along the vestibule fold and the strip along the crest', () => {
+  it('hinges the buccal flap along the vestibule fold and the strip along its own fold', () => {
     const vol = makeVolume();
     const flap = new FlapState(vol, turning, paramsAt(1.5));
     for (const c of ['intrasulcular', 'crest', 'release'] as const) cutAlong(vol, flap, turning[c]);
@@ -534,11 +545,12 @@ describe('FlapState hinges with a crest that turns lingually behind the 37', () 
     expect(buccal!.hinge.dir[0]).toBeCloseTo(1, 2);
     expect(buccal!.hinge.dir[2]).toBeCloseTo(0, 2);
     expect(buccal!.hinge.point[2]).toBeCloseTo(11.75, 1);
-    // Strip: along the crest where the strip lies (mostly x ≥ 7.75, straight; the ball reaches a
-    // few voxels in the turn), pointing mesially so that a positive turn folds it lingually;
-    // stripMm lingual of the crest.
-    expect(strip!.hinge.dir[0]).toBeCloseTo(-1, 1);
-    expect(strip!.hinge.dir[2]).toBeCloseTo(0, 1);
-    expect(strip!.hinge.point[2]).toBeCloseTo(ZC - params.stripMm, 1);
+    // Strip: along its own fold (its most lingual voxels in its lowest rows, straight along x
+    // here, not the crest's turn), pointing mesially so that a positive turn folds it lingually.
+    expect(strip!.hinge.dir[0]).toBeCloseTo(-1, 2);
+    expect(strip!.hinge.dir[2]).toBeCloseTo(0, 2);
+    const fold = stripFold(vol, flap);
+    expect(strip!.hinge.point[2]).toBeGreaterThanOrEqual(fold.z - 1e-6);
+    expect(strip!.hinge.point[2]).toBeLessThanOrEqual(fold.z + 0.5);
   });
 });

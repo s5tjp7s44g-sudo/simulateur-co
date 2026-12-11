@@ -8,7 +8,7 @@ import type { Vec3 } from '../../src/anatomy/caseFormat';
 import { VoxelVolume } from '../../src/anatomy/VoxelVolume';
 import { Label } from '../../src/anatomy/labels';
 import { SoftTissue, type SoftTissueParams } from '../../src/app/softTissue';
-import { crestZAt } from '../../src/sim/incision';
+import { crestZAt, lingualOfCrest } from '../../src/sim/incision';
 
 // Case A (procedural mandible) at the app's resolution: on a 0.5 mm grid the 0.25 mm-wide blade
 // misses the gingiva beside the steep wall of the operculum.
@@ -91,6 +91,42 @@ describe('SoftTissue on case A', () => {
     expect(soft.retractor?.underLingual).toBe(false);
     // Gingiva no longer stops an instrument on the buccal flap's bone.
     expect(soft.blockedAt(vol, at, 1.15)).toBeNull();
+  });
+
+  it("liftReference uncovers the 38's crown lingually, within the flap's extent in x", () => {
+    // Binya, 11/12/2026: « On peut décoller un peu en lingual aussi » (strip up to the crown's
+    // lingual contour). Columns whose top solid voxel is gingiva over 38 enamel or dentin above
+    // the cervical plane, between the crest's start and the flap's distal end.
+    const { vol, soft } = fresh();
+    expect(soft.liftReference(vol).torn).toBe(0);
+    const c = info.landmarks.axis38.point;
+    const u = info.landmarks.axis38.direction;
+    const crown = (i: number, j: number, k: number): boolean => {
+      const idx = vol.index(i, j, k);
+      const l = vol.labels[idx];
+      if ((l !== Label.Enamel38 && l !== Label.Dentin38) || vol.density[idx]! <= 127.5)
+        return false;
+      const p = vol.voxelToWorld(i, j, k);
+      return (p[0] - c[0]) * u[0] + (p[1] - c[1]) * u[1] + (p[2] - c[2]) * u[2] >= 0;
+    };
+    let distalEnd = -Infinity;
+    for (const q of [...ref.crest, ...ref.release]) distalEnd = Math.max(distalEnd, q[0]);
+    distalEnd += P.envelopeTolMm;
+    const covered: Vec3[] = [];
+    for (let k = 0; k < vol.nz; k++)
+      for (let i = 0; i < vol.nx; i++) {
+        const x = vol.voxelToWorld(i, 0, k)[0];
+        if (x <= ref.crest[0]![0] || x > distalEnd) continue;
+        let j = vol.ny - 1;
+        while (j >= 0 && vol.density[vol.index(i, j, k)]! <= 127.5) j--;
+        if (j < 0 || vol.labels[vol.index(i, j, k)] !== Label.SoftTissue) continue;
+        for (let jj = j; jj >= 0; jj--)
+          if (crown(i, jj, k)) {
+            covered.push(vol.voxelToWorld(i, j, k));
+            break;
+          }
+      }
+    expect(covered.slice(0, 5)).toEqual([]);
   });
 
   it('the gingiva in place stops an instrument: lift it first, then place the retractor', () => {
@@ -177,5 +213,35 @@ describe('SoftTissue on case A', () => {
     expect(r.lifted).toBe(0);
     expect(soft.lifted).toBe(before);
     expect(soft.flap.isLifted(vol.index(...vol.worldToVoxel(tip)))).toBe(false);
+  });
+
+  // The mouse cuts along the line of sight, oblique to the gingiva: the stroke's course on the
+  // surface says whether it goes lingually, not the depth the blade reaches along that line.
+  it('a release traced on the line with an oblique blade is not lingual; 3 mm lingual is', () => {
+    const { vol, soft } = fresh();
+    const oblique: Vec3 = [0.3 / 1.01, -0.8 / 1.01, -0.5 / 1.01];
+    let lingual = false;
+    for (let n = 1; n < ref.release.length; n++)
+      lingual ||= soft.cut(vol, ref.release[n - 1]!, ref.release[n]!, oblique).lingual;
+    expect(lingual).toBe(false);
+    // On the gingiva 3 mm lingual of the end of the crest (over the 38's crown).
+    const e = ref.crest.at(-1)!;
+    const from: Vec3 = [e[0] + 1, e[1] + 1, crestZAt(ref, e[0] + 1) - 3];
+    const to: Vec3 = [e[0] + 2.5, e[1] + 1, crestZAt(ref, e[0] + 2.5) - 3];
+    expect(soft.cut(vol, from, to, DOWN).lingual).toBe(true);
+  });
+
+  // Where the crest turns lingually behind the 37, the strip is measured across the crest line
+  // (as the lingual incision is): gingiva about 0.9 mm across from the turn (3.7 mm lingual in z
+  // alone, beyond the strip as it was, 3 mm) is in the strip, and a press on it tears nothing.
+  it('a press just lingual of the crest where it turns lingually tears nothing', () => {
+    const { vol, soft } = fresh();
+    cutReference(vol, soft);
+    const tip: Vec3 = [16.3, 28.1, 22.86];
+    expect(lingualOfCrest(ref, tip)).toBeLessThan(1);
+    expect(crestZAt(ref, tip[0]) - tip[2]).toBeGreaterThan(3.5);
+    const r = soft.elevate(vol, tip);
+    expect(r.torn).toBe(0);
+    expect(r.lifted).toBeGreaterThan(0);
   });
 });

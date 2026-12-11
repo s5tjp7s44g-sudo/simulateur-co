@@ -405,8 +405,8 @@
       "source": "à valider (proposition de Claude ; spécification §6 : angle de l'incision rétromolaire, ici distance en lingual de la ligne de crête)"
     },
     "distalLingualStripMm": {
-      "value": 3,
-      "source": "à valider par Binya (proposition de Claude, 10/12/2026 : « décoller un peu en distal »)"
+      "value": 11.5,
+      "source": "Binya, 11/12/2026 : « On peut décoller un peu en lingual aussi » ; largeur jusqu'au contour lingual de la couronne de la 38 — à valider (mesurée en travers de la ligne de crête : 7,9 mm sur le cas A, 10,8 mm sur le cas B, + 0,5 mm de tolérance, arrondie au 0,5 mm supérieur ; la plus grande des deux)"
     },
     "hingeBandMm": {
       "value": 1,

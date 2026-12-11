@@ -8,7 +8,7 @@ import type { FlapLandmarks, Vec3 } from '../anatomy/caseFormat';
 import { Label } from '../anatomy/labels';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
 import type { VoxelBox } from './drilling';
-import { covered, crestZAt, type CutMask } from './incision';
+import { covered, crestZAt, lingualOfCrest, type CutMask } from './incision';
 import type { LuxatedPart } from './luxation';
 
 const SOLID = 127.5;
@@ -182,8 +182,16 @@ export class FlapState {
     return (this.lifted[idx] ?? NONE) !== NONE;
   }
 
-  /** crestZAt(x) − z: > 0 lingual of the crest line. */
+  /**
+   * > 0 lingual of the crest line: behind crest[0].x, across the crest + release line
+   * (lingualOfCrest, as the lingual incision is measured), so that a crest turning lingually
+   * behind the 37 does not push the tissue beside it out of the strip; mesially, crestZAt − z.
+   */
   private lingualDist(x: number, z: number): number {
+    if (x > this.crestX0) {
+      const l = lingualOfCrest(this.ref, [x, 0, z]);
+      if (!Number.isNaN(l)) return l;
+    }
     return crestZAt(this.ref, x) - z;
   }
 
@@ -241,8 +249,8 @@ export class FlapState {
    * - Its candidates outside the envelope or 6-adjacent to solid Tooth37 where the
    *   intrasulcular incision was not made (severedAt) are "held". Envelope (part()): x ≤ max
    *   x of the reference crest and release + envelopeTolMm; mesial of crest[0].x, buccal of
-   *   the 37's buccal face (− envelopeTolMm); behind it, lingual distance from the crest line
-   *   ≤ stripMm.
+   *   the 37's buccal face (− envelopeTolMm); behind it, lingual distance across the crest
+   *   line (lingualDist) ≤ stripMm.
    * - The tear is decided where the tip presses: if the component's voxel nearest the tip is
    *   held, the held voxels tear (opened, marked in `cut`, FLAP_TEAR); otherwise they stay in
    *   place, untouched (the reach ball is a coarse model of the blade's contact).
@@ -456,6 +464,50 @@ export class FlapState {
   }
 
   /**
+   * Fold line of a lifted piece: z = at + slope·x fitted (least squares) through its outermost
+   * voxel per column (side 1: most buccal, -1: most lingual) in its lowest 1 mm; y: its lowest
+   * row.
+   */
+  private fold(
+    vol: VoxelVolume,
+    list: number[],
+    side: 1 | -1,
+  ): { at: number; slope: number; y: number } {
+    const h = vol.spacing;
+    const o = vol.origin;
+    const nx = vol.nx;
+    const nxy = vol.nx * vol.ny;
+    let low = Infinity;
+    for (const idx of list) if (!this.cut[idx]) low = Math.min(low, Math.floor(idx / nx) % vol.ny);
+    const top = low + Math.max(0, Math.round(1 / h));
+    const outer = new Map<number, number>();
+    for (const idx of list) {
+      if (this.cut[idx] || Math.floor(idx / nx) % vol.ny > top) continue;
+      const i = idx % nx;
+      const k = Math.floor(idx / nxy);
+      const prev = outer.get(i);
+      if (prev === undefined || side * k > side * prev) outer.set(i, k);
+    }
+    let n = 0;
+    let sx = 0;
+    let sz = 0;
+    let sxx = 0;
+    let sxz = 0;
+    for (const [i, k] of outer) {
+      const x = o[0] + i * h;
+      const z = o[2] + k * h;
+      n++;
+      sx += x;
+      sz += z;
+      sxx += x * x;
+      sxz += x * z;
+    }
+    const den = n * sxx - sx * sx;
+    const slope = n > 1 && den > 1e-9 ? (n * sxz - sx * sz) / den : 0;
+    return { at: n > 0 ? (sz - slope * sx) / n : 0, slope, y: o[1] + low * h };
+  }
+
+  /**
    * Lifted voxels as two pieces to draw (LuxatedPart-like boxes), with their pivot lines. The
    * buccal piece exists only while the flap is reflected (otherwise it is back in the volume).
    */
@@ -463,67 +515,26 @@ export class FlapState {
     const buccal = this._reflected ? this.piece(vol, this.buccalList) : null;
     const strip = this.piece(vol, this.stripList);
     const h = vol.spacing;
-    const o = vol.origin;
-    const nx = vol.nx;
-    const nxy = vol.nx * vol.ny;
     if (buccal) {
-      // Along the vestibule's fold, so that the flap folds down against the cheek side: a line
-      // fitted (least squares, z over x) through the most buccal lifted voxel of each column in
-      // the flap's lowest 1 mm, at hingeY, through the flap's middle x.
-      const top = this.lowestBuccalJ + Math.max(0, Math.round(1 / h));
-      const outer = new Map<number, number>();
-      for (const idx of this.buccalList) {
-        if (this.cut[idx] || Math.floor(idx / nx) % vol.ny > top) continue;
-        const i = idx % nx;
-        const k = Math.floor(idx / nxy);
-        if (!((outer.get(i) ?? -1) >= k)) outer.set(i, k);
-      }
-      let n = 0;
-      let sx = 0;
-      let sz = 0;
-      let sxx = 0;
-      let sxz = 0;
-      for (const [i, k] of outer) {
-        const x = o[0] + i * h;
-        const z = o[2] + k * h;
-        n++;
-        sx += x;
-        sz += z;
-        sxx += x * x;
-        sxz += x * z;
-      }
-      const den = n * sxx - sx * sx;
-      const slope = n > 1 && den > 1e-9 ? (n * sxz - sx * sz) / den : 0;
-      const at = (sz - slope * sx) / n;
+      // Along the vestibule's fold, so that the flap folds down against the cheek side.
+      const f = this.fold(vol, this.buccalList, 1);
       const xMid = buccal.part.origin[0] + ((buccal.part.dims[0] - 1) * h) / 2;
-      const l = Math.hypot(1, slope);
+      const l = Math.hypot(1, f.slope);
       buccal.hinge = {
-        point: [xMid, this.ref.hingeY, at + slope * xMid],
-        dir: [1 / l, 0, slope / l],
+        point: [xMid, this.ref.hingeY, f.at + f.slope * xMid],
+        dir: [1 / l, 0, f.slope / l],
       };
     }
     if (strip) {
-      // Along the crest line where the strip lies: its chord between the quartiles of the strip
-      // voxels' x (a few voxels in a turn of the crest do not tilt it), pointing mesially so
-      // that a positive turn folds the strip lingually; stripMm lingual of the crest at the
-      // median x, at the crest's height.
-      const xs: number[] = [];
-      for (const idx of this.stripList) if (!this.cut[idx]) xs.push(o[0] + (idx % nx) * h);
-      xs.sort((a, b) => a - b);
-      const q = (f: number): number => xs[Math.min(xs.length - 1, Math.floor(f * xs.length))]!;
-      const [xa, xm, xb] = [q(0.25), q(0.5), q(0.75)];
-      let d: Vec3 = [xb - xa, 0, crestZAt(this.ref, xb) - crestZAt(this.ref, xa)];
-      if (xb - xa < 1e-6) d = [1, 0, crestSlopeAt(this.ref, xm)];
-      const l = Math.hypot(d[0], d[2]);
-      d = [d[0] / l, 0, d[2] / l];
-      // Lingual of the direction (dx, dz): (dz, -dx).
+      // The lingual strip (up to the 38 crown's lingual contour, Binya 11/12/2026) folds toward
+      // the tongue about its own fold: along its most lingual voxels in its lowest 1 mm, at its
+      // lowest row, pointing mesially so that a positive turn folds it lingually.
+      const f = this.fold(vol, this.stripList, -1);
+      const xMid = strip.part.origin[0] + ((strip.part.dims[0] - 1) * h) / 2;
+      const l = Math.hypot(1, f.slope);
       strip.hinge = {
-        point: [
-          xm + this.p.stripMm * d[2],
-          this.crestY,
-          crestZAt(this.ref, xm) - this.p.stripMm * d[0],
-        ],
-        dir: [-d[0], 0, -d[2]],
+        point: [xMid, f.y, f.at + f.slope * xMid],
+        dir: [-1 / l, 0, -f.slope / l],
       };
     }
     return { buccal, strip };
@@ -625,18 +636,4 @@ function buccalFaceOf37(vol: VoxelVolume, i0: number, n: number, fallback: numbe
   );
   for (let a = 0; a < out.length; a++) if (Number.isNaN(out[a]!)) out[a] = fallback;
   return out;
-}
-
-/** dz/dx of crestZAt at x (0 before and after the crest polyline, and on steps in x). */
-function crestSlopeAt(ref: FlapLandmarks, x: number): number {
-  const c = ref.crest;
-  for (let n = 1; n < c.length; n++) {
-    const p0 = c[n - 1]!;
-    const p1 = c[n]!;
-    if (x > p0[0] && x <= p1[0]) {
-      const dx = p1[0] - p0[0];
-      return dx > 1e-9 ? (p1[2] - p0[2]) / dx : 0;
-    }
-  }
-  return 0;
 }
