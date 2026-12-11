@@ -116,6 +116,8 @@ export class FlapState {
   private readonly buccal37: Float32Array;
   private readonly i37: number;
   private readonly n37: number;
+  /** lingualDist per voxel column (i, k) behind crest[0].x, NaN until computed. */
+  private readonly lingualCache: Float32Array;
   /** Per voxel column i: 1 once the intrasulcular incision is made there (cuts never heal). */
   private readonly severed: Uint8Array;
   /** y of the lowest voxel row at or above hingeY. */
@@ -153,6 +155,7 @@ export class FlapState {
     this.n37 = Math.max(0, iEnd - this.i37 + 1);
     this.buccal37 = buccalFaceOf37(vol, this.i37, this.n37, first[2]);
     this.severed = new Uint8Array(vol.nx);
+    this.lingualCache = new Float32Array(vol.nx * vol.nz).fill(NaN);
   }
 
   /**
@@ -216,7 +219,10 @@ export class FlapState {
       if (this.n37 === 0) return this.lingualDist(x, z) <= this.p.envelopeTolMm ? BUCCAL : NONE;
       return z >= this.buccal37At(i, j, vol.ny) - this.p.envelopeTolMm ? BUCCAL : NONE;
     }
-    const l = this.lingualDist(x, z);
+    // lingualDist depends on (x, z) only: cached per voxel column (i, k).
+    const c = i + vol.nx * k;
+    let l = this.lingualCache[c]!;
+    if (Number.isNaN(l)) l = this.lingualCache[c] = this.lingualDist(x, z);
     return l <= 0 ? BUCCAL : l <= this.p.stripMm ? STRIP : NONE;
   }
 
