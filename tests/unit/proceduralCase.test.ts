@@ -184,7 +184,7 @@ describe('procedural mandible (approach A)', () => {
     expect(total).toBeGreaterThanOrEqual(15);
     expect(total).toBeLessThanOrEqual(19);
     const crestEnd = f.crest.at(-1) as Vec3;
-    for (const p of f.release.slice(1)) expect(p[2]).toBeGreaterThan(crestEnd[2]);
+    for (const p of f.release) expect(p[2]).toBeGreaterThanOrEqual(crestEnd[2]);
     const near = (p: Vec3): boolean => {
       const R = 0.75;
       const s = volA.spacing;
@@ -219,6 +219,33 @@ describe('procedural mandible (approach A)', () => {
         (flapP.flap.hingeBandMm as { value: number }).value,
       6,
     );
+  });
+
+  it('reference flap: crest on the 38 crown, release up the ramus border, smooth', () => {
+    const f = infoA.landmarks.flap;
+    if (!f) throw new Error('no flap');
+    const axisZ = infoA.landmarks.axis38.point[2];
+    const halfWidth = (P.tooth38.crownRadiiMm as unknown as { value: number[] }).value[2] as number;
+    const d3 = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const len = (pts: Vec3[]) => pts.slice(1).reduce((s, p, i) => s + d3(p, pts[i] as Vec3), 0);
+    const x0 = (f.crest[0] as Vec3)[0];
+    for (const p of f.crest)
+      if (p[0] - x0 >= 2) expect(Math.abs(p[2] - axisZ)).toBeLessThanOrEqual(halfWidth);
+    const crestEnd = f.crest.at(-1) as Vec3;
+    expect(f.release[0]).toEqual(crestEnd);
+    expect(len(f.release)).toBeGreaterThanOrEqual(4);
+    expect(len(f.crest) + len(f.release)).toBeGreaterThanOrEqual(15);
+    expect(len(f.crest) + len(f.release)).toBeLessThanOrEqual(19);
+    for (const p of f.release) expect(p[2]).toBeGreaterThanOrEqual(crestEnd[2]);
+    // Distal, never back; no stair-steps (at most 1 mm of height per 0.5 mm step).
+    for (const line of [f.crest, f.release])
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1] as Vec3;
+        const b = line[i] as Vec3;
+        expect(b[0]).toBeGreaterThanOrEqual(a[0]);
+        expect(d3(a, b)).toBeLessThanOrEqual(0.5 + 1e-6);
+        expect(Math.abs(b[1] - a[1])).toBeLessThanOrEqual(2 * d3(a, b) + 1e-6);
+      }
   });
 
   it('flares buccally behind the 37 (Binya, 10/12/2026), lingual face unchanged', () => {

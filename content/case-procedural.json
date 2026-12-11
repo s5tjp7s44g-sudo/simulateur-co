@@ -411,10 +411,6 @@
     "hingeBandMm": {
       "value": 1,
       "source": "non clinique"
-    },
-    "obliqueLineBelowCrestMm": {
-      "value": 2,
-      "source": "non clinique, déduit de l'écart vestibulaire du cas, à confirmer par Binya"
     }
   }
 }

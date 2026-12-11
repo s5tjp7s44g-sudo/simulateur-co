@@ -767,9 +767,13 @@ export function generateProceduralCase(
     marginAboveCejMm: num(ST, 'marginAboveCej37Mm'),
     distalX38: crownSupport([1, 0, 0])[0],
     crestY: crest,
+    axis38Z: t38.cej[2],
+    crownHalfWidth38: t38.crownRadii[2],
+    buccalBoneZ: buccalSurfaceZ,
     extentBelowCrestMm: num(ST, 'extentBelowCrestMm'),
     hingeBandMm: num(FL, 'hingeBandMm'),
-    obliqueLineBelowCrestMm: num(FL, 'obliqueLineBelowCrestMm'),
+    softThicknessMm: softT,
+    distalIncisionRangeMm: arr<[number, number]>(FL, 'distalIncisionMm'),
     distalIncisionMm: (([lo, hi]) => (lo + hi) / 2)(arr<[number, number]>(FL, 'distalIncisionMm')),
   });
 
