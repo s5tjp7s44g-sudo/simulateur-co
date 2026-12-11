@@ -5,6 +5,15 @@ type SimPointer = {
   pointerForTip: (p: [number, number, number]) => [number, number];
 };
 
+/**
+ * M3: the gingiva is in place and stops the bur and the elevators until the flap is raised.
+ * The tests of the later steps raise it at once (reference incision, elevation, retractor).
+ */
+const liftFlap = (page: import('@playwright/test').Page) =>
+  page.evaluate(() =>
+    (window as unknown as { simDebug: { liftFlap: () => void } }).simDebug.liftFlap(),
+  );
+
 test('la page charge le cas et affiche la scène sans erreur', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -78,6 +87,7 @@ test('fraisage : retire du volume, sans commande ni erreur d’irrigation', asyn
     null,
     { timeout: 60_000 },
   );
+  await liftFlap(page);
   await page.locator('[data-tool="ball-2.3"]').click();
   // No irrigation control any more: irrigation is always on (Binya, 8/12/2026).
   await expect(page.locator('#btn-irrigation')).toHaveCount(0);
@@ -132,6 +142,7 @@ test('fraisage : la fraise ne coupe qu’une seconde après la pose du contre-an
     null,
     { timeout: 60_000 },
   );
+  await liftFlap(page);
   await page.locator('[data-tool="ball-2.3"]').click();
   const [cx, cy] = await page.evaluate(() => {
     const d = (window as unknown as { simDebug: SimPointer }).simDebug;
@@ -282,6 +293,7 @@ test('joysticks tactiles : un doigt sur le champ déplace la fraise, angulation 
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await ready(page);
+  await liftFlap(page);
   const pad = page.locator('#joypad');
   // On by default on a touch screen; an option on a computer.
   if (!isMobile) await page.locator('#tg-joysticks').check();
@@ -352,6 +364,7 @@ test('joysticks : la fraise Zekrya s’enfonce seule et garde sa profondeur en s
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await ready(page);
+  await liftFlap(page);
   await page.locator('[data-tool="fissure"]').click();
   await expect(page.locator('[data-tool="fissure"]').first()).toContainText('Zekrya');
   await page.waitForFunction(() => (window as unknown as JoyBurDebug).simDebug.pose !== null);
@@ -396,6 +409,7 @@ test('joysticks : la fraise boule remonte à la surface quand on la décale', as
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await ready(page);
+  await liftFlap(page);
   await page.locator('[data-tool="ball-2.3"]').click();
   await page.waitForFunction(() => (window as unknown as BurDebug).simDebug.pose !== null);
   // The intact surface where the bur will be moved to (not drilled: the finger only steers).
@@ -441,6 +455,7 @@ test('fraisage : la tête du contre-angle qui bute change seule l’angulation d
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await ready(page);
+  await liftFlap(page);
   await page.locator('[data-tool="ball-2.3"]').click();
   await page.waitForFunction(() => (window as unknown as BurDebug).simDebug.pose !== null);
   type TiltDebug = { simDebug: { tools: { tiltAngle: number }; removedMm3: number } };
@@ -469,6 +484,7 @@ test('fraisage : la Zekrya garde son angulation quand la tête du contre-angle b
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await ready(page);
+  await liftFlap(page);
   await page.locator('[data-tool="fissure"]').click();
   await page.waitForFunction(() => (window as unknown as BurDebug).simDebug.pose !== null);
   type TiltDebug = {
@@ -509,6 +525,7 @@ test('M2a : inclinaison limitée par l’instrument, syndesmotome tourné dans l
     null,
     { timeout: 60_000 },
   );
+  await liftFlap(page);
   expect(await page.evaluate(() => (window as unknown as M2Debug).simDebug.fragments)).toBe(1);
   await page.locator('[data-tool="syndesmotome-straight"]').click();
   await expect(page.locator('[data-tool="syndesmotome-straight"]')).toHaveAttribute(
@@ -579,6 +596,7 @@ test('M2b : élévateur tourné sur la couronne intacte : pas inséré, pas de l
     null,
     { timeout: 60_000 },
   );
+  await liftFlap(page);
   await expect(page.locator('#btn-luxate')).toHaveCount(0);
   await page.locator('[data-tool="elevator-straight"]').click();
   const crown = await page.evaluate(() => {
@@ -627,6 +645,7 @@ test('M2c : davier sur la couronne non luxée : rien n’est extrait, pas d’er
     null,
     { timeout: 60_000 },
   );
+  await liftFlap(page);
   await page.locator('[data-tool="forceps-third-molar"]').click();
   await expect(page.locator('[data-tool="forceps-third-molar"]')).toHaveAttribute(
     'aria-pressed',
@@ -902,4 +921,209 @@ test('volet des erreurs : un encart rappelle les erreurs non simulées', async (
     'Ostéotomie excessive / risque de fracture mandibulaire',
   ])
     await expect(box).toContainText(name.replaceAll('’', "'"));
+});
+
+type Xyz = [number, number, number];
+type FlapDebug = {
+  simDebug: SimPointer & {
+    flap: {
+      lifted: number;
+      reflected: boolean;
+      retractor: 'buccal' | 'lingual' | null;
+      incision: Record<'intrasulcular' | 'crest' | 'release', string>;
+    };
+    removedMm3: number;
+    removedToothMm3: number;
+    errors: { id: string }[];
+    reminders: { id: string }[];
+  };
+};
+const flapState = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => {
+    const d = (window as unknown as FlapDebug).simDebug;
+    return {
+      ...d.flap,
+      removed: d.removedMm3,
+      tooth: d.removedToothMm3 ?? 0,
+      errors: d.errors.map((e) => e.id),
+      reminders: d.reminders.map((r) => r.id),
+    };
+  });
+/** Pointer (on the handle) that brings the tip in hand over the 38's CEJ centre + `d` (mm). */
+const aimAt38 = (page: import('@playwright/test').Page, d: Xyz) =>
+  page.evaluate((d) => {
+    const s = (window as unknown as { simDebug: SimPointer }).simDebug;
+    const c = s.caseInfo.landmarks.axis38.point;
+    return s.pointerForTip([c[0] + d[0], c[1] + d[1], c[2] + d[2]]);
+  }, d);
+/** Over the buccal bone of the 38 (case A: x ≈ 18, z ≈ 27.5), under the gingiva of the flap. */
+const BUCCAL_BONE_38: Xyz = [0, -4, 7];
+/** Over the lingual gingiva of the 38 (case A: z ≈ 15, the crest line is at z ≈ 22.6). */
+const LINGUAL_GUM_38: Xyz = [0, 3, -7];
+/**
+ * On the 38's crown, about 1 mm buccal of the lingual gingiva left in place (beyond the 3 mm
+ * strip): the Zekrya sinks from there towards the cervical plane, the gingiva beside its shank.
+ */
+const SECTION_38: Xyz = [1.5, 3, 0];
+const pressFor = async (page: import('@playwright/test').Page, at: number[], ms: number) => {
+  await page.mouse.move(at[0]!, at[1]!);
+  await page.waitForTimeout(200);
+  await page.mouse.down();
+  await page.waitForTimeout(ms);
+  await page.mouse.up();
+};
+
+test('M3 : la fraise ne coupe pas la gencive en place, rappel « Décollez d’abord le lambeau »', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await ready(page);
+  // The gingiva stays shown when an instrument is taken (no more simulated flap).
+  await page.locator('[data-tool="ball-2.3"]').click();
+  await expect(page.locator('#tg-soft')).toBeChecked();
+  await pressFor(page, await aimAt38(page, BUCCAL_BONE_38), 2000);
+  const s = await flapState(page);
+  expect(s.removed).toBe(0);
+  expect(s.reminders.filter((id) => id === 'LIFT_FLAP_FIRST')).toHaveLength(1);
+  await expect(page.getByText("Décollez d'abord le lambeau.")).toHaveCount(1);
+  expect(s.errors).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('M3 : incision, décollement et écarteur par le debug, puis la fraise coupe sans erreur', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await ready(page);
+  await liftFlap(page);
+  const s = await flapState(page);
+  expect(s.reflected).toBe(true);
+  expect(s.retractor).toBe('buccal');
+  expect(s.lifted).toBeGreaterThan(0);
+  expect(s.incision).toEqual({ intrasulcular: 'ok', crest: 'ok', release: 'ok' });
+  // The drilling of « fraisage : retire du volume ».
+  await page.locator('[data-tool="ball-2.3"]').click();
+  const [cx, cy] = await aimAt38(page, [1.5, 3, 0]);
+  await page.mouse.move(cx!, cy!);
+  await page.mouse.down();
+  for (let i = 0; i < 50; i++) {
+    await page.mouse.move(cx! + Math.sin(i / 3) * 12, cy! + Math.cos(i / 3) * 8);
+    await page.waitForTimeout(80);
+  }
+  await page.mouse.up();
+  const t = await flapState(page);
+  expect(t.removed).toBeGreaterThan(0);
+  // The circles may reach the lingual gingiva left in place beyond the 3 mm strip (case A:
+  // z < 19.6 over the 38's crown), which then stops the bur with its reminder: not an error.
+  expect(t.reminders).not.toContain('PLACE_RETRACTOR');
+  expect(t.errors).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('M3 : reprendre l’écarteur rabat le lambeau, la fraise est bloquée avec « Posez l’écarteur »', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await ready(page);
+  await liftFlap(page);
+  // The retractor taken back in hand (shortcut E): the flap falls back onto the bone.
+  await page.keyboard.press('E');
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { simDebug: { tools: { toolId: string } } }).simDebug.tools.toolId,
+    ),
+  ).toBe('minnesota');
+  let s = await flapState(page);
+  expect(s.reflected).toBe(false);
+  expect(s.retractor).toBeNull();
+  await page.locator('[data-tool="ball-2.3"]').click();
+  await pressFor(page, await aimAt38(page, BUCCAL_BONE_38), 2000);
+  s = await flapState(page);
+  expect(s.removed).toBe(0);
+  expect(s.reminders.filter((id) => id === 'PLACE_RETRACTOR')).toHaveLength(1);
+  expect(s.reminders).not.toContain('LIFT_FLAP_FIRST');
+  await expect(page.getByText("Posez l'écarteur.")).toHaveCount(1);
+  expect(s.errors).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('M3 : écarteur posé côté lingual → LINGUAL_RETRACTOR', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
+  await page.goto('/');
+  await ready(page);
+  // The tray lists the soft-tissue instruments first, under « Tissus mous ».
+  await expect(page.locator('#tray h3').first()).toHaveText('Tissus mous');
+  await page.locator('[data-tool="minnesota"]').click();
+  await pressFor(page, await aimAt38(page, LINGUAL_GUM_38), 500);
+  const s = await flapState(page);
+  expect(s.retractor).toBe('lingual');
+  expect(s.reflected).toBe(false);
+  expect(s.errors).toEqual(['LINGUAL_RETRACTOR']);
+});
+
+test('M3 : la Zekrya qui coupe la couronne n’est pas bloquée par la gencive linguale le long de sa tige', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await ready(page);
+  await liftFlap(page);
+  await page.locator('[data-tool="fissure"]').click();
+  // A section pass: pressed on the crown, the Zekrya sinks by itself as it cuts, swept a little.
+  const [cx, cy] = await aimAt38(page, SECTION_38);
+  await page.mouse.move(cx!, cy!);
+  await page.waitForTimeout(200);
+  await page.mouse.down();
+  for (let i = 0; i < 50; i++) {
+    await page.mouse.move(cx! + Math.sin(i / 4) * 4, cy!);
+    await page.waitForTimeout(80);
+  }
+  // Solid gingiva beside the shank (behind the working end's tip), where the bur stands now.
+  const besideShank = await page.evaluate(() => {
+    type S = {
+      pose: { tip: number[]; axis: number[] };
+      sample: (p: number[]) => { label: number; density: number } | null;
+    };
+    const d = (window as unknown as { simDebug: S }).simDebug;
+    const { tip: t, axis: a } = d.pose;
+    let best = Infinity;
+    for (let u = 1.5; u <= 11; u += 0.25)
+      for (let x = -2; x <= 2; x += 0.25)
+        for (let y = -2; y <= 2; y += 0.25)
+          for (let z = -2; z <= 2; z += 0.25) {
+            const r = Math.hypot(x, y, z);
+            if (r >= best) continue;
+            const q = d.sample([
+              t[0]! - a[0]! * u + x,
+              t[1]! - a[1]! * u + y,
+              t[2]! - a[2]! * u + z,
+            ]);
+            if (q && q.label === 10 && q.density > 127.5) best = r;
+          }
+    return best;
+  });
+  await page.mouse.up();
+  expect(besideShank).toBeLessThan(2);
+  const s = await flapState(page);
+  expect(s.tooth).toBeGreaterThan(0);
+  expect(s.reminders).not.toContain('LIFT_FLAP_FIRST');
+  expect(s.reminders).not.toContain('PLACE_RETRACTOR');
+  expect(s.errors).toEqual([]);
+  expect(errors).toEqual([]);
 });

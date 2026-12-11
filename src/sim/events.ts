@@ -45,6 +45,8 @@ export interface ReminderEvent {
   id: string;
   t: number;
   position: Vec3;
+  /** Fills the reminder's placeholder, if it has one (e.g. the segments of an incision). */
+  detail?: string;
 }
 
 /** Luxation with the straight elevator (M2b; no error detected). */

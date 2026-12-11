@@ -104,7 +104,8 @@ export class FlapState {
   /** Envelope's distal bound: max x over the reference crest and release + envelopeTolMm. */
   private readonly distalX: number;
   private readonly crestY: number;
-  private readonly crestDir: Vec3;
+  /** Unit mesio-distal direction of the flap in the xz plane (hinges run along it). */
+  private readonly flapDir: Vec3;
   /** y of the lowest voxel row at or above hingeY. */
   private readonly hingeRowY: number;
   private readonly spacing: number;
@@ -125,15 +126,18 @@ export class FlapState {
     this.p = p;
     const c = ref.crest;
     const first = c[0] ?? [0, 0, 0];
-    const last = c[c.length - 1] ?? first;
     this.crestX0 = first[0];
     let maxX = -Infinity;
     for (const q of [...c, ...ref.release]) if (q[0] > maxX) maxX = q[0];
-    this.distalX = (maxX === -Infinity ? this.crestX0 : maxX) + p.envelopeTolMm;
+    if (maxX === -Infinity) maxX = this.crestX0;
+    this.distalX = maxX + p.envelopeTolMm;
     this.crestY = c.length > 0 ? c.reduce((s, q) => s + q[1], 0) / c.length : 0;
-    const d: Vec3 = [last[0] - first[0], 0, last[2] - first[2]];
+    // Mesio-distal line of the flap (its hinge runs along it): from the crest line's z at the
+    // mesial end to its z at the distal end. Not the crest alone: in a short crest that turns
+    // lingually behind the 37, it runs mostly bucco-lingually.
+    const d: Vec3 = [maxX - ref.mesialX, 0, crestZAt(ref, maxX) - crestZAt(ref, ref.mesialX)];
     const l = Math.hypot(d[0], d[2]);
-    this.crestDir = l > 1e-9 ? [d[0] / l, 0, d[2] / l] : [1, 0, 0];
+    this.flapDir = l > 1e-9 ? [d[0] / l, 0, d[2] / l] : [1, 0, 0];
     this.spacing = vol.spacing;
     this.originY = vol.origin[1];
     this.hingeRowY =
@@ -406,7 +410,7 @@ export class FlapState {
       const xMid = part.origin[0] + ((part.dims[0] - 1) * h) / 2;
       buccal.hinge = {
         point: [xMid, this.ref.hingeY, vol.origin[2] + maxK * h],
-        dir: [...this.crestDir],
+        dir: [...this.flapDir],
       };
     }
     if (strip) {
@@ -417,7 +421,7 @@ export class FlapState {
       const top = part.origin[1] + (part.dims[1] - 1) * h + h / 2;
       strip.hinge = {
         point: [xMid, top, crestZAt(this.ref, xMid) - this.p.stripMm],
-        dir: [-this.crestDir[0], -this.crestDir[1], -this.crestDir[2]],
+        dir: [-this.flapDir[0], -this.flapDir[1], -this.flapDir[2]],
       };
     }
     return { buccal, strip };

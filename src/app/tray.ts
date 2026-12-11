@@ -1,6 +1,6 @@
 import errorsJson from '../../content/errors.json';
 import ui from '../../content/ui.json';
-import { BURS, ELEVATORS, FORCEPS, HANDPIECES, type ToolState } from '../tools/ToolState';
+import { BURS, ELEVATORS, FORCEPS, HANDPIECES, SOFT_TOOLS, type ToolState } from '../tools/ToolState';
 import type { ErrorRecord } from '../sim/events';
 
 export interface TrayCallbacks {
@@ -29,7 +29,6 @@ export class Tray {
   private hpButtons = new Map<string, HTMLButtonElement>();
   private forceInput: HTMLInputElement;
   private forceValue: HTMLElement;
-  private note: HTMLElement;
   private tiltBtn: HTMLButtonElement;
   private tiltValue: HTMLElement;
   private fragmentsLine: HTMLElement;
@@ -48,8 +47,10 @@ export class Tray {
     const tray = el('nav', { class: 'tray', id: 'tray', 'aria-label': ui.tray.title });
     this.nav = tray;
     tray.append(el('h2', {}, ui.tray.title));
-    const burs = el('div', { class: 'group', role: 'group', 'aria-label': ui.tray.title });
-    const mk = (id: string | null, label: string, key: string) => {
+    // Soft-tissue instruments first (M3): the flap comes before the drilling.
+    const soft = el('div', { class: 'group', role: 'group', 'aria-label': ui.tray.softTissue });
+    const burs = el('div', { class: 'group', role: 'group', 'aria-label': ui.tray.rotary });
+    const mk = (id: string | null, label: string, key: string, group = burs) => {
       const b = el('button', {
         class: 'btn tool',
         'data-tool': id ?? 'none',
@@ -59,13 +60,15 @@ export class Tray {
       b.append(el('kbd', {}, key), el('span', {}, label));
       b.addEventListener('click', () => cb.onBur(id));
       this.burButtons.set(id ?? 'none', b);
-      burs.append(b);
+      group.append(b);
     };
-    mk(null, ui.tray.navigation, '0');
+    const nav = el('div', { class: 'group', role: 'group', 'aria-label': ui.tray.navigation });
+    mk(null, ui.tray.navigation, '0', nav);
+    for (const t of SOFT_TOOLS) mk(t.id, t.name, t.shortcut.toUpperCase(), soft);
     for (const b of BURS) mk(b.id, b.name, b.shortcut);
     for (const e of ELEVATORS) mk(e.id, e.name, e.shortcut);
     for (const f of FORCEPS) mk(f.id, f.name, f.shortcut);
-    tray.append(burs);
+    tray.append(nav, el('h3', {}, ui.tray.softTissue), soft, el('h3', {}, ui.tray.rotary), burs);
 
     // Instrument tilt (Spec §7: key A + drag, or "Incliner" button + drag on touch screens).
     const tilt = el('div', { class: 'group tilt', role: 'group', 'aria-label': ui.tray.tilt });
@@ -116,8 +119,7 @@ export class Tray {
     this.removed = el('p', { class: 'removed', 'aria-live': 'off' });
     this.fragmentsLine = el('p', { class: 'removed', id: 'fragments' });
     this.elevatorLine = el('p', { class: 'removed', id: 'elevator-turn', hidden: '' });
-    this.note = el('p', { class: 'note', hidden: '' }, ui.tray.flapNote);
-    tray.append(this.removed, this.fragmentsLine, this.elevatorLine, this.note);
+    tray.append(this.removed, this.fragmentsLine, this.elevatorLine);
 
     const log = el('section', { class: 'errors', 'aria-label': ui.errorsPanel.title });
     log.append(el('h2', {}, ui.errorsPanel.title));
@@ -155,7 +157,6 @@ export class Tray {
       b.setAttribute('aria-pressed', String(s.handpieceId === id));
     this.forceInput.value = String(Math.round(s.force * 100));
     this.forceValue.textContent = `${Math.round(s.force * 100)} %`;
-    this.note.hidden = s.toolId === null;
     this.tiltBtn.setAttribute('aria-pressed', String(this.tiltLatched));
     this.tiltValue.textContent = `${ui.tray.tiltValue} : ${Math.round((s.tiltAngle * 180) / Math.PI)}°`;
   }
@@ -188,7 +189,7 @@ export class Tray {
   }
 
   /** Teaching reminder: a toast only, not listed with the errors. */
-  addReminder(id: string): void {
+  addReminder(id: string, detail?: string): void {
     if (id === 'LUXATION_RISKS') {
       // Longer list: kept on screen longer.
       const toast = el('div', { class: 'toast reminder', 'data-reminder': id });
@@ -199,13 +200,16 @@ export class Tray {
       setTimeout(() => toast.remove(), 15000);
       return;
     }
-    const keys: Record<string, string> = {
-      WRONG_BUR: 'wrongBur',
-      WRONG_FORCEPS: 'wrongForceps',
-      REST_POINT: 'restPoint',
+    const R = ui.reminders;
+    const texts: Record<string, string> = {
+      WRONG_BUR: R.wrongBur,
+      WRONG_FORCEPS: R.wrongForceps,
+      REST_POINT: R.restPoint,
+      LIFT_FLAP_FIRST: R.liftFlapFirst,
+      PLACE_RETRACTOR: R.placeRetractor,
+      INCISION_INCOMPLETE: R.incisionIncomplete.replace('{segments}', detail ?? ''),
     };
-    const key = keys[id] ?? id;
-    const text = (ui.reminders as unknown as Record<string, string>)[key];
+    const text = texts[id];
     if (!text) return;
     const toast = el('div', { class: 'toast reminder', 'data-reminder': id });
     toast.append(el('strong', {}, `${ui.reminders.title} : ${text}`));

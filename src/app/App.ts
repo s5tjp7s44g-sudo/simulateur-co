@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import tuning from '../../content/tuning.json';
 import ui from '../../content/ui.json';
 import errorsJson from '../../content/errors.json';
+import caseJson from '../../content/case-procedural.json';
 import { loadCase, type CaseInfo, type Vec3, type VolumeData } from '../anatomy/caseFormat';
 import { VoxelVolume } from '../anatomy/VoxelVolume';
 import { BONE_TISSUE, HARD_TISSUE, TOOTH38_TISSUE } from '../sim/drilling';
@@ -15,6 +16,11 @@ import { BurRenderer } from '../render/BurRenderer';
 import { ElevatorRenderer } from '../render/ElevatorRenderer';
 import { ForcepsRenderer } from '../render/ForcepsRenderer';
 import { HandpieceRenderer } from '../render/HandpieceRenderer';
+import { SoftToolRenderer } from '../render/SoftToolRenderer';
+import { FlapRenderer } from '../render/FlapRenderer';
+import { SoftTissue } from './softTissue';
+import { inLingualNerve } from '../sim/softTissueChecks';
+import type { SegmentId, SegmentStatus } from '../sim/incision';
 import { FixedStepLoop } from './FixedStepLoop';
 import { Ui } from './ui';
 import { Tray } from './tray';
@@ -42,6 +48,7 @@ import { instrumentClear, nearestFreeTilt, stepTilt } from '../sim/autoTilt';
 import { shankRadius, type BurPose } from '../sim/bur';
 import {
   EventBus,
+  type ContactStepEvent,
   type ErrorRecord,
   type FractureEvent,
   type LuxationEvent,
@@ -66,7 +73,7 @@ import { meshChunk, MesherScratch } from '../meshing/mesher';
 import { CHUNK_SIZE } from '../anatomy/VoxelVolume';
 import { RuleEngine, type ErrorDef } from '../rules/RuleEngine';
 import { Reminders } from '../rules/Reminders';
-import { BURS, ELEVATORS, FORCEPS, ToolState } from '../tools/ToolState';
+import { BURS, ELEVATORS, FORCEPS, SOFT_TOOLS, ToolState } from '../tools/ToolState';
 import { bladeFit, headStop, instrumentFrame, mesialOf } from '../tools/instrumentPose';
 import demoJson from '../../content/demo.json';
 import { DemoBar } from './demoBar';
@@ -74,6 +81,8 @@ import { type DemoInputs, DemoPlayer, type DemoHost, type DemoState } from '../d
 import type { DemoContent } from '../demo/types';
 
 const SIM_DT = 1 / 60;
+/** Ray-march table that stops at every solid voxel, gingiva included (soft-tissue instruments). */
+const IGNORE_NONE = new Uint8Array(256);
 const ALL_GROUPS = Array.from({ length: RENDER_GROUP_COUNT }, (_, i) => i);
 
 /** Exposed on window for smoke tests and debugging. */
@@ -166,6 +175,18 @@ export interface AppDebug {
     /** Passes planned for the current step. */
     plan(): { points: { tip: Vec3; axis: Vec3 }[] }[];
   };
+  /** The flap (M3): voxels lifted, reflected or in place, the retractor, the cuts' grade. */
+  flap?: {
+    lifted: number;
+    reflected: boolean;
+    retractor: 'buccal' | 'lingual' | null;
+    incision: Record<SegmentId, SegmentStatus>;
+  };
+  /**
+   * E2e and demo skip: reference incision, full elevation, retractor placed buccally. Returns
+   * what it did (voxels opened by the cuts, lifted, torn), or null without a reference flap.
+   */
+  liftFlap?: () => { opened: number; lifted: number; torn: number } | null;
 }
 
 /** A luxated part of the 38, out of the volume and drawn on its own. */
@@ -196,6 +217,25 @@ export class App {
   private elevatorRenderer = new ElevatorRenderer();
   private forcepsRenderer = new ForcepsRenderer();
   private handpieceRenderer = new HandpieceRenderer();
+  /** Soft-tissue instrument in hand, and the retractor left on the field. */
+  private softRenderer = new SoftToolRenderer();
+  private retractorRenderer = new SoftToolRenderer();
+  /** The lifted gingiva, drawn turned about its hinges. */
+  private flapRenderer: FlapRenderer;
+  /** Scalpel, Molt, retractor and the flap (M3); null for a case without a reference flap. */
+  private soft: SoftTissue | null = null;
+  /** Scalpel: where the blade was at the last step of this stroke. */
+  private cutFrom: Vec3 | null = null;
+  /** A soft-tissue instrument is pressed (the retractor is placed at the start of a press). */
+  private softPressed = false;
+  /** Width direction of the soft-tissue instrument drawn, and of the placed retractor. */
+  private softWidthDir: Vec3 | null = null;
+  private retractorWidthDir: Vec3 | null = null;
+  /** Gingiva in place stopped the instrument during this press: its reminder was shown. */
+  private gingivaReminded = false;
+  /** Version of the flap's pieces drawn, and when they were last meshed (ms). */
+  private flapDrawn = -1;
+  private flapMeshedAt = -Infinity;
   private landmarks: THREE.Group | null = null;
   private ui: Ui;
   private tray: Tray;
@@ -345,7 +385,12 @@ export class App {
       this.forcepsRenderer.root,
       this.blockMarker,
       this.handpieceRenderer.root,
+      this.softRenderer.root,
+      this.retractorRenderer.root,
     );
+    this.flapRenderer = new FlapRenderer((m, g) => this.volumeRenderer.buildMesh(m, g));
+    // In the gingiva's group: the « Gencive » options show, hide or fade it with the rest.
+    (this.volumeRenderer.groups[RenderGroup.SoftTissue] as THREE.Group).add(this.flapRenderer.root);
 
     const d = tuning.drilling;
     this.drillParams = {
@@ -404,6 +449,16 @@ export class App {
         }
       }
       this.fragmentsDirty = true;
+    };
+    this.debug.liftFlap = () => {
+      if (!this.soft || !this.vol) return null;
+      // Whatever is in hand is put down first (a Molt held, a retractor being placed).
+      this.markSoftDirty(this.soft.releaseMolt(this.vol));
+      const r = this.soft.liftReference(this.vol);
+      this.markSoftDirty(r.changed);
+      this.retractorWidthDir = this.flapWidthDir();
+      this.updateFlapDebug();
+      return { opened: r.opened, lifted: r.lifted, torn: r.torn };
     };
     this.debug.pullDir = (dx, dy) =>
       this.pose ? this.pullDirection(this.handleOf(this.pose.axis), dx, dy) : null;
@@ -549,7 +604,7 @@ export class App {
     });
     this.tray.setRemoved(0);
     this.bus.on('error', (r) => this.tray.addError(r));
-    this.bus.on('reminder', (r) => this.tray.addReminder(r.id));
+    this.bus.on('reminder', (r) => this.tray.addReminder(r.id, r.detail));
 
     const rot = tuning.input.rotateRadPerPx.value;
     const tiltK = tuning.input.tiltRadPerPx.value;
@@ -623,7 +678,11 @@ export class App {
         this.syncTiltMode();
       }
       if (e.key === '0') this.selectTool(null);
-      const tool = [...BURS, ...ELEVATORS, ...FORCEPS].find((b) => b.shortcut === e.key);
+      // Letters in either case (the soft-tissue instruments: b, d, e).
+      const key = e.key.toLowerCase();
+      const tool = [...SOFT_TOOLS, ...BURS, ...ELEVATORS, ...FORCEPS].find(
+        (b) => b.shortcut === key,
+      );
       if (tool) this.selectTool(tool.id);
     });
     const releaseTiltKey = () => {
@@ -670,6 +729,27 @@ export class App {
         Math.round(tuning.section.minFragmentMm3.value / vol.spacing ** 3),
       );
       this.updateFragments();
+      // The gingiva is in place (M3): incised, elevated and held off with the instruments.
+      const ref = info.landmarks.flap;
+      if (ref) {
+        const F = tuning.flap;
+        const scalpel = SOFT_TOOLS.find((t) => t.role === 'incision');
+        const molt = SOFT_TOOLS.find((t) => t.role === 'elevation');
+        this.soft = new SoftTissue(vol, ref, {
+          cut: {
+            halfWidthMm: (scalpel?.workingWidthMm ?? 0.5) / 2,
+            // Non-clinical: full thickness and a millimetre more, so every cut goes through.
+            depthMm: caseJson.softTissue.thicknessMm.value + 1,
+          },
+          reachMm: (molt?.workingWidthMm ?? 8) / 2,
+          stripMm: caseJson.flap.distalLingualStripMm.value,
+          envelopeTolMm: F.envelopeTolMm.value,
+          incisionTolMm: F.incisionTolMm.value,
+          coverFraction: F.segmentCoverFraction.value,
+          lingualMarginMm: caseJson.flap.lingualIncisionMarginMm.value,
+        });
+        this.updateFlapDebug();
+      }
 
       this.landmarks = buildLandmarks(info.landmarks);
       this.landmarks.visible = false;
@@ -939,7 +1019,7 @@ export class App {
       ? null
       : t.bur
         ? 'bur'
-        : t.elevator
+        : t.elevator || t.softTool
           ? 'blade'
           : t.forceps
             ? 'forceps'
@@ -1115,10 +1195,33 @@ export class App {
     this.hold = null;
     this.burDrawn = null;
     this.burPressedAt = null;
+    this.cutFrom = null;
+    this.softPressed = false;
+    this.gingivaReminded = false;
     this.input.toolActive = id !== null;
-    if (id !== null) {
-      // M1: the flap is simulated: hide the gingiva (soft tissue arrives in M3).
-      this.ui.setSoftTissueHidden();
+    const soft = this.soft;
+    const vol = this.vol;
+    if (soft && vol) {
+      // The Molt put down: the flap falls back unless the retractor holds it.
+      this.markSoftDirty(soft.releaseMolt(vol));
+      const role = this.tools.softTool?.role;
+      // The retractor taken back in hand: the flap falls back until it is placed again.
+      if (role === 'retraction') this.markSoftDirty(soft.pickUpRetractor(vol));
+      if (role === 'elevation') {
+        const st = soft.incision(vol);
+        const names = ui.reminders.segmentNames;
+        const missing = (Object.keys(st) as SegmentId[])
+          .filter((k) => st[k] !== 'ok')
+          .map((k) => names[k]);
+        if (missing.length > 0)
+          this.reminders.record(
+            'INCISION_INCOMPLETE',
+            this.simTime,
+            this.debug.caseInfo?.landmarks.axis38.point ?? [0, 0, 0],
+            missing.join(', '),
+          );
+      }
+      this.updateFlapDebug();
     }
     this.updateJoypad();
     if (
@@ -1146,6 +1249,146 @@ export class App {
     this.tray.setFragments(n, k, this.extracted);
     this.fragmentsDirty = false;
     this.fragmentsT = performance.now();
+  }
+
+  /** Volume edited by a soft-tissue gesture: remesh the gingiva there. */
+  private markSoftDirty(box: VoxelBox | null): void {
+    if (!box) return;
+    this.dirtyBox = unionBox(this.dirtyBox, box);
+    this.dirtyGroups.add(RenderGroup.SoftTissue);
+    this.volEdits++;
+  }
+
+  /** The flap as the debug object shows it. */
+  private updateFlapDebug(): void {
+    const soft = this.soft;
+    if (!soft || !this.vol) return;
+    this.debug.flap = {
+      lifted: soft.lifted,
+      reflected: soft.flap.reflected,
+      retractor: soft.retractor?.side ?? null,
+      incision: soft.incision(this.vol),
+    };
+  }
+
+  /** The camera's right, made perpendicular to `axis` (width of a flat instrument). */
+  private screenAcross(axis: Vec3): Vec3 {
+    const m = this.camera3.matrixWorld.elements;
+    const r: Vec3 = [m[0] as number, m[1] as number, m[2] as number];
+    const k = r[0] * axis[0] + r[1] * axis[1] + r[2] * axis[2];
+    const v: Vec3 = [r[0] - k * axis[0], r[1] - k * axis[1], r[2] - k * axis[2]];
+    const l = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  }
+
+  /** Mesio-distal direction of the reference flap (the retractor's blade lies along it). */
+  private flapWidthDir(): Vec3 | null {
+    const ref = this.soft?.ref;
+    const a = ref?.intrasulcular[0];
+    const b = ref?.release[ref.release.length - 1];
+    if (!a || !b) return null;
+    const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+    return [(b[0] - a[0]) / l, 0, (b[2] - a[2]) / l];
+  }
+
+  /**
+   * Scalpel, Molt or retractor (M3), one simulation step. Pressed and dragged on the field, as
+   * for the bur: the scalpel cuts along the way, the Molt elevates where it goes (the flap is
+   * reflected while it is held), the retractor is placed where the press begins.
+   */
+  private softStep(): void {
+    const tool = this.tools.softTool;
+    const vol = this.vol;
+    const soft = this.soft;
+    const pose = this.computePose();
+    this.pose = pose;
+    if (!tool || !vol || !soft) return;
+    if (!this.pointer.pressed || !pose) {
+      // Lifted off the field: the Molt lets the flap fall back unless the retractor holds it.
+      if (tool.role === 'elevation') {
+        const box = soft.releaseMolt(vol);
+        this.markSoftDirty(box);
+        if (box) this.updateFlapDebug();
+      }
+      if (tool.role === 'incision' && this.cutFrom) this.updateFlapDebug();
+      this.cutFrom = null;
+      this.softPressed = false;
+      this.rules.idle(this.simTime);
+      return;
+    }
+    const start = !this.softPressed;
+    this.softPressed = true;
+    const ev: ContactStepEvent = {
+      t: this.simTime,
+      position: pose.tip,
+      toolId: tool.id,
+      lingualNerve: this.inNerve([pose.tip]),
+      lingualIncision: false,
+      lingualRetractor: false,
+      flapTear: false,
+    };
+    if (tool.role === 'incision') {
+      // Into the tissue along the line of sight: the blade cuts what is seen under it.
+      const into = this.demo
+        ? this.fromCamera(pose.tip)
+        : this.viewRay(this.pointer.x, this.pointer.y).dir;
+      const r = soft.cut(vol, this.cutFrom ?? pose.tip, pose.tip, into);
+      this.cutFrom = pose.tip;
+      this.markSoftDirty(r.changed);
+      ev.lingualIncision = r.lingual;
+    } else if (tool.role === 'elevation') {
+      const r = soft.elevate(vol, pose.tip);
+      this.markSoftDirty(r.changed);
+      ev.flapTear = r.torn > 0;
+      if (r.lifted > 0 || r.torn > 0 || start) this.updateFlapDebug();
+    } else if (start) {
+      const r = soft.placeRetractor(vol, pose.tip, pose.axis);
+      this.retractorWidthDir = this.softWidthDir;
+      this.markSoftDirty(r.changed);
+      this.updateFlapDebug();
+    }
+    if (tool.role === 'retraction') ev.lingualRetractor = !!soft.retractor?.underLingual;
+    this.bus.emit('contactStep', ev);
+    this.rules.onContactStep(ev);
+  }
+
+  /** Any of the points in the lingual nerve's tube (M3: every instrument is checked). */
+  private inNerve(points: Vec3[]): boolean {
+    const nerve = this.debug.caseInfo?.landmarks.lingualNerve;
+    return !!nerve && inLingualNerve(nerve, points);
+  }
+
+  /** Contact of a bur, elevator or forceps pressed at `tip`: the lingual nerve test only. */
+  private contactStep(points: Vec3[]): void {
+    const tool = this.tools.toolId;
+    if (!tool || !points[0]) return;
+    const ev: ContactStepEvent = {
+      t: this.simTime,
+      position: points[0],
+      toolId: tool,
+      lingualNerve: this.inNerve(points),
+      lingualIncision: false,
+      lingualRetractor: false,
+      flapTear: false,
+    };
+    this.bus.emit('contactStep', ev);
+    this.rules.onContactStep(ev);
+  }
+
+  /**
+   * Gingiva in place within `radiusMm` of `tip` stops the instrument: true then, with its
+   * reminder shown once per press (« Posez l'écarteur » if that gingiva was lifted, else
+   * « Décollez d'abord le lambeau »).
+   */
+  private gingivaStops(tip: Vec3, radiusMm: number): boolean {
+    if (!this.soft || !this.vol) return false;
+    const r = this.soft.blockedAt(this.vol, tip, radiusMm);
+    if (!r) return false;
+    if (!this.gingivaReminded) {
+      this.gingivaReminded = true;
+      this.reminders.record(r, this.simTime, tip);
+    }
+    return true;
   }
 
   /**
@@ -1296,7 +1539,12 @@ export class App {
       ray.origin[2] + v[2] - k * ray.dir[2],
     ];
     // The forceps beaks go into the virtual ligament space round a root (questions 69, 70).
-    const ignore = this.tools.forceps ? IGNORE_LIGAMENT : IGNORE_SOFT_TISSUE;
+    // The soft-tissue instruments work on the gingiva: the ray stops at it (M3).
+    const ignore = this.tools.softTool
+      ? IGNORE_NONE
+      : this.tools.forceps
+        ? IGNORE_LIGAMENT
+        : IGNORE_SOFT_TISSUE;
     const hit = raycastVolume(this.vol, o, ray.dir, 500, ignore);
     if (!hit) return null;
     const tip = axialEntry(this.vol, hit.point, axis, tuning.section.axialBackMm.value, 40, ignore);
@@ -1363,6 +1611,14 @@ export class App {
     const elev = this.tools.elevator;
     let tip: Vec3;
     this.bladeDir = null;
+    if (this.tools.softTool) {
+      // Scalpel, Molt, retractor: the tip follows the pointer over the gingiva (or what is under
+      // it where it is cut or lifted), pressed or not; their width lies across the screen.
+      this.hold = null;
+      this.handleDir = frame.handle;
+      this.softWidthDir = this.screenAcross(axis);
+      return { tip: tipBase, axis };
+    }
     if (elev) {
       const m = this.camera3.matrixWorld.elements;
       const right: Vec3 = [m[0] as number, m[1] as number, m[2] as number];
@@ -1573,6 +1829,10 @@ export class App {
       this.rules.idle(this.simTime);
       return;
     }
+    if (this.tools.softTool) {
+      this.softStep();
+      return;
+    }
     if (this.tools.elevator) {
       this.elevatorStep();
       this.rules.idle(this.simTime);
@@ -1593,6 +1853,7 @@ export class App {
       } else this.pose = null;
       this.burDrawn = null;
       this.burPressedAt = null;
+      this.gingivaReminded = false;
       this.cutting = false;
       this.autoTilted = false;
       this.autoTiltNoteUntil = -Infinity;
@@ -1628,7 +1889,19 @@ export class App {
         this.reminders.record('REST_POINT', this.simTime, this.pose.tip);
       }
     }
+    // The lingual nerve (M3): at the tip, and at the working part's centre.
+    const half = bur.shape.kind === 'ball' ? bur.shape.radius : bur.shape.length / 2;
+    const tip = this.pose.tip;
+    const ax = this.pose.axis;
+    this.contactStep([tip, [tip[0] - ax[0] * half, tip[1] - ax[1] * half, tip[2] - ax[2] * half]]);
     if (this.simTime - this.burPressedAt < tuning.drilling.startDelayS.value) {
+      this.rules.idle(this.simTime);
+      return;
+    }
+    // Gingiva in place at the tip (not along the shank): nothing is cut (M3).
+    if (this.gingivaStops(tip, bur.shape.radius)) {
+      this.cutting = false;
+      if (this.joyOn) this.joypad.setCutting(false);
       this.rules.idle(this.simTime);
       return;
     }
@@ -1695,6 +1968,7 @@ export class App {
   private elevatorStep(): void {
     if (!this.pointer.pressed) {
       this.elevator = null;
+      this.gingivaReminded = false;
       this.pose = this.computePose();
       return;
     }
@@ -1719,9 +1993,13 @@ export class App {
     e.turnDeg = Math.max(-90, Math.min(90, turn));
     this.pose = { tip: e.tip, axis: e.axis };
     this.bladeDir = e.bladeDir;
+    this.contactStep([e.tip]);
     if (!e.attempted && Math.abs(e.turnDeg) >= S.fractureTurnDeg.value) {
       e.attempted = true;
-      if (this.tools.elevator?.role === 'luxation') this.attemptLuxation(e.tip, e.axis);
+      // Gingiva in place at the blade: it neither splits nor luxates (M3).
+      const blade = this.tools.elevator;
+      if (blade && this.gingivaStops(e.tip, blade.bladeWidthMm / 2)) return;
+      if (blade?.role === 'luxation') this.attemptLuxation(e.tip, e.axis);
       else this.attemptFracture(e.tip);
     }
   }
@@ -1760,6 +2038,7 @@ export class App {
     }
     const h = this.forcepsHold;
     this.pose = { tip: h.tip, axis: h.axis };
+    this.contactStep([h.tip]);
     const pulled = this.demo
       ? this.script?.pull
         ? Infinity
@@ -1902,6 +2181,39 @@ export class App {
     this.bus.emit('fracture', ev);
   }
 
+  /** The soft-tissue instrument in hand, the retractor left on the field, the lifted flap. */
+  private drawSoftTissue(): void {
+    const st = this.tools.softTool;
+    this.softRenderer.update(
+      st,
+      this.pose?.tip ?? null,
+      this.pose?.axis ?? null,
+      this.softWidthDir,
+      this.pointer.pressed,
+    );
+    const soft = this.soft;
+    const placed = soft?.retractor ?? null;
+    this.retractorRenderer.update(
+      placed ? (SOFT_TOOLS.find((t) => t.role === 'retraction') ?? null) : null,
+      placed?.tip ?? null,
+      placed?.axis ?? null,
+      this.retractorWidthDir,
+      false,
+    );
+    if (!soft || !this.vol) return;
+    // The pieces are meshed again only when the lifted voxels or the reflection changed, at
+    // most every remeshMs (~11 ms each time on the full case).
+    const now = performance.now();
+    if (soft.version !== this.flapDrawn && now - this.flapMeshedAt >= tuning.flap.remeshMs.value) {
+      this.flapDrawn = soft.version;
+      this.flapMeshedAt = now;
+      this.flapRenderer.setPieces(soft.flap.pieces(this.vol));
+    }
+    const F = tuning.flap;
+    const order = (this.volumeRenderer.groups[RenderGroup.SoftTissue] as THREE.Group).renderOrder;
+    this.flapRenderer.update(soft.buccalAngle(F.reflectDeg.value), F.stripReflectDeg.value, order);
+  }
+
   /** Send edited voxels to the workers and remesh the affected chunks (one job at a time). */
   private flushRemesh(): void {
     if (this.meshing || !this.debug.ready || !this.dirtyBox || !this.vol || !this.pool) return;
@@ -1998,6 +2310,7 @@ export class App {
       ((this.elevator?.turnDeg ?? 0) * Math.PI) / 180,
       this.elevator !== null,
     );
+    this.drawSoftTissue();
     this.debug.elevatorTurnDeg = this.elevator ? this.elevator.turnDeg : null;
     this.debug.bladeDir = this.bladeDir;
     this.debug.pose = this.pose;

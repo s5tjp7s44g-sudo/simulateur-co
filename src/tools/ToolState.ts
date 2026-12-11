@@ -150,7 +150,7 @@ export const FORCEPS: ForcepsDef[] = toolsJson.forceps.map((f) => ({
 
 /** Current instrument settings chosen by the student. */
 export class ToolState {
-  /** Selected instrument (bur, elevator or forceps id); null = navigation. */
+  /** Selected instrument (bur, elevator, soft-tissue instrument or forceps id); null = navigation. */
   toolId: string | null = null;
   handpieceId: string = toolsJson.defaultHandpiece;
   /** Always on: no irrigation control any more (Binya, 8/12/2026). */
@@ -185,7 +185,7 @@ export class ToolState {
 
   /** Tilt limit of the current instrument (rad). */
   get maxTilt(): number {
-    return (this.elevator ?? this.forceps ?? this.handpiece).maxTilt;
+    return (this.elevator ?? this.softTool ?? this.forceps ?? this.handpiece).maxTilt;
   }
 
   /**
@@ -202,7 +202,10 @@ export class ToolState {
    * slightly inclined so that its tip is not hidden under the pointer.
    */
   get defaultTilt(): number {
-    return Math.min(this.maxTilt, (this.elevator ?? this.forceps ?? this.handpiece).defaultTilt);
+    return Math.min(
+      this.maxTilt,
+      (this.elevator ?? this.softTool ?? this.forceps ?? this.handpiece).defaultTilt,
+    );
   }
 
   /** Back to the default tilt ("Redresser"). */
@@ -224,6 +227,17 @@ export class ToolState {
         handle: 'axial',
         handleRiseRad: 0,
         gripMm: e.gripMm,
+        headRadiusMm: 0,
+      };
+    const t = this.softTool;
+    if (t)
+      return {
+        // Held at the neck of the working end: with the long drawn shaft, the pointer would be
+        // off the screen for the near side of the field.
+        reachMm: t.bladeLengthMm,
+        handle: 'axial',
+        handleRiseRad: 0,
+        gripMm: t.gripMm,
         headRadiusMm: 0,
       };
     const f = this.forceps;

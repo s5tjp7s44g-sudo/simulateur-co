@@ -1,0 +1,287 @@
+/**
+ * Soft-tissue gestures (M3), without WebGL: the scalpel's cuts, the Molt's elevation, the
+ * Minnesota retractor that holds the flap, and the gingiva that stops the bur and the elevators
+ * while it is in place. The App feeds the instrument's tip and draws the result.
+ */
+import type { FlapLandmarks, Vec3 } from '../anatomy/caseFormat';
+import { Label } from '../anatomy/labels';
+import type { VoxelVolume } from '../anatomy/VoxelVolume';
+import { unionBox, type VoxelBox } from '../sim/drilling';
+import { FlapState, type ElevateResult } from '../sim/flap';
+import {
+  crestZAt,
+  evaluateIncision,
+  incise,
+  incisionGoesLingual,
+  type IncisionParams,
+  type SegmentId,
+  type SegmentStatus,
+} from '../sim/incision';
+import { gingivaAtTip, retractorIsLingual } from '../sim/softTissueChecks';
+
+const SOLID = 127.5;
+const DOWN: Vec3 = [0, -1, 0];
+/** How far the retractor's edge is pressed into the tissue it rests on (non-clinical). */
+const RETRACTOR_PRESS_MM = 0.5;
+
+export interface SoftTissueParams {
+  /** Scalpel: half its working width, and a full-thickness depth. */
+  cut: IncisionParams;
+  /** Molt working width / 2. */
+  reachMm: number;
+  /** distalLingualStripMm. */
+  stripMm: number;
+  envelopeTolMm: number;
+  incisionTolMm: number;
+  coverFraction: number;
+  /** lingualIncisionMarginMm. */
+  lingualMarginMm: number;
+}
+
+export type RetractorSide = 'buccal' | 'lingual';
+export interface PlacedRetractor {
+  tip: Vec3;
+  axis: Vec3;
+  /** Buccal of the crest line (it holds the flap off) or lingual of it (it holds nothing). */
+  side: RetractorSide;
+  /** Lingual and pressed under the lingual gingiva: LINGUAL_RETRACTOR. */
+  underLingual: boolean;
+}
+
+/** Reminder raised by gingiva still in place under an instrument. */
+export type GingivaReminder = 'LIFT_FLAP_FIRST' | 'PLACE_RETRACTOR';
+
+export class SoftTissue {
+  readonly flap: FlapState;
+  /** The retractor left on the field, if any. */
+  retractor: PlacedRetractor | null = null;
+  /** Voxels lifted so far (buccal flap and strip). */
+  lifted = 0;
+  /** Bumped whenever the lifted set or the reflection changes (the drawn pieces change). */
+  version = 0;
+  /** The Molt is pressed on the field. */
+  private moltHeld = false;
+
+  constructor(
+    vol: VoxelVolume,
+    readonly ref: FlapLandmarks,
+    private readonly p: SoftTissueParams,
+  ) {
+    this.flap = new FlapState(vol, ref, {
+      reachMm: p.reachMm,
+      stripMm: p.stripMm,
+      envelopeTolMm: p.envelopeTolMm,
+    });
+  }
+
+  /** The retractor holds the flap off the bone. */
+  get held(): boolean {
+    return this.retractor?.side === 'buccal';
+  }
+
+  /** Grade of the operator's cuts against the reference flap. */
+  incision(vol: VoxelVolume): Record<SegmentId, SegmentStatus> {
+    return evaluateIncision(
+      vol,
+      this.flap.cut,
+      this.ref,
+      this.p.incisionTolMm,
+      this.p.coverFraction,
+    );
+  }
+
+  /** One scalpel stroke a → b, `axis` pointing into the tissue. */
+  cut(
+    vol: VoxelVolume,
+    a: Vec3,
+    b: Vec3,
+    axis: Vec3,
+  ): { changed: VoxelBox | null; lingual: boolean } {
+    const r = incise(vol, this.flap.cut, a, b, axis, this.p.cut);
+    const centres = r.opened.map((idx) => centre(vol, idx));
+    return {
+      changed: r.changed,
+      lingual: incisionGoesLingual(centres, this.ref, this.p.lingualMarginMm),
+    };
+  }
+
+  /** One step of the Molt pressed at `tip`: elevates, and the flap is reflected while held. */
+  elevate(vol: VoxelVolume, tip: Vec3): ElevateResult {
+    const wasReflected = this.flap.reflected;
+    this.moltHeld = true;
+    const r = this.flap.elevate(vol, tip);
+    this.lifted += r.lifted;
+    if (r.lifted > 0 || r.torn > 0 || wasReflected !== this.flap.reflected) this.version++;
+    return r;
+  }
+
+  /** The Molt lifted off or put down: the flap falls back unless the retractor holds it. */
+  releaseMolt(vol: VoxelVolume): VoxelBox | null {
+    if (!this.moltHeld) return null;
+    this.moltHeld = false;
+    return this.held ? null : this.reflect(vol, false);
+  }
+
+  /**
+   * A press of the retractor at `tip` (resting on the tissue, `axis` into it): buccal of the
+   * crest line, it holds the flap off; lingual, it holds nothing, and pressed under the lingual
+   * gingiva (retractorIsLingual, its edge pressed in a little) it is LINGUAL_RETRACTOR.
+   */
+  placeRetractor(
+    vol: VoxelVolume,
+    tip: Vec3,
+    axis: Vec3,
+  ): { side: RetractorSide; changed: VoxelBox | null } {
+    const side: RetractorSide = tip[2] >= crestZAt(this.ref, tip[0]) ? 'buccal' : 'lingual';
+    const l = Math.hypot(axis[0], axis[1], axis[2]) || 1;
+    const k = RETRACTOR_PRESS_MM / l;
+    const edge: Vec3 = [tip[0] + axis[0] * k, tip[1] + axis[1] * k, tip[2] + axis[2] * k];
+    const underLingual = side === 'lingual' && retractorIsLingual(vol, this.ref, edge);
+    this.retractor = { tip, axis, side, underLingual };
+    const changed = this.reflect(vol, side === 'buccal' || this.moltHeld);
+    return { side, changed };
+  }
+
+  /** The retractor taken back in hand: the flap falls back (unless the Molt holds it). */
+  pickUpRetractor(vol: VoxelVolume): VoxelBox | null {
+    if (!this.retractor) return null;
+    this.retractor = null;
+    return this.moltHeld ? null : this.reflect(vol, false);
+  }
+
+  /**
+   * Gingiva in place within `radiusMm` of `tip`: the reminder to show (the flap lifted but
+   * fallen back: « Posez l'écarteur » ; never lifted: « Décollez d'abord le lambeau »), or null.
+   */
+  blockedAt(vol: VoxelVolume, tip: Vec3, radiusMm: number): GingivaReminder | null {
+    const idx = gingivaAtTip(vol, tip, radiusMm);
+    if (idx < 0) return null;
+    return this.flap.isLifted(idx) ? 'PLACE_RETRACTOR' : 'LIFT_FLAP_FIRST';
+  }
+
+  /**
+   * Angle at which the buccal piece is drawn, or null when it is back in the volume: fully
+   * reflected when the retractor holds it, as far as it is elevated while the Molt holds it.
+   */
+  buccalAngle(reflectDeg: number): number | null {
+    if (!this.flap.reflected) return null;
+    return this.held ? reflectDeg : this.flap.openFraction() * reflectDeg;
+  }
+
+  /**
+   * The reference gesture in one go (e2e tests and the demo's skip), with the gestures'
+   * functions: the three reference cuts straight down, the Molt pressed over a 1 mm grid of
+   * the flap and of the distal lingual strip, the retractor placed buccally at the hinge's
+   * middle. The Molt's tips stay inside the reference flap and off the 37's collar, and the
+   * strip's distal of the crest's start: the correct gesture tears nothing.
+   */
+  liftReference(vol: VoxelVolume): {
+    opened: number;
+    lifted: number;
+    torn: number;
+    changed: VoxelBox | null;
+  } {
+    let changed: VoxelBox | null = null;
+    let opened = 0;
+    for (const poly of [this.ref.intrasulcular, this.ref.crest, this.ref.release])
+      for (let n = 1; n < poly.length; n++) {
+        const r = incise(vol, this.flap.cut, poly[n - 1]!, poly[n]!, DOWN, this.p.cut);
+        opened += r.opened.length;
+        changed = unionBox(changed, r.changed);
+      }
+    let lifted = 0;
+    let torn = 0;
+    const press = (tips: Vec3[]): number => {
+      let n = 0;
+      for (const tip of tips) {
+        // Already lifted (or torn): nothing left to press on there.
+        const [i, j, k] = vol.worldToVoxel(tip);
+        if ((vol.density[vol.index(i, j, k)] ?? 0) <= SOLID) continue;
+        const r = this.elevate(vol, tip);
+        n += r.lifted;
+        torn += r.torn;
+        changed = unionBox(changed, r.changed);
+      }
+      lifted += n;
+      return n;
+    };
+    // From the crest down over the 1 mm grid; a second pass picks up what was not yet next to a
+    // lifted voxel. Then the tip goes to each voxel still in place (wedges between the grid's
+    // points, e.g. against the 38's crown).
+    const grid = this.referenceTips(vol, 1);
+    for (let pass = 0; pass < 6 && press(grid) > 0; pass++);
+    press(this.referenceTips(vol, vol.spacing));
+    this.moltHeld = false;
+    const { buccal } = this.flap.pieces(vol);
+    const hinge = buccal?.hinge.point ?? [
+      (this.ref.mesialX + (this.ref.crest[0]?.[0] ?? this.ref.mesialX)) / 2,
+      this.ref.hingeY,
+      crestZAt(this.ref, this.ref.mesialX),
+    ];
+    const at: Vec3 = [hinge[0], hinge[1] + 1, hinge[2]];
+    changed = unionBox(changed, this.placeRetractor(vol, at, DOWN).changed);
+    return { opened, lifted, torn, changed };
+  }
+
+  /**
+   * Molt tips for liftReference: points of a lattice (`stepMm`) on the solid gingiva of the flap
+   * and of the strip, off the 37's collar.
+   */
+  private referenceTips(vol: VoxelVolume, stepMm: number): Vec3[] {
+    const ref = this.ref;
+    const h = vol.spacing;
+    const o = vol.origin;
+    const step = Math.max(1, Math.round(stepMm / h));
+    const crestX0 = ref.crest[0]?.[0] ?? ref.mesialX;
+    let maxX = -Infinity;
+    for (const q of [...ref.crest, ...ref.release]) if (q[0] > maxX) maxX = q[0];
+    // Off the 37's collar (gingiva touching it is attached: pressed there, it would tear).
+    const clear = Math.max(1, Math.ceil(0.5 / h));
+    const tips: Vec3[] = [];
+    for (let k = 0; k < vol.nz; k += step)
+      for (let j = 0; j < vol.ny; j += step)
+        for (let i = 0; i < vol.nx; i += step) {
+          const idx = vol.index(i, j, k);
+          if (vol.labels[idx] !== Label.SoftTissue || (vol.density[idx] ?? 0) <= SOLID) continue;
+          if (this.flap.cut[idx]) continue;
+          const x = o[0] + i * h;
+          const y = o[1] + j * h;
+          const z = o[2] + k * h;
+          if (y < ref.hingeY || x < ref.mesialX || x > maxX) continue;
+          const lingual = crestZAt(ref, x) - z;
+          const buccal = lingual <= 0;
+          const strip = x > crestX0 + h && lingual > 0 && lingual <= this.p.stripMm;
+          if (!buccal && !strip) continue;
+          if (near37(vol, i, j, k, clear)) continue;
+          tips.push([x, y, z]);
+        }
+    tips.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    return tips;
+  }
+
+  private reflect(vol: VoxelVolume, on: boolean): VoxelBox | null {
+    if (on === this.flap.reflected) return null;
+    this.version++;
+    return this.flap.setReflected(vol, on);
+  }
+}
+
+function centre(vol: VoxelVolume, idx: number): Vec3 {
+  return vol.voxelToWorld(
+    idx % vol.nx,
+    Math.floor(idx / vol.nx) % vol.ny,
+    Math.floor(idx / (vol.nx * vol.ny)),
+  );
+}
+
+/** Solid Tooth37 within `r` voxels (box) of (i, j, k). */
+function near37(vol: VoxelVolume, i: number, j: number, k: number, r: number): boolean {
+  for (let dk = -r; dk <= r; dk++)
+    for (let dj = -r; dj <= r; dj++)
+      for (let di = -r; di <= r; di++) {
+        if (!vol.inBounds(i + di, j + dj, k + dk)) continue;
+        const n = vol.index(i + di, j + dj, k + dk);
+        if (vol.labels[n] === Label.Tooth37 && (vol.density[n] ?? 0) > SOLID) return true;
+      }
+  return false;
+}

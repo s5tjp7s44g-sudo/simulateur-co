@@ -168,12 +168,6 @@ export class Ui {
     this.trayBtn.setAttribute('aria-expanded', String(shown));
   }
 
-  /** Uncheck the gingiva toggle (used when an instrument is selected in M1). */
-  setSoftTissueHidden(): void {
-    const input = document.getElementById('tg-soft') as HTMLInputElement | null;
-    if (input && input.checked) input.click();
-  }
-
   showHelp(on: boolean): void {
     if (on) this.overlay.removeAttribute('hidden');
     else this.overlay.setAttribute('hidden', '');
