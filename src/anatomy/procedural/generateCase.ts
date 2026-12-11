@@ -19,6 +19,7 @@ import {
 } from './sdf';
 import { buildMandible, type BodySection, type Mandible, type MandibleShape } from './mandible';
 import { atlasMandible, widenedAtlasMandible, type AtlasGrid } from './atlasMandible';
+import { computeFlapLandmarks } from './flapLandmarks';
 import atlasGrid from '../../../content/atlas-mandible.json';
 
 type Sourced<T> = { value: T; source: string };
@@ -34,6 +35,7 @@ export interface ProceduralParams {
   canal: Section;
   lingualNerve: Section;
   softTissue: Section;
+  flap: Section;
 }
 
 function num(s: Section, key: string): number {
@@ -752,6 +754,25 @@ export function generateProceduralCase(
   const splitPoint = toWorld(t38, [curve * 0.25, 0.5 - (rootL + 0.5) * 0.5, 0]);
   const splitNormal = normalize(add(scale(t38.m, rootL + 0.5), scale(t38.u, curve)));
 
+  const FL = P.flap;
+  const flap = computeFlapLandmarks({
+    dims,
+    origin,
+    spacing: h,
+    labels,
+    density,
+    mesialX37: t37.cej[0] - t37.crownRadii[0],
+    distalX37: t37.cej[0] + t37.crownRadii[0],
+    cejY37: t37.cej[1],
+    marginAboveCejMm: num(ST, 'marginAboveCej37Mm'),
+    distalX38: crownSupport([1, 0, 0])[0],
+    crestY: crest,
+    extentBelowCrestMm: num(ST, 'extentBelowCrestMm'),
+    hingeBandMm: num(FL, 'hingeBandMm'),
+    obliqueLineBelowCrestMm: num(FL, 'obliqueLineBelowCrestMm'),
+    distalIncisionMm: (([lo, hi]) => (lo + hi) / 2)(arr<[number, number]>(FL, 'distalIncisionMm')),
+  });
+
   const info: CaseInfo = {
     formatVersion: 1,
     id: useAtlas ? 'atlas' : P.id,
@@ -775,6 +796,7 @@ export function generateProceduralCase(
       lingualNerve: { points: nervePts, radiusMm: num(LN, 'radiusMm') },
       lingualCrest: crestPts,
       focus: crownCentre38,
+      flap,
     },
     measurements: {
       angulation38to37Deg: (Math.acos(clamp(dot(t37.u, t38.u), -1, 1)) * 180) / Math.PI,

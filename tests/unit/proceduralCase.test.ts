@@ -5,7 +5,7 @@ import {
   generateProceduralCase,
   type ProceduralParams,
 } from '../../src/anatomy/procedural/generateCase';
-import { packVolume, unpackVolume } from '../../src/anatomy/caseFormat';
+import { packVolume, unpackVolume, type Vec3 } from '../../src/anatomy/caseFormat';
 import { VoxelVolume } from '../../src/anatomy/VoxelVolume';
 import { Label } from '../../src/anatomy/labels';
 
@@ -161,6 +161,66 @@ describe('procedural mandible (approach A)', () => {
     expect(infoA.measurements.lingualPlateMidRootMm).toBeLessThan(3);
   });
 
+  it('reference flap: intrasulcular, crest and release polylines on the gingiva', () => {
+    const f = infoA.landmarks.flap;
+    expect(f).toBeDefined();
+    if (!f) return;
+    const x37 = infoA.landmarks.axis37.point[0];
+    const half = (P.tooth37.crownRadiiMm as unknown as { value: number[] }).value[0] as number;
+    const first = f.intrasulcular[0] as Vec3;
+    const last = f.intrasulcular.at(-1) as Vec3;
+    expect(first[0]).toBeLessThanOrEqual(x37 - half + 1);
+    expect(last[0]).toBeGreaterThanOrEqual(x37 + half - 1);
+    for (const p of f.intrasulcular)
+      expect(p[2] - infoA.landmarks.axis37.point[2]).toBeGreaterThan(3);
+    const c0 = f.crest[0] as Vec3;
+    expect(Math.hypot(c0[0] - last[0], c0[1] - last[1], c0[2] - last[2])).toBeLessThan(1.5);
+    const len = (pts: Vec3[]) =>
+      pts.slice(1).reduce((s, p, i) => {
+        const q = pts[i] as Vec3;
+        return s + Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+      }, 0);
+    const total = len(f.crest) + len(f.release);
+    expect(total).toBeGreaterThanOrEqual(15);
+    expect(total).toBeLessThanOrEqual(19);
+    const crestEnd = f.crest.at(-1) as Vec3;
+    for (const p of f.release.slice(1)) expect(p[2]).toBeGreaterThan(crestEnd[2]);
+    const near = (p: Vec3): boolean => {
+      const R = 0.75;
+      const s = volA.spacing;
+      const i0 = Math.round(((p[0] as number) - volA.origin[0]) / s);
+      const j0 = Math.round(((p[1] as number) - volA.origin[1]) / s);
+      const k0 = Math.round(((p[2] as number) - volA.origin[2]) / s);
+      const n = Math.ceil(R / s) + 1;
+      for (let k = k0 - n; k <= k0 + n; k++)
+        for (let j = j0 - n; j <= j0 + n; j++)
+          for (let i = i0 - n; i <= i0 + n; i++) {
+            if (i < 0 || j < 0 || k < 0 || i >= volA.nx || j >= volA.ny || k >= volA.nz) continue;
+            const d = Math.hypot(
+              volA.origin[0] + i * s - p[0],
+              volA.origin[1] + j * s - p[1],
+              volA.origin[2] + k * s - p[2],
+            );
+            if (
+              d <= R &&
+              volA.labelAt(i, j, k) === Label.SoftTissue &&
+              (volA.density[volA.index(i, j, k)] as number) > 127.5
+            )
+              return true;
+          }
+      return false;
+    };
+    for (const line of [f.intrasulcular, f.crest, f.release])
+      for (const p of line) expect(near(p), `point ${p}`).toBe(true);
+    const flapP = P as unknown as { flap: Record<string, { value: number }> };
+    expect(f.hingeY).toBeCloseTo(
+      value('mandible', 'crestY') -
+        value('softTissue', 'extentBelowCrestMm') +
+        (flapP.flap.hingeBandMm as { value: number }).value,
+      6,
+    );
+  });
+
   it('flares buccally behind the 37 (Binya, 10/12/2026), lingual face unchanged', () => {
     const y = value('mandible', 'crestY') - 2;
     const surfaces = (x: number) => {
@@ -237,6 +297,9 @@ describe('procedural mandible (approach A)', () => {
 describe('atlas mandible (approach B)', () => {
   const m = caseB.info.measurements;
   const volB = new VoxelVolume(caseB.volume);
+  it('has a reference flap too', () => {
+    expect(caseB.info.landmarks.flap).toBeDefined();
+  });
   it('keeps the sourced distances of the case', () => {
     expect(m.apexToCanalRoofMm).toBeCloseTo(value('canal', 'apexToCanalRoofMm'), 2);
     expect(m.lingualCortexToCanalMm).toBeCloseTo(value('canal', 'lingualCortexToCanalMm'), 1);

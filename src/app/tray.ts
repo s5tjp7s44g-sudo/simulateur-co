@@ -205,7 +205,7 @@ export class Tray {
       REST_POINT: 'restPoint',
     };
     const key = keys[id] ?? id;
-    const text = (ui.reminders as Record<string, string>)[key];
+    const text = (ui.reminders as unknown as Record<string, string>)[key];
     if (!text) return;
     const toast = el('div', { class: 'toast reminder', 'data-reminder': id });
     toast.append(el('strong', {}, `${ui.reminders.title} : ${text}`));

@@ -40,6 +40,22 @@ export interface ElevatorDef {
   defaultTilt: number;
 }
 
+export type SoftToolRole = 'incision' | 'elevation' | 'retraction';
+/** Soft-tissue instrument (M3): scalpel, periosteal elevator, retractor. */
+export interface SoftToolDef {
+  id: string;
+  name: string;
+  shortcut: string;
+  role: SoftToolRole;
+  /** Width of the working end (mm): cut width (blade), reach (elevator), blade (retractor). */
+  workingWidthMm: number;
+  bladeLengthMm: number;
+  shaftLengthMm: number;
+  gripMm: number;
+  maxTilt: number;
+  defaultTilt: number;
+}
+
 /**
  * Forceps (M2c): grasp a luxated part and pull it out, at right angles to the handle (question
  * 47); mandibular forceps, the beaks at right angles to the handle (question 70).
@@ -103,6 +119,19 @@ export const ELEVATORS: ElevatorDef[] = toolsJson.elevators.map((e) => ({
   defaultTilt: rad(e.defaultTiltDeg.value),
 }));
 
+export const SOFT_TOOLS: SoftToolDef[] = toolsJson.softTissue.map((t) => ({
+  id: t.id,
+  name: t.name,
+  shortcut: t.shortcut,
+  role: t.role as SoftToolRole,
+  workingWidthMm: t.workingWidthMm.value,
+  bladeLengthMm: t.bladeLengthMm.value,
+  shaftLengthMm: t.shaftLengthMm.value,
+  gripMm: t.gripMm.value,
+  maxTilt: rad(t.maxTiltDeg.value),
+  defaultTilt: rad(t.defaultTiltDeg.value),
+}));
+
 export const FORCEPS: ForcepsDef[] = toolsJson.forceps.map((f) => ({
   id: f.id,
   name: f.name,
@@ -140,6 +169,10 @@ export class ToolState {
 
   get elevator(): ElevatorDef | null {
     return ELEVATORS.find((e) => e.id === this.toolId) ?? null;
+  }
+
+  get softTool(): SoftToolDef | null {
+    return SOFT_TOOLS.find((t) => t.id === this.toolId) ?? null;
   }
 
   get forceps(): ForcepsDef | null {

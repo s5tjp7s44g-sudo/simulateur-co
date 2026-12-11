@@ -107,6 +107,21 @@
       "Clic maintenu sur un fragment luxé + glisser : la traction part à la perpendiculaire du manche, dans le sens du glisser",
       "1 doigt sur le fragment luxé + glisser vers le sens de sortie"
     ],
+    [
+      "Bistouri (touche B) : inciser",
+      "Clic maintenu, lame posée sur la gencive + glisser le long du tracé : intrasulculaire, crête, puis décharge vestibulaire",
+      "1 doigt ou stylet, lame sur la gencive + glisser le long du tracé"
+    ],
+    [
+      "Décolleur de Molt (touche D) : décoller le lambeau",
+      "Clic maintenu, extrémité glissée sous la gencive incisée + glisser vers le vestibulaire",
+      "1 doigt, extrémité sous la gencive incisée + glisser vers le vestibulaire"
+    ],
+    [
+      "Écarteur de Minnesota (touche E) : écarter",
+      "Clic maintenu, lame posée sous le lambeau décollé, côté vestibulaire",
+      "1 doigt, lame sous le lambeau décollé"
+    ],
     ["Force", "Molette pendant le fraisage, ou curseur", "Curseur, ou pression du stylet"],
     [
       "Tourner la vue",
@@ -158,7 +173,15 @@
     "title": "Rappel",
     "wrongBur": "Sûr de ta fraise ?",
     "wrongForceps": "Sûr de ton davier ? (davier pour dent de sagesse : dent entière ; davier à racines : fragments)",
-    "restPoint": "prends un point d'appui (doigt posé sur une dent ou le rebord) avant de fraiser."
+    "restPoint": "prends un point d'appui (doigt posé sur une dent ou le rebord) avant de fraiser.",
+    "liftFlapFirst": "Décollez d'abord le lambeau.",
+    "placeRetractor": "Posez l'écarteur.",
+    "incisionIncomplete": "Incision incomplète : {segments}.",
+    "segmentNames": {
+      "intrasulcular": "intrasulculaire",
+      "crest": "crête",
+      "release": "décharge"
+    }
   },
   "section": {
     "fractured": "Fracture contrôlée : la 38 est maintenant en {n} fragments.",

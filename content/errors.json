@@ -57,28 +57,34 @@
     },
     {
       "id": "LINGUAL_NERVE",
-      "active": false,
+      "active": true,
       "name": "Atteinte du nerf lingual",
       "severity": "critique",
       "sources": [
         "doi:10.1016/s0278-2391(00)90159-9",
         "doi:10.1016/0278-2391(84)90085-5",
         "doi:10.1016/j.tripleo.2009.10.010"
-      ]
+      ],
+      "consequence": "Le nerf lingual est blessé : anesthésie ou paresthésie de l'hémi-langue et de la muqueuse linguale, parfois définitive.",
+      "explanation": "Le nerf lingual est au contact de la corticale linguale, parfois au-dessus de la crête : on évite tout geste côté lingual (incision, écarteur sous-périosté, fraise). À valider par Binya."
     },
     {
       "id": "LINGUAL_INCISION",
-      "active": false,
+      "active": true,
       "name": "Décharge distale orientée vers le lingual",
       "severity": "majeure",
-      "sources": []
+      "sources": [],
+      "consequence": "L'incision de décharge part vers le lingual : elle expose ou sectionne le nerf lingual, qui peut passer près de la crête derrière la 38.",
+      "explanation": "La décharge distale se prolonge vers le vestibulaire, le long de la ligne oblique externe, jamais vers le lingual (Kumar 2014, doi:10.4103/0976-237X.132308 ; spécification §6 : angle de l'incision rétromolaire). À valider par Binya."
     },
     {
       "id": "LINGUAL_RETRACTOR",
-      "active": false,
+      "active": true,
       "name": "Écarteur sous-périosté lingual",
       "severity": "majeure",
-      "sources": ["doi:10.1067/moe.2001.114154"]
+      "sources": ["doi:10.1067/moe.2001.114154"],
+      "consequence": "L'écarteur sous-périosté lingual comprime ou blesse le nerf lingual.",
+      "explanation": "On n'écarte pas le lambeau lingual : l'écarteur se pose côté vestibulaire. À valider par Binya."
     },
     {
       "id": "LINGUAL_PLATE_PERFORATION",
@@ -157,10 +163,12 @@
     },
     {
       "id": "FLAP_TEAR",
-      "active": false,
+      "active": true,
       "name": "Déchirure du lambeau",
       "severity": "mineure",
-      "sources": []
+      "sources": [],
+      "consequence": "Le lambeau est déchiré : cicatrisation moins nette et saignement.",
+      "explanation": "À valider."
     },
     {
       "id": "INCOMPLETE_DEBRIDEMENT",

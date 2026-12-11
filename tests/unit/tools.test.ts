@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ToolState } from '../../src/tools/ToolState';
+import toolsJson from '../../content/tools.json';
+import { BURS, ELEVATORS, FORCEPS, SOFT_TOOLS, ToolState } from '../../src/tools/ToolState';
 
 const deg = (r: number) => (r * 180) / Math.PI;
 
@@ -52,5 +53,27 @@ describe('ToolState tilt', () => {
     // Beaks (10 mm) along the axis up to the joint (2 mm on), the handle leaves it sideways.
     expect(t.geometry).toMatchObject({ reachMm: 12, handle: 'perpendicular', headRadiusMm: 0 });
     expect(t.geometry!.handleRiseRad).toBeGreaterThan(0);
+  });
+});
+
+describe('soft-tissue instruments', () => {
+  it('three soft-tissue instruments, each sourced, with free shortcuts', () => {
+    expect(SOFT_TOOLS.map((t) => [t.id, t.role, t.shortcut])).toEqual([
+      ['scalpel-15', 'incision', 'b'],
+      ['molt', 'elevation', 'd'],
+      ['minnesota', 'retraction', 'e'],
+    ]);
+    const all = [...BURS, ...ELEVATORS, ...FORCEPS, ...SOFT_TOOLS].map((t) => t.shortcut);
+    expect(new Set(all).size).toBe(all.length);
+    for (const t of toolsJson.softTissue)
+      for (const v of Object.values(t))
+        if (v && typeof v === 'object' && 'value' in v) expect(v.source).toMatch(/\S/);
+  });
+
+  it('is exposed as ToolState.softTool', () => {
+    const t = new ToolState(0.6);
+    expect(t.softTool).toBeNull();
+    t.toolId = 'molt';
+    expect(t.softTool?.role).toBe('elevation');
   });
 });

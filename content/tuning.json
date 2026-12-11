@@ -252,5 +252,31 @@
       "value": 0.8,
       "source": "illustration : durée de la sortie du fragment"
     }
+  },
+  "flap": {
+    "reflectDeg": {
+      "value": 110,
+      "source": "non clinique"
+    },
+    "stripReflectDeg": {
+      "value": 60,
+      "source": "non clinique"
+    },
+    "incisionTolMm": {
+      "value": 1.0,
+      "source": "non clinique"
+    },
+    "segmentCoverFraction": {
+      "value": 0.8,
+      "source": "non clinique"
+    },
+    "envelopeTolMm": {
+      "value": 0.5,
+      "source": "non clinique"
+    },
+    "remeshMs": {
+      "value": 100,
+      "source": "non clinique"
+    }
   }
 }

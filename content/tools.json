@@ -276,5 +276,97 @@
         "source": "comme les instruments droits (question 33, validée le 6/12/2026)"
       }
     }
+  ],
+  "softTissue": [
+    {
+      "id": "scalpel-15",
+      "name": "Bistouri lame 15",
+      "shortcut": "b",
+      "role": "incision",
+      "workingWidthMm": {
+        "value": 0.5,
+        "source": "à valider (spec M3 : de l'ordre de 0,5 mm) ; largeur de coupe, aucune valeur de catalogue trouvée (la lame n° 15 de Swann-Morton, https://swann-morton.com/product/26.php, est décrite comme une petite lame à tranchant courbe, sans dimensions)"
+      },
+      "bladeLengthMm": {
+        "value": 8,
+        "source": "dessin (non clinique) : lame n° 15, longueur de la lame non trouvée au catalogue"
+      },
+      "shaftLengthMm": {
+        "value": 30,
+        "source": "dessin (non clinique) : manche de bistouri"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : incliné par défaut, pour que la lame ne soit pas sous le pointeur"
+      },
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      }
+    },
+    {
+      "id": "molt",
+      "name": "Décolleur de Molt",
+      "shortcut": "d",
+      "role": "elevation",
+      "workingWidthMm": {
+        "value": 8,
+        "source": "catalogue Covetrus, « Periosteal Elevator, Molt, double ended, #9 » (https://products.covetrus.com/vet-dentistry/dental-instruments/periosteal-elevator-molt-double-ended-9) : longueur 171 mm ; Power Dental Group, « Periosteal Elevator Molt #9 » (https://powerdentalgroup.com/products/periosteal-elevator-molt-9) : extrémité arrondie de 8 mm, extrémité pointue de 4 mm (extrémité arrondie, utilisée pour décoller le lambeau)"
+      },
+      "bladeLengthMm": {
+        "value": 8,
+        "source": "dessin (non clinique) : longueur de l'extrémité travaillante"
+      },
+      "shaftLengthMm": {
+        "value": 30,
+        "source": "dessin (non clinique) : longueur totale 171 mm au catalogue Covetrus (https://products.covetrus.com/vet-dentistry/dental-instruments/periosteal-elevator-molt-double-ended-9), raccourcie pour le dessin"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : incliné par défaut, pour que la lame ne soit pas sous le pointeur"
+      },
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      }
+    },
+    {
+      "id": "minnesota",
+      "name": "Écarteur de Minnesota",
+      "shortcut": "e",
+      "role": "retraction",
+      "workingWidthMm": {
+        "value": 20,
+        "source": "catalogue Power Dental Group, « University of Minnesota Retractor 14,5 cm » (https://powerdentalgroup.com/products/university-of-minnesota-retractor-14-5cm) : longueur 14,5 cm, lame arrondie de 20 mm ; Hufriedy Group, « University Minnesota Retractor » (https://www.hufriedygroup.com/en/cheek-lip-retractors/university-minnesota-retractor) : 5,5 pouces, lame de 20,5 mm"
+      },
+      "bladeLengthMm": {
+        "value": 25,
+        "source": "dessin (non clinique) : hauteur de la lame ; non trouvée au catalogue (Power Dental : 14,5 cm au total) — à valider (proposition de Claude)"
+      },
+      "shaftLengthMm": {
+        "value": 30,
+        "source": "dessin (non clinique) : longueur totale 14,5 cm au catalogue Power Dental, raccourcie pour le dessin"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : incliné par défaut, pour que la lame ne soit pas sous le pointeur"
+      },
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      }
+    }
   ]
 }
