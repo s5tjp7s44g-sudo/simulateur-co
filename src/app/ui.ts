@@ -8,6 +8,10 @@ export interface UiCallbacks {
   onCanal(on: boolean): void;
   onLandmarks(on: boolean): void;
   onResetView(): void;
+  onToggleTray(): void;
+  onJoysticks(on: boolean): void;
+  /** « Démo du geste »: the reference gesture played with the joysticks. */
+  onDemo(): void;
 }
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -27,10 +31,25 @@ export class Ui {
   readonly status: HTMLElement;
   readonly fps: HTMLElement;
   private readonly overlay: HTMLElement;
+  private readonly trayBtn: HTMLButtonElement;
 
-  constructor(root: HTMLElement, cb: UiCallbacks) {
+  constructor(root: HTMLElement, cb: UiCallbacks, opts: { joysticks: boolean }) {
     const header = el('header', { class: 'topbar' });
     header.append(el('h1', {}, ui.title), el('span', { class: 'milestone' }, ui.milestone));
+    // Show / hide the instrument tray (Binya, 7/12/2026: to see the field while testing).
+    this.trayBtn = el(
+      'button',
+      {
+        class: 'btn tray-toggle',
+        id: 'btn-tray',
+        'aria-expanded': 'true',
+        'aria-controls': 'tray',
+        title: ui.trayToggle.hint,
+      },
+      ui.trayToggle.hide,
+    );
+    this.trayBtn.addEventListener('click', cb.onToggleTray);
+    header.append(this.trayBtn);
     this.fps = el('span', { class: 'fps', 'aria-live': 'off' }, '');
     header.append(this.fps);
 
@@ -42,6 +61,12 @@ export class Ui {
     header.append(toggleBtn);
 
     const panel = el('aside', { class: 'panel', id: 'panel' });
+    // Open at first on a wide screen (tablet, computer), closed on a phone; the « Options »
+    // button hides or shows it everywhere (Binya, 8/12/2026).
+    if (typeof matchMedia === 'function' && matchMedia('(min-width: 721px)').matches) {
+      panel.classList.add('open');
+      toggleBtn.setAttribute('aria-expanded', 'true');
+    }
     toggleBtn.addEventListener('click', () => {
       const open = panel.classList.toggle('open');
       toggleBtn.setAttribute('aria-expanded', String(open));
@@ -70,11 +95,15 @@ export class Ui {
       mkToggle('tg-bone', ui.toggles.boneTransparent, false, cb.onBoneTransparent),
       mkToggle('tg-canal', ui.toggles.canal, false, cb.onCanal),
       mkToggle('tg-landmarks', ui.toggles.landmarks, false, cb.onLandmarks),
+      mkToggle('tg-joysticks', ui.toggles.joysticks, opts.joysticks, cb.onJoysticks),
     );
     const reset = el('button', { class: 'btn', id: 'btn-reset' }, ui.resetView);
     reset.addEventListener('click', cb.onResetView);
     const helpBtn = el('button', { class: 'btn', id: 'btn-help' }, ui.help);
-    panel.append(reset, helpBtn);
+    // « Démo du geste »: shows the operator the reference gesture (Binya, 9/12/2026).
+    const demoBtn = el('button', { class: 'btn', id: 'btn-demo' }, ui.demo.button);
+    demoBtn.addEventListener('click', cb.onDemo);
+    panel.append(reset, helpBtn, demoBtn);
 
     const legend = el('div', { class: 'legend' });
     legend.append(el('h2', {}, ui.legend.title));
@@ -133,10 +162,10 @@ export class Ui {
     root.append(header, panel, this.status, this.overlay);
   }
 
-  /** Uncheck the gingiva toggle (used when an instrument is selected in M1). */
-  setSoftTissueHidden(): void {
-    const input = document.getElementById('tg-soft') as HTMLInputElement | null;
-    if (input && input.checked) input.click();
+  /** Reflect whether the instrument tray is shown on its toggle button. */
+  setTrayShown(shown: boolean): void {
+    this.trayBtn.textContent = shown ? ui.trayToggle.hide : ui.trayToggle.show;
+    this.trayBtn.setAttribute('aria-expanded', String(shown));
   }
 
   showHelp(on: boolean): void {

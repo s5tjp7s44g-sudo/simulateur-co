@@ -45,3 +45,25 @@ describe('ConstrainedCamera', () => {
     expect(cam.target).toEqual([5, 5, 5]);
   });
 });
+
+describe('ConstrainedCamera.look', () => {
+  const limits = {
+    accessAxis: [0, 0, 1] as Vec3,
+    accessConeRad: Math.PI / 4,
+    minDistance: 20,
+    maxDistance: 200,
+    panLimit: 10,
+  };
+  it('looks from the given direction when it is inside the access cone', () => {
+    const c = new ConstrainedCamera([0, 0, 0], 100, limits);
+    c.look([0, Math.sin(0.3), Math.cos(0.3)]);
+    const p = c.position();
+    expect(p[1] / 100).toBeCloseTo(Math.sin(0.3), 6);
+  });
+  it('stops at the edge of the cone, towards the given direction', () => {
+    const c = new ConstrainedCamera([0, 0, 0], 100, limits);
+    c.look([0, 1, 0]);
+    const p = c.position();
+    expect(Math.atan2(p[1], p[2])).toBeCloseTo(Math.PI / 4, 6);
+  });
+});

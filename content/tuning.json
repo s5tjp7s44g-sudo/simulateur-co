@@ -38,12 +38,72 @@
     "forcePerWheelStep": {
       "value": 0.1,
       "source": "ergonomie (non clinique)"
+    },
+    "tiltRadPerPx": {
+      "value": 0.006,
+      "source": "réglage : sensibilité de l'inclinaison de l'instrument (touche A + glisser)"
+    },
+    "handleScreenAngleDeg": {
+      "value": 35,
+      "source": "ergonomie (non clinique) : le manche part vers le bas de l'écran, tourné de cet angle vers la droite (opérateur droitier), pour ne pas cacher le champ"
+    },
+    "joystickRadiusPx": {
+      "value": 45,
+      "source": "ergonomie (non clinique) : course du pouce pour une déflexion complète"
+    },
+    "joystickDeadZone": {
+      "value": 0.15,
+      "source": "ergonomie (non clinique) : zone morte au centre du joystick"
+    },
+    "joystickMovePxPerS": {
+      "value": 140,
+      "source": "ergonomie (non clinique) : vitesse de déplacement de l'instrument à l'écran, joystick gauche à fond"
+    },
+    "joystickTiltDegPerS": {
+      "value": 30,
+      "source": "ergonomie (non clinique) : vitesse d'angulation, joystick droit à fond"
+    },
+    "joystickDepthMaxMm": {
+      "value": 10,
+      "source": "réglage de jeu : course du curseur de profondeur (la tête de la pièce à main arrête la fraise de toute façon)"
+    },
+    "joystickDepthInitialMm": {
+      "value": 1,
+      "source": "réglage de jeu : profondeur proposée au départ"
+    },
+    "joystickPivotToleranceMm": {
+      "value": 0.75,
+      "source": "ergonomie (non clinique) : déplacement de la pointe toléré quand on incline au joystick ; au-delà, de la matière est sur l'axe et l'inclinaison s'arrête (butée)"
+    },
+    "fieldMovePendingMaxPx": {
+      "value": 60,
+      "source": "ergonomie (non clinique) : pendant le fraisage, déplacement du doigt sur le champ que la fraise rattrape encore à la vitesse où elle coupe (au-delà, le doigt va plus vite qu'elle et le surplus est oublié) — Binya 8/12/2026, plus de joystick « Position »"
+    },
+    "joystickLeadMm": {
+      "value": 0.5,
+      "source": "ergonomie (non clinique) : pendant le fraisage, avance maximale de la main (joystick « Position ») sur la fraise, de côté ; au-delà, la main attend que la fraise ait coupé (la fraise avance à la vitesse où elle coupe)"
+    },
+    "autoTiltStepDeg": {
+      "value": 2,
+      "source": "réglage de jeu : pas de recherche de l'angulation corrigée automatiquement quand la tête du contre-angle ou la tige de la fraise bute sur l'os ou une dent (demande de Binya le 8/12/2026)"
+    },
+    "autoTiltRangeDeg": {
+      "value": 30,
+      "source": "réglage de jeu : écart maximal entre l'angulation de l'étudiant et l'angulation corrigée automatiquement (demande de Binya le 8/12/2026) ; au-delà, la fraise reste bloquée et le message de butée s'affiche"
+    },
+    "autoTiltDegPerS": {
+      "value": 90,
+      "source": "réglage de jeu : vitesse à laquelle l'angulation se corrige d'elle-même (visible, sans saut)"
+    },
+    "autoTiltMarginMm": {
+      "value": 0.5,
+      "source": "réglage de jeu : la tête et la tige doivent laisser la fraise descendre encore de 0,5 mm (2 voxels) pour que l'angulation soit jugée acceptable"
     }
   },
   "drilling": {
     "baseRemovalPerSecond": {
-      "value": 1500,
-      "source": "réglage de jeu : densité (0–255) retirée par seconde au centre de la fraise, à force 100 %"
+      "value": 2250,
+      "source": "réglage de jeu : densité (0–255) retirée par seconde au centre de la fraise, à force 100 %. Augmenté de 1500 à 2250 (× 1,5) à la demande de Binya le 6/12/2026 (« un peu plus vite »)"
     },
     "relativeSpeed": {
       "value": {
@@ -60,9 +120,21 @@
       },
       "source": "validé par Binya le 5/12/2026 (valeurs de ressenti, réglables)"
     },
+    "startDelayS": {
+      "value": 1,
+      "source": "demandé par Binya le 7/12/2026 : la fraise commence à fraiser 1 seconde après la pose du contre-angle (délai compté à chaque appui)"
+    },
     "penetrationMm": {
       "value": 0.35,
-      "source": "réglage de jeu : enfoncement de la fraise sous la surface touchée"
+      "source": "réglage de jeu : enfoncement de la fraise sous la surface touchée ; c'est aussi le contact toléré de la fraise dessinée contre la matière intacte (demande de Binya le 6/12/2026)"
+    },
+    "pushAheadMm": {
+      "value": 0.25,
+      "source": "réglage de jeu : la matière sur le chemin de la main est coupée jusqu'à 0,25 mm (1 voxel) devant la fraise, pour qu'elle suive la main sans à-coups en fraisant (demande de Binya le 8/12/2026 : « il faut que tout soit fluide ») ; jamais la 37 ni le canal"
+    },
+    "ballRideUpLeadMm": {
+      "value": 0.125,
+      "source": "réglage de jeu : la fraise boule s'enfonce par sa pointe tant que la main la garde sur place (Binya le 8/12/2026) ; décalée de plus de 0,125 mm (un demi-voxel) sur le côté, toute la fraise remonte se poser sur la matière (Binya le 8/12/2026 : « la fraise boule, qui remontera à la surface »)"
     },
     "defaultForce": {
       "value": 0.6,
@@ -96,6 +168,115 @@
     "wrongBurRepeatSeconds": {
       "value": 30,
       "source": "réglage : délai minimal entre deux rappels identiques"
+    }
+  },
+  "section": {
+    "_comment": "Odontosection et fracture contrôlée (jalon M2a).",
+    "maxBridgeMm": {
+      "value": 2.0,
+      "source": "validé par Binya le 6/12/2026 (question 32) : épaisseur maximale du pont de dent que l'élévateur peut fracturer"
+    },
+    "fractureTurnDeg": {
+      "value": 20,
+      "source": "validé par Binya le 6/12/2026 (question 36) : rotation de l'élévateur (en degrés) qui déclenche la tentative de fracture"
+    },
+    "elevatorTurnDegPerPx": {
+      "value": 0.25,
+      "source": "réglage : sensibilité de la rotation de l'élévateur au glisser"
+    },
+    "elevatorReachMm": {
+      "value": 2.5,
+      "source": "réglage : rayon autour de la pointe de l'élévateur où l'on cherche les deux parties de dent de part et d'autre du trait"
+    },
+    "minFragmentMm3": {
+      "value": 1.0,
+      "source": "réglage : volume minimal pour compter un fragment (en dessous : débris)"
+    },
+    "axialBackMm": {
+      "value": 3.0,
+      "source": "réglage : recul le long de l'axe de l'instrument pour trouver le point d'entrée quand il est incliné"
+    }
+  },
+  "luxation": {
+    "displacementMm": {
+      "value": 1.0,
+      "source": "Binya le 6/12/2026 : la partie luxée bouge un peu, de façon visible (environ 1 mm)"
+    },
+    "reachMm": {
+      "value": 2.0,
+      "source": "réglage : rayon autour de la pointe de la lame où une partie de la 38 est considérée au contact"
+    },
+    "sideGapMm": {
+      "value": 1.25,
+      "source": "réglage : distance maximale entre une face de la lame et la structure sur laquelle elle appuie (lame insérée) ; un peu plus que le trait de la fraise fissure (Ø 1,6 mm) moins l'épaisseur de la lame"
+    },
+    "animationSeconds": {
+      "value": 0.6,
+      "source": "ergonomie (non clinique) : durée du mouvement de la partie luxée"
+    }
+  },
+  "extraction": {
+    "sweepMm": {
+      "value": 12,
+      "source": "réglage : longueur du trajet de sortie testé (assez pour sortir de l'alvéole)"
+    },
+    "blockFraction": {
+      "value": 0.01,
+      "source": "réglage : part de la surface du fragment qui doit buter pour le bloquer (au-dessous : arrondi des voxels, pas une contre-dépouille)"
+    },
+    "minBlockVoxels": {
+      "value": 8,
+      "source": "réglage : nombre minimal de voxels qui butent pour bloquer le fragment"
+    },
+    "yieldBoneMm3": {
+      "value": 18,
+      "source": "Binya 9/12/2026 (question 68) : les quelques mm³ d'os restant sur le trajet du fragment cèdent à la luxation (dilatation de l'alvéole). Binya 10/12/2026 (question 75) : « on peut prendre en compte la dilatation de l'os lors de la mobilisation » ; valeur arrondie au-dessus des ~16 mm³ que la fraise ne peut pas atteindre sous la branche montante (nouvelle mandibule)"
+    },
+    "yieldBoneRootMm3": {
+      "value": 30,
+      "source": "Binya 9/12/2026 (question 71) : sur une racine luxée, plus d'os cède à la luxation ; valeur arrondie au-dessus des ~28 mm³ mesurés sur le chemin de la racine mésiale basculée vers le distal (septum hors d'atteinte de la fraise boule)"
+    },
+    "graspMm": {
+      "value": 1.5,
+      "source": "réglage : distance maximale entre les mors du davier et le fragment saisi"
+    },
+    "pullPx": {
+      "value": 40,
+      "source": "réglage (ergonomie) : glisser de 40 pixels, bouton maintenu, pour tirer ; la traction part à la perpendiculaire du manche, dans le sens du glisser (Binya, 8/12/2026)"
+    },
+    "exitMm": {
+      "value": 15,
+      "source": "illustration : distance parcourue par le fragment extrait avant de disparaître"
+    },
+    "animationSeconds": {
+      "value": 0.8,
+      "source": "illustration : durée de la sortie du fragment"
+    }
+  },
+  "flap": {
+    "reflectDeg": {
+      "value": 110,
+      "source": "non clinique"
+    },
+    "stripReflectDeg": {
+      "value": 60,
+      "source": "non clinique"
+    },
+    "incisionTolMm": {
+      "value": 1.0,
+      "source": "non clinique"
+    },
+    "segmentCoverFraction": {
+      "value": 0.8,
+      "source": "non clinique"
+    },
+    "envelopeTolMm": {
+      "value": 0.5,
+      "source": "non clinique"
+    },
+    "remeshMs": {
+      "value": 100,
+      "source": "non clinique"
     }
   }
 }

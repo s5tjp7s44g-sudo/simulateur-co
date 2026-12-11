@@ -18,7 +18,7 @@
       "name": "Lésion de la 37",
       "steps": ["ostéotomie", "odontosection", "luxation"],
       "severity": "majeure",
-      "detection": "La fraise touche la 37.",
+      "detection": "La fraise touche la 37. L'appui de l'élévateur sur la 37 pendant la luxation n'est pas détecté (luxation simplifiée, décision de Binya le 6/12/2026 ; rappelé à la luxation).",
       "consequence": "Lésion de la face distale de la 37 (émail ou cément entamé).",
       "explanation": "La 38 mésio-angulée est en contact avec la face distale de la 37 : l'odontosection et le dégagement se font à distance de la 37. À valider par Binya.",
       "sources": ["doi:10.18295/squmj.2019.19.03.009", "doi:10.1016/j.coms.2006.11.013"]
@@ -37,7 +37,8 @@
     },
     {
       "id": "NO_IRRIGATION",
-      "active": true,
+      "active": false,
+      "note": "Désactivée : plus de commande d'irrigation, l'irrigation est considérée comme toujours en marche (choix de Binya le 8/12/2026).",
       "name": "Fraisage sans irrigation",
       "steps": ["ostéotomie", "odontosection"],
       "severity": "majeure",
@@ -51,45 +52,70 @@
       "active": false,
       "name": "Compression du NAI à la luxation",
       "severity": "critique",
-      "sources": ["doi:10.1067/moe.2001.118284"]
+      "sources": ["doi:10.1067/moe.2001.118284"],
+      "note": "Retirée du simulateur à la demande de Binya (5/12/2026)."
     },
     {
       "id": "LINGUAL_NERVE",
-      "active": false,
+      "active": true,
       "name": "Atteinte du nerf lingual",
       "severity": "critique",
       "sources": [
         "doi:10.1016/s0278-2391(00)90159-9",
         "doi:10.1016/0278-2391(84)90085-5",
         "doi:10.1016/j.tripleo.2009.10.010"
-      ]
+      ],
+      "consequence": "Le nerf lingual est blessé : anesthésie ou paresthésie de l'hémi-langue et de la muqueuse linguale, parfois définitive.",
+      "explanation": "Le nerf lingual est au contact de la corticale linguale, parfois au-dessus de la crête : on évite tout geste côté lingual (incision, écarteur sous-périosté, fraise). À valider par Binya."
     },
     {
       "id": "LINGUAL_INCISION",
-      "active": false,
+      "active": true,
       "name": "Décharge distale orientée vers le lingual",
       "severity": "majeure",
-      "sources": []
+      "sources": [],
+      "consequence": "L'incision de décharge part vers le lingual : elle expose ou sectionne le nerf lingual, qui peut passer près de la crête derrière la 38.",
+      "explanation": "La décharge distale se prolonge vers le vestibulaire, le long de la ligne oblique externe, jamais vers le lingual (Kumar 2014, doi:10.4103/0976-237X.132308 ; spécification §6 : angle de l'incision rétromolaire). À valider par Binya."
     },
     {
       "id": "LINGUAL_RETRACTOR",
-      "active": false,
+      "active": true,
       "name": "Écarteur sous-périosté lingual",
       "severity": "majeure",
-      "sources": ["doi:10.1067/moe.2001.114154"]
+      "sources": ["doi:10.1067/moe.2001.114154"],
+      "consequence": "L'écarteur sous-périosté lingual comprime ou blesse le nerf lingual.",
+      "explanation": "On n'écarte pas le lambeau lingual : l'écarteur se pose côté vestibulaire. À valider par Binya."
     },
     {
       "id": "LINGUAL_PLATE_PERFORATION",
-      "active": false,
+      "active": true,
       "name": "Perforation ou fracture de la corticale linguale",
       "severity": "majeure",
-      "sources": ["doi:10.1007/s10006-025-01386-8", "doi:10.1007/s12663-022-01835-x"]
+      "sources": ["doi:10.1007/s10006-025-01386-8", "doi:10.1007/s12663-022-01835-x"],
+      "steps": ["ostéotomie", "odontosection", "luxation"],
+      "detection": "La fraise entame la surface externe de la corticale linguale (perforation). La fracture par force pendant la luxation n'est pas détectée (luxation simplifiée, décision de Binya le 6/12/2026).",
+      "consequence": "Corticale linguale perforée : le nerf lingual, juste en dedans, est exposé, et un fragment peut être poussé vers l'espace sous-mandibulaire.",
+      "explanation": "Pas de fraisage côté lingual : la corticale linguale est fine en regard de la 38 et le nerf lingual est au contact. Textes validés par Binya le 6/12/2026 (question 35)."
+    },
+    {
+      "id": "LINGUAL_SECTION_THROUGH",
+      "active": true,
+      "name": "Trait de section mené jusqu'à la face linguale",
+      "steps": ["odontosection"],
+      "severity": "majeure",
+      "detection": "La fraise entame la face linguale de la 38 (le trait traverse la dent au lieu de laisser une fine épaisseur linguale).",
+      "consequence": "La fraise sort de la dent côté lingual : risque pour la corticale linguale et le nerf lingual.",
+      "explanation": "La fraise n'est pas menée jusqu'en lingual : on laisse une petite épaisseur de dent côté lingual et on termine par une fracture contrôlée au levier (règle donnée par Binya le 5/12/2026).",
+      "sources": [
+        "validé par Binya le 5/12/2026 (règle) ; Spec §5 étape 4 ; gravité « majeure » validée par Binya le 6/12/2026 (question 34)"
+      ]
     },
     {
       "id": "DISPLACEMENT_SUBMANDIBULAR",
       "active": false,
       "name": "Déplacement d'un fragment dans l'espace sous-mandibulaire",
       "severity": "critique",
+      "note": "Non détectée : la luxation à l'élévateur ne détecte aucune erreur (décisions de Binya le 6/12/2026) ; l'erreur est rappelée dans le rappel affiché à la première luxation.",
       "sources": ["doi:10.1007/s12663-023-02038-8"]
     },
     {
@@ -97,6 +123,7 @@
       "active": false,
       "name": "Fracture radiculaire",
       "severity": "mineure",
+      "note": "Non détectée : la luxation à l'élévateur ne détecte aucune erreur (décisions de Binya le 6/12/2026) ; l'erreur est rappelée dans le rappel affiché à la première luxation.",
       "sources": ["doi:10.18295/squmj.2019.19.03.009"]
     },
     {
@@ -136,10 +163,12 @@
     },
     {
       "id": "FLAP_TEAR",
-      "active": false,
+      "active": true,
       "name": "Déchirure du lambeau",
       "severity": "mineure",
-      "sources": []
+      "sources": [],
+      "consequence": "Le lambeau est déchiré : cicatrisation moins nette et saignement.",
+      "explanation": "À valider."
     },
     {
       "id": "INCOMPLETE_DEBRIDEMENT",

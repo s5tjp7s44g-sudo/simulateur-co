@@ -13,6 +13,8 @@ export interface DrillParams {
   speedByLabel: Float32Array;
   /** Distance (mm) around the bur within which protected structures are reported. */
   watchMargin: number;
+  /** Optional per-voxel flags (see lingualMasks.ts): OR-ed into `watchHits` when cut. */
+  watch?: Uint8Array;
 }
 
 export interface VoxelBox {
@@ -39,6 +41,8 @@ export interface DrillResult {
   minDistCanal: number;
   /** Labels of the voxels that were modified (to remesh only the affected render groups). */
   labelsTouched: Set<number>;
+  /** OR of the `watch` flags of the voxels that lost matter. */
+  watchHits: number;
 }
 
 const SOLID = 127.5;
@@ -110,6 +114,8 @@ export function applyDrill(
   let ck1 = -Infinity;
   const amount = p.baseRate * force * dt;
   const labelsTouched = new Set<number>();
+  const watch = p.watch;
+  let watchHits = 0;
 
   for (let k = k0; k < k1; k++) {
     const z = oz + k * h;
@@ -138,6 +144,7 @@ export function applyDrill(
         if (nextByte === 0) vol.labels[idx] = Label.Air;
         removedMm3[label] = (removedMm3[label] as number) + ((dens - nextByte) / 255) * voxMm3;
         labelsTouched.add(label);
+        if (watch) watchHits |= watch[idx] as number;
         if (i < ci0) ci0 = i;
         if (j < cj0) cj0 = j;
         if (k < ck0) ck0 = k;
@@ -156,6 +163,70 @@ export function applyDrill(
     minDist37: minDist37 - half,
     minDistCanal: minDistCanal - half,
     labelsTouched,
+    watchHits,
+  };
+}
+
+/** Labels the push of the hand never cuts: only the bur where it is drawn cuts them. */
+const PUSH_PROTECTED = [Label.Tooth37, Label.Canal];
+const tableCache = new WeakMap<Float32Array, [Float32Array, Float32Array]>();
+
+/** The speed table split in two: without the protected labels, and with only them. */
+function splitTable(t: Float32Array): [Float32Array, Float32Array] {
+  let pair = tableCache.get(t);
+  if (!pair) {
+    const free = t.slice();
+    const prot = new Float32Array(t.length);
+    for (const l of PUSH_PROTECTED) {
+      free[l] = 0;
+      prot[l] = t[l] as number;
+    }
+    pair = [free, prot];
+    tableCache.set(t, pair);
+  }
+  return pair;
+}
+
+/**
+ * Drill while the hand pushes the bur: the matter in the way of the hand is cut at the pose moved
+ * from `drawn` towards `target` by at most `aheadMm`, so the bur advances at the cutting rate
+ * instead of creeping through its contact skin (smooth moves while drilling, Binya 8/12/2026).
+ * The 37 and the canal are cut only where the bur is drawn, as by `applyDrill`: pushing against
+ * them never cuts them faster. Same result as `applyDrill` when `target` is `drawn`.
+ */
+export function drillToward(
+  vol: VoxelVolume,
+  shape: BurShape,
+  drawn: BurPose,
+  target: BurPose,
+  aheadMm: number,
+  dt: number,
+  force: number,
+  p: DrillParams,
+): DrillResult {
+  const d: [number, number, number] = [
+    target.tip[0] - drawn.tip[0],
+    target.tip[1] - drawn.tip[1],
+    target.tip[2] - drawn.tip[2],
+  ];
+  const dist = Math.hypot(d[0], d[1], d[2]);
+  if (dist < 1e-6) return applyDrill(vol, shape, drawn, dt, force, p);
+  const f = Math.min(1, aheadMm / dist);
+  const ahead: BurPose = {
+    tip: [drawn.tip[0] + d[0] * f, drawn.tip[1] + d[1] * f, drawn.tip[2] + d[2] * f],
+    axis: drawn.axis,
+  };
+  const [free, prot] = splitTable(p.speedByLabel);
+  const a = applyDrill(vol, shape, drawn, dt, force, { ...p, speedByLabel: prot });
+  const b = applyDrill(vol, shape, ahead, dt, force, { ...p, speedByLabel: free });
+  const removedMm3 = a.removedMm3.map((v, i) => v + (b.removedMm3[i] as number));
+  return {
+    removedMm3,
+    changed: unionBox(a.changed, b.changed),
+    minDist37: a.minDist37,
+    minDistCanal: a.minDistCanal,
+    labelsTouched: new Set([...a.labelsTouched, ...b.labelsTouched]),
+    watchHits: a.watchHits | b.watchHits,
   };
 }
 

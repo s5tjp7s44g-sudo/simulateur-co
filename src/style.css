@@ -78,8 +78,12 @@ body {
   font: inherit;
   cursor: pointer;
 }
-.btn:hover {
+.btn:hover:not(:disabled) {
   background: #34425a;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .btn:focus-visible,
 .toggle input:focus-visible {
@@ -101,6 +105,10 @@ body {
   border-radius: 12px;
   background: var(--panel);
   border: 1px solid #36445a;
+}
+/* A short panel scrolls; its rows keep their height. */
+.panel > * {
+  flex-shrink: 0;
 }
 .toggle {
   display: flex;
@@ -197,7 +205,8 @@ body {
   vertical-align: top;
 }
 
-.panel-toggle {
+/* The options panel shows only when opened (open at first on wide screens). */
+.panel:not(.open) {
   display: none;
 }
 @media (max-width: 720px) {
@@ -207,17 +216,16 @@ body {
   .topbar h1 {
     font-size: 0.9rem;
   }
-  .panel-toggle {
-    display: inline-block;
-  }
   .panel {
-    display: none;
     left: 12px;
     right: 12px;
     width: auto;
   }
   .panel.open {
     display: flex;
+    /* Opened on purpose: above the bottom tray and the joysticks, opaque so they do not show through. */
+    z-index: 7;
+    background: rgb(20, 26, 36);
   }
 }
 
@@ -268,9 +276,6 @@ body {
   border-radius: 4px;
   padding: 0 5px;
 }
-#btn-irrigation[aria-pressed='true'] {
-  background: #1d6b74;
-}
 .force {
   display: flex;
   justify-content: space-between;
@@ -308,6 +313,18 @@ body {
 .errors .time {
   color: var(--muted);
 }
+.not-simulated {
+  margin-top: 10px;
+  padding: 6px 8px;
+  border: 1px dashed var(--muted);
+  border-radius: 6px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.not-simulated ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+}
 .sev-critique strong {
   color: #ff8a8a;
 }
@@ -342,6 +359,10 @@ body {
   background: rgba(40, 40, 18, 0.95);
   border-color: #998f3a;
 }
+.toast ul {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+}
 /* Teaching reminder: neutral, not an error. */
 .toast.reminder {
   background: rgba(16, 36, 52, 0.95);
@@ -365,4 +386,262 @@ body {
   .tray .group .btn {
     flex: 1 1 40%;
   }
+}
+
+/* The tray can be hidden to see the whole field (its display rule would override [hidden]). */
+.tray[hidden] {
+  display: none;
+}
+
+/* ---- Touch joysticks (Binya, 7/12/2026) ---- */
+.joypad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  pointer-events: none;
+  z-index: 5;
+}
+.joypad[hidden] {
+  display: none;
+}
+.joy-right {
+  min-width: 0;
+  max-width: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+.stick,
+.joy-action {
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stick {
+  flex-shrink: 0;
+  position: relative;
+  width: 120px;
+  height: 120px;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  background: rgba(20, 28, 40, 0.55);
+  border: 2px solid #4a5d7a;
+}
+.knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.85;
+}
+.stick-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -20px;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.joy-action {
+  width: 120px;
+  min-height: 56px;
+  font-weight: 600;
+}
+.joy-action.active {
+  background: var(--accent);
+  color: #0b1220;
+}
+.joy-hint {
+  max-width: 200px;
+  margin: 0 12px 4px 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+.joy-info {
+  max-width: 220px;
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+/* Wide screens: the hint stays clear of the tray, the right column of the options panel. */
+.tray:not([hidden]) ~ .joypad .joy-hint {
+  margin-left: 270px;
+}
+@media (min-width: 721px) {
+  /* The pad stays at the right edge (Binya, 8/12/2026); the options panel, when open, ends
+     above it and scrolls. */
+  body:has(#joypad:not([hidden])) .panel {
+    /* 340 px: the angulation stick, « Fraiser », the tilt and the « Fraisage » pill. */
+    max-height: calc(100% - 64px - 340px);
+  }
+}
+@media (max-width: 720px) {
+  /* On a phone the tray, when open, takes the bottom of the screen. */
+  .tray:not([hidden]) ~ .joypad {
+    display: none;
+  }
+}
+.joy-stop {
+  color: var(--warn);
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+.joy-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 220px;
+}
+/* Shown while the bur removes matter (the bur turns orange too). */
+.joy-cutting {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ff8a1f;
+  color: #1a0d00;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+/* The angulation turned by itself (head or shank against bone or tooth). */
+.joy-autotilt {
+  max-width: 220px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--accent);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-align: right;
+}
+.joy-autotilt[hidden] {
+  display: none;
+}
+.joy-action.cutting {
+  box-shadow: 0 0 0 3px #ff8a1f;
+}
+.joy-cutting[hidden],
+.joy-stop[hidden] {
+  display: none;
+}
+.joy-info.blocked {
+  color: var(--warn);
+}
+
+/* ---- « Démo du geste »: caption banner and controls (design 2026-12-07) ---- */
+.demo-bar {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, calc(100% - 24px));
+  padding: 10px 14px;
+  border-radius: 10px;
+  /* Opaque: the hint banner behind it must not show through the caption. */
+  background: rgb(20, 26, 36);
+  border: 1px solid var(--accent);
+  z-index: 6;
+}
+.demo-bar h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  color: var(--accent);
+}
+.demo-bar p {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+.demo-bar .demo-source {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.demo-bar .demo-note.warn {
+  color: var(--warn);
+}
+.demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.demo-controls .btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: #000;
+}
+.demo-controls .btn:disabled {
+  opacity: 0.4;
+}
+.joypad.driven {
+  opacity: 0.85;
+}
+/* The demo holds the controls: the help would only hide the field. */
+.joypad.driven .joy-hint {
+  display: none;
+}
+.demo-controls .short {
+  display: none;
+}
+@media (max-width: 640px) {
+  .demo-bar {
+    top: 48px;
+    padding: 6px 10px;
+  }
+  .demo-bar h2 {
+    font-size: 0.9rem;
+  }
+  .demo-bar p {
+    margin-bottom: 2px;
+    font-size: 0.78rem;
+    line-height: 1.25;
+  }
+  .demo-bar .demo-source {
+    font-size: 0.68rem;
+  }
+  .demo-controls {
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .demo-controls .btn {
+    flex: 1 1 0;
+    padding: 0 4px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+  .demo-controls .long {
+    display: none;
+  }
+  .demo-controls .short {
+    display: inline;
+  }
+}
+
+/* WebGL could not start: the only thing left to show. */
+.fatal {
+  max-width: 560px;
+  margin: 80px auto;
+  padding: 16px;
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  background: var(--panel);
+  line-height: 1.4;
 }
