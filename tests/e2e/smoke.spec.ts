@@ -599,13 +599,10 @@ test('M2b : élévateur tourné sur la couronne intacte : pas inséré, pas de l
   await liftFlap(page);
   await expect(page.locator('#btn-luxate')).toHaveCount(0);
   await page.locator('[data-tool="elevator-straight"]').click();
-  // On the crown's mesial half: at its distal half (axis38 + (1.5, 3, 0), tip at x 21.6) the
-  // blade's width reaches the ramus gingiva distal of the reference flap (case A, its release
-  // ends at x 22.4), which stops it (M3).
   const crown = await page.evaluate(() => {
     const d = (window as unknown as { simDebug: SimPointer }).simDebug;
     const c = d.caseInfo.landmarks.axis38.point;
-    return d.pointerForTip([c[0], c[1] + 2, c[2] + 1]);
+    return d.pointerForTip([c[0] + 1.5, c[1] + 3, c[2]]);
   });
   await page.mouse.move(crown[0], crown[1]);
   await page.mouse.down();
@@ -961,12 +958,11 @@ const aimAt38 = (page: import('@playwright/test').Page, d: Xyz) =>
   }, d);
 /** Over the buccal bone of the 38 (case A: x ≈ 18, z ≈ 27.5), under the gingiva of the flap. */
 const BUCCAL_BONE_38: Xyz = [0, -4, 7];
-/** Over the lingual gingiva of the 38 (case A: z ≈ 12, the crest line ends at z ≈ 21.7). */
+/** Over the lingual gingiva of the 38 (case A: z ≈ 12, 7 mm lingual of the crest at z 19). */
 const LINGUAL_GUM_38: Xyz = [0, 3, -7];
 /**
- * On the 38's crown, near its distal end (case A: the gingiva distal of the reference flap is
- * left in place): the Zekrya sinks from there towards the cervical plane, gingiva beside its
- * shank.
+ * On the 38's crown, near its distal end (case A: the whole crown is uncovered): the Zekrya
+ * sinks from there towards the cervical plane.
  */
 const SECTION_38: Xyz = [1.5, 3, 0];
 const pressFor = async (page: import('@playwright/test').Page, at: number[], ms: number) => {
@@ -1105,32 +1101,10 @@ test('M3 : la Zekrya qui coupe la couronne n’est pas bloquée par la gencive l
     await page.mouse.move(cx! + Math.sin(i / 4) * 4, cy!);
     await page.waitForTimeout(80);
   }
-  // Solid gingiva beside the shank (behind the working end's tip), where the bur stands now.
-  const besideShank = await page.evaluate(() => {
-    type S = {
-      pose: { tip: number[]; axis: number[] };
-      sample: (p: number[]) => { label: number; density: number } | null;
-    };
-    const d = (window as unknown as { simDebug: S }).simDebug;
-    const { tip: t, axis: a } = d.pose;
-    let best = Infinity;
-    for (let u = 1.5; u <= 11; u += 0.25)
-      for (let x = -2; x <= 2; x += 0.25)
-        for (let y = -2; y <= 2; y += 0.25)
-          for (let z = -2; z <= 2; z += 0.25) {
-            const r = Math.hypot(x, y, z);
-            if (r >= best) continue;
-            const q = d.sample([
-              t[0]! - a[0]! * u + x,
-              t[1]! - a[1]! * u + y,
-              t[2]! - a[2]! * u + z,
-            ]);
-            if (q && q.label === 10 && q.density > 127.5) best = r;
-          }
-    return best;
-  });
+  // Since the strip reaches the crown's lingual contour (Binya, 11/12/2026), no gingiva is left
+  // beside the shank on case A (none within 2 mm at six aims tried on the crown): what is checked is
+  // that the section pass on the uncovered crown cuts and nothing reminds of the flap.
   await page.mouse.up();
-  expect(besideShank).toBeLessThan(2);
   const s = await flapState(page);
   expect(s.tooth).toBeGreaterThan(0);
   expect(s.reminders).not.toContain('LIFT_FLAP_FIRST');
@@ -1207,7 +1181,8 @@ test('M3 : à la souris, le décolleur balayé du collet de la 37 vers le distal
   isMobile,
 }) => {
   test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
-  test.setTimeout(180_000);
+  // The crest runs to the 38's distal (x 25 on case A): about 3.5 min of sweeping.
+  test.setTimeout(300_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
@@ -1235,13 +1210,24 @@ test('M3 : à la souris, le décolleur balayé du collet de la 37 vers le distal
       },
       [x, y],
     );
+  // Only the aims the hovered tip reaches (within the gingiva's thickness + 0.5 mm): distal of
+  // x ~20 (case A) the default view does not show that bone, the tip lands up to 8 mm away.
+  const reaches = async (aim: Xyz) => {
+    const [x, y] = await pointerFor(page, aim);
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(100);
+    const tip = await page.evaluate(
+      () => (window as unknown as { simDebug: { pose: { tip: number[] } } }).simDebug.pose.tip,
+    );
+    return Math.hypot(tip[0]! - aim[0], tip[1]! - aim[1], tip[2]! - aim[2]) <= 3.5;
+  };
   const yTop = ref.intrasulcular[0]![1];
   const xEnd = ref.crest.at(-1)![0];
   const rows: Xyz[] = [];
   for (let dy = 0.5; yTop - dy >= ref.hingeY + 1; dy += 1.5)
     for (let x = ref.mesialX + 0.5; x <= xEnd; x += 1) {
       const z = await boneZ(x, yTop - dy);
-      if (z !== null) rows.push([x, yTop - dy, z]);
+      if (z !== null && (await reaches([x, yTop - dy, z]))) rows.push([x, yTop - dy, z]);
     }
   expect(rows.length).toBeGreaterThan(20);
   await drag(page, rows, 60);
