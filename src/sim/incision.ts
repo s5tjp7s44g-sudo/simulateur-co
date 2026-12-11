@@ -204,9 +204,58 @@ export function crestZAt(ref: FlapLandmarks, x: number): number {
   return c[c.length - 1]![2];
 }
 
-/** Any of `points` behind the 37 (x > crest[0].x) and lingual of the crest line by > marginMm. */
+/**
+ * Signed distance in the xz plane from `p` to the reference crest + release polyline, positive
+ * on the lingual side: left of the mesio-distal direction (dx, dz), i.e. along (dz, -dx), so
+ * -z for a segment heading +x. Perpendicular where the closest point is inside a segment; at a
+ * corner the full distance, signed by the corner's mean normal; past an end, the component
+ * along that end segment's normal. NaN when the polyline has no segment.
+ */
+export function lingualOfCrest(ref: FlapLandmarks, p: Vec3): number {
+  const line = [...ref.crest, ...ref.release.slice(1)];
+  // Segments in xz (those with no extent in xz: steps straight up a wall, skipped).
+  const segs: { a: Vec3; ux: number; uz: number; len: number }[] = [];
+  for (let n = 1; n < line.length; n++) {
+    const a = line[n - 1]!;
+    const b = line[n]!;
+    const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    if (len > 1e-6) segs.push({ a, ux: (b[0] - a[0]) / len, uz: (b[2] - a[2]) / len, len });
+  }
+  if (segs.length === 0) return NaN;
+  let best = Infinity;
+  let signed = NaN;
+  for (let n = 0; n < segs.length; n++) {
+    const s = segs[n]!;
+    const qx = p[0] - s.a[0];
+    const qz = p[2] - s.a[2];
+    const t = qx * s.ux + qz * s.uz;
+    const tc = Math.min(s.len, Math.max(0, t));
+    const dx = qx - tc * s.ux;
+    const dz = qz - tc * s.uz;
+    const d = Math.hypot(dx, dz);
+    if (d >= best - 1e-9) continue;
+    best = d;
+    // Lingual normal of the segment; at a corner, the mean with the neighbour's, and the full
+    // distance (past an end of the polyline: only the part across it counts).
+    const end = tc <= 0 ? -1 : tc >= s.len ? 1 : 0;
+    const other = end === 0 ? undefined : segs[n + end];
+    if (other) {
+      const along = dx * (s.uz + other.uz) - dz * (s.ux + other.ux);
+      signed = along >= 0 ? d : -d;
+    } else {
+      signed = dx * s.uz - dz * s.ux;
+    }
+  }
+  return signed;
+}
+
+/**
+ * Any of `points` behind the 37 (x > crest[0].x) lingual of the reference crest + release line by
+ * more than marginMm, measured across the line (lingualOfCrest): a crest that turns lingually
+ * behind the 37 does not make a cut beside it read as lingual.
+ */
 export function incisionGoesLingual(points: Vec3[], ref: FlapLandmarks, marginMm: number): boolean {
   const first = ref.crest[0];
   if (!first) return false;
-  return points.some((p) => p[0] > first[0] && crestZAt(ref, p[0]) - p[2] > marginMm);
+  return points.some((p) => p[0] > first[0] && lingualOfCrest(ref, p) > marginMm);
 }

@@ -9,6 +9,11 @@ import {
   incisionGoesLingual,
   type CutMask,
 } from '../../src/sim/incision';
+import caseParams from '../../content/case-procedural.json';
+import {
+  generateProceduralCase,
+  type ProceduralParams,
+} from '../../src/anatomy/procedural/generateCase';
 
 const H = 0.25;
 const NX = 80; // 20 mm
@@ -170,5 +175,59 @@ describe('incisionGoesLingual', () => {
   });
   it('is false lingual but mesial of crest[0]', () => {
     expect(incisionGoesLingual([[8, GUM_TOP, 7 - 3]], r, 2)).toBe(false);
+  });
+});
+
+describe('incisionGoesLingual on case A (crest turning lingually behind the 37)', () => {
+  const q = structuredClone(caseParams) as unknown as ProceduralParams;
+  (q.mandible as Record<string, { value: unknown }>).model = { value: 'procedural' };
+  const A = generateProceduralCase(q, { spacingMm: 0.5 }).info.landmarks.flap!;
+  const margin = caseParams.flap.lingualIncisionMarginMm.value;
+  /** Points every 0.1 mm along `pts`, widened by the blade's half-width (0.25 mm) in x and z. */
+  const stroke = (pts: Vec3[]): Vec3[] => {
+    const out: Vec3[] = [];
+    for (let n = 1; n < pts.length; n++) {
+      const a = pts[n - 1]!;
+      const b = pts[n]!;
+      const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.1));
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const p: Vec3 = [
+          a[0] + (b[0] - a[0]) * t,
+          a[1] + (b[1] - a[1]) * t,
+          a[2] + (b[2] - a[2]) * t,
+        ];
+        for (const [dx, dz] of [
+          [0, 0],
+          [0.25, 0],
+          [-0.25, 0],
+          [0, 0.25],
+          [0, -0.25],
+        ] as const)
+          out.push([p[0] + dx, p[1], p[2] + dz]);
+      }
+    }
+    return out;
+  };
+  it.each([0.3, 0.5, 0.8])('is false for the crest stroke shifted %s mm mesially', (d) => {
+    const pts = A.crest.slice(0, 12).map((p) => [p[0] - d, p[1], p[2]] as Vec3);
+    expect(incisionGoesLingual(stroke(pts), A, margin)).toBe(false);
+  });
+  it('is true 3 mm lingual (perpendicular) of the straight part of the crest', () => {
+    // Past the turn: from crest[12] to the crest's end, heading distally.
+    const straight = A.crest.slice(12);
+    expect(straight.length).toBeGreaterThanOrEqual(3);
+    const a = straight[0]!;
+    const b = straight.at(-1)!;
+    const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    expect((b[0] - a[0]) / l).toBeGreaterThan(0.7);
+    // Left of the mesio-distal direction (dx, dz): (dz, -dx).
+    const n = [(b[2] - a[2]) / l, -(b[0] - a[0]) / l] as const;
+    // Only points behind the 37 (the rule does not look mesial of crest[0]).
+    const qs = straight
+      .map((p): Vec3 => [p[0] + 3 * n[0], p[1], p[2] + 3 * n[1]])
+      .filter((q) => q[0] > A.crest[0]![0] + 0.5);
+    expect(qs.length).toBeGreaterThanOrEqual(3);
+    for (const q of qs) expect(incisionGoesLingual([q], A, margin), `point ${q}`).toBe(true);
   });
 });
