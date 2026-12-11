@@ -28,7 +28,8 @@ export class Reminders {
 
   /** Record and show a reminder raised by a step of the procedure (e.g. at the luxation). */
   record(id: string, t: number, position: ReminderEvent['position'], detail?: string): void {
-    const r: ReminderEvent = detail === undefined ? { id, t, position } : { id, t, position, detail };
+    const r: ReminderEvent =
+      detail === undefined ? { id, t, position } : { id, t, position, detail };
     this.records.push(r);
     this.onReminder(r);
   }

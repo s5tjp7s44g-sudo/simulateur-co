@@ -1343,7 +1343,7 @@ export class App {
       if (r.lifted > 0 || r.torn > 0 || start) this.updateFlapDebug();
     } else if (start) {
       const r = soft.placeRetractor(vol, pose.tip, pose.axis);
-      this.retractorWidthDir = this.softWidthDir;
+      this.retractorWidthDir = this.flapWidthDir() ?? this.softWidthDir;
       this.markSoftDirty(r.changed);
       this.updateFlapDebug();
     }
@@ -2193,10 +2193,11 @@ export class App {
     );
     const soft = this.soft;
     const placed = soft?.retractor ?? null;
+    // Left on the field, it stands upright against the reflected flap, its blade along it.
     this.retractorRenderer.update(
       placed ? (SOFT_TOOLS.find((t) => t.role === 'retraction') ?? null) : null,
       placed?.tip ?? null,
-      placed?.axis ?? null,
+      placed ? [0, -1, 0] : null,
       this.retractorWidthDir,
       false,
     );

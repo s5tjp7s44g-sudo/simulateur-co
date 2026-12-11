@@ -414,13 +414,12 @@ export class FlapState {
       };
     }
     if (strip) {
-      // Along the crest line, stripMm lingual, at the gingiva top.
-      const { part } = strip;
-      const h = vol.spacing;
-      const xMid = part.origin[0] + ((part.dims[0] - 1) * h) / 2;
-      const top = part.origin[1] + (part.dims[1] - 1) * h + h / 2;
+      // Along the crest line, stripMm lingual of it, at the crest's height, halfway along the strip's zone (crest start to the distal bound):
+      // the piece's own box may reach far up the ramus and mesially (envelope tolerance), and a
+      // hinge at its top or middle would swing it away from the field.
+      const xMid = (this.crestX0 + this.distalX) / 2;
       strip.hinge = {
-        point: [xMid, top, crestZAt(this.ref, xMid) - this.p.stripMm],
+        point: [xMid, this.crestY, crestZAt(this.ref, xMid) - this.p.stripMm],
         dir: [-this.flapDir[0], -this.flapDir[1], -this.flapDir[2]],
       };
     }

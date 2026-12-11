@@ -1,6 +1,13 @@
 import errorsJson from '../../content/errors.json';
 import ui from '../../content/ui.json';
-import { BURS, ELEVATORS, FORCEPS, HANDPIECES, SOFT_TOOLS, type ToolState } from '../tools/ToolState';
+import {
+  BURS,
+  ELEVATORS,
+  FORCEPS,
+  HANDPIECES,
+  SOFT_TOOLS,
+  type ToolState,
+} from '../tools/ToolState';
 import type { ErrorRecord } from '../sim/events';
 
 export interface TrayCallbacks {

@@ -49,6 +49,7 @@ const buccalGum = (vol: VoxelVolume): Vec3 => {
 describe('SoftTissue on case A', () => {
   it('liftReference: the three cuts ok, the flap lifted without a tear, held buccally', () => {
     const { vol, soft } = fresh();
+    const at = buccalGum(vol);
     const r = soft.liftReference(vol);
     expect(r.torn).toBe(0);
     expect(r.opened).toBeGreaterThan(0);
@@ -58,7 +59,7 @@ describe('SoftTissue on case A', () => {
     expect(soft.retractor?.side).toBe('buccal');
     expect(soft.retractor?.underLingual).toBe(false);
     // Gingiva no longer stops an instrument on the buccal flap's bone.
-    expect(soft.blockedAt(vol, buccalGum(vol), 1.15)).toBeNull();
+    expect(soft.blockedAt(vol, at, 1.15)).toBeNull();
   });
 
   it('the gingiva in place stops an instrument: lift it first, then place the retractor', () => {
@@ -76,9 +77,9 @@ describe('SoftTissue on case A', () => {
 
   it('the Molt reflects while held; released without the retractor, the flap falls back', () => {
     const { vol, soft } = fresh();
+    const at = buccalGum(vol);
     soft.liftReference(vol);
     soft.pickUpRetractor(vol);
-    const at = buccalGum(vol);
     soft.elevate(vol, at);
     expect(soft.flap.reflected).toBe(true);
     expect(soft.buccalAngle(110)).toBeCloseTo(110 * soft.flap.openFraction());

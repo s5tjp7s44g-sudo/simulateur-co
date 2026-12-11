@@ -553,10 +553,12 @@ test('M2a : inclinaison limitée par l’instrument, syndesmotome tourné dans l
   await page.locator('#btn-straighten').click();
   await expect(page.locator('#tilt-value')).toHaveText(/: 20°/);
   // Syndesmotome turned on the intact crown: no fracture, a message tells why.
+  // On the crown's mesial half: its distal half stays under the ramus gingiva, outside the
+  // reference flap (case A), which stops the blades (M3).
   const crown = await page.evaluate(() => {
     const d = (window as unknown as { simDebug: SimPointer }).simDebug;
     const c = d.caseInfo.landmarks.axis38.point;
-    return d.pointerForTip([c[0] + 1.5, c[1] + 3, c[2]]);
+    return d.pointerForTip([c[0], c[1] + 2, c[2] + 1]);
   });
   await page.mouse.move(crown[0], crown[1]);
   await page.mouse.down();
@@ -599,10 +601,12 @@ test('M2b : élévateur tourné sur la couronne intacte : pas inséré, pas de l
   await liftFlap(page);
   await expect(page.locator('#btn-luxate')).toHaveCount(0);
   await page.locator('[data-tool="elevator-straight"]').click();
+  // On the crown's mesial half: its distal half stays under the ramus gingiva, outside the
+  // reference flap (case A), which stops the blades (M3).
   const crown = await page.evaluate(() => {
     const d = (window as unknown as { simDebug: SimPointer }).simDebug;
     const c = d.caseInfo.landmarks.axis38.point;
-    return d.pointerForTip([c[0] + 1.5, c[1] + 3, c[2]]);
+    return d.pointerForTip([c[0], c[1] + 2, c[2] + 1]);
   });
   await page.mouse.move(crown[0], crown[1]);
   await page.mouse.down();
