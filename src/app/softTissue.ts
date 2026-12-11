@@ -11,7 +11,6 @@ import { FlapState, type ElevateResult } from '../sim/flap';
 import {
   crestZAt,
   evaluateIncision,
-  incise,
   incisionGoesLingual,
   type IncisionParams,
   type SegmentId,
@@ -118,7 +117,7 @@ export class SoftTissue {
     b: Vec3,
     axis: Vec3,
   ): { changed: VoxelBox | null; lingual: boolean } {
-    const r = incise(vol, this.flap.cut, a, b, axis, this.p.cut);
+    const r = this.flap.incise(vol, a, b, axis, this.p.cut);
     const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.25));
     const course: Vec3[] = [];
     for (let s = 0; s <= n; s++)
@@ -216,7 +215,7 @@ export class SoftTissue {
     let opened = 0;
     for (const poly of [this.ref.intrasulcular, this.ref.crest, this.ref.release])
       for (let n = 1; n < poly.length; n++) {
-        const r = incise(vol, this.flap.cut, poly[n - 1]!, poly[n]!, DOWN, this.p.cut);
+        const r = this.flap.incise(vol, poly[n - 1]!, poly[n]!, DOWN, this.p.cut);
         opened += r.opened.length;
         changed = unionBox(changed, r.changed);
       }

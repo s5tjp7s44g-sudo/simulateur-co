@@ -8,7 +8,14 @@ import type { FlapLandmarks, Vec3 } from '../anatomy/caseFormat';
 import { Label } from '../anatomy/labels';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
 import type { VoxelBox } from './drilling';
-import { covered, crestZAt, lingualOfCrest, type CutMask } from './incision';
+import {
+  covered,
+  crestZAt,
+  incise,
+  lingualOfCrest,
+  type CutMask,
+  type IncisionParams,
+} from './incision';
 import type { LuxatedPart } from './luxation';
 
 const SOLID = 127.5;
@@ -96,8 +103,13 @@ class Bounds {
 }
 
 export class FlapState {
-  /** Cut mask shared with incise(): blade cuts and tears. */
+  /**
+   * Cut mask: blade cuts and tears. Read it freely; write it only through incise() (severedAt
+   * keeps its answers until the mask changes).
+   */
   readonly cut: CutMask;
+  /** Bumped by every change to `cut` (incise(), tears). */
+  private cutVersion = 0;
   private readonly ref: FlapLandmarks;
   private readonly p: FlapParams;
   /** NONE, BUCCAL or STRIP per voxel. */
@@ -130,8 +142,12 @@ export class FlapState {
    * most mesial solid enamel), which lies under the 37's distal bulge; crest[0].x with no 38.
    */
   private readonly behindX: number;
+  /** Per voxel column i: the lowest z of solid 38 enamel (its lingual contour), or Infinity. */
+  private readonly lingual38: Float32Array;
   /** Per voxel column i: 1 once the intrasulcular incision is made there (cuts never heal). */
   private readonly severed: Uint8Array;
+  /** Per voxel column i: the cutVersion at which severedAt found it not severed, or -1. */
+  private readonly notSevered: Int32Array;
   /** y of the lowest voxel row at or above hingeY. */
   private readonly hingeRowY: number;
   private readonly spacing: number;
@@ -167,11 +183,16 @@ export class FlapState {
     this.n37 = Math.max(0, iEnd - this.i37 + 1);
     this.buccal37 = buccalFaceOf37(vol, this.i37, this.n37, first[2]);
     this.severed = new Uint8Array(vol.nx);
+    this.notSevered = new Int32Array(vol.nx).fill(-1);
     this.lingualCache = new Float32Array(vol.nx * vol.nz).fill(NaN);
     this.stripCache = new Uint8Array(vol.nx * vol.nz).fill(UNKNOWN);
     this.crestOnly = { ...ref, release: [] };
     this.stripX = c.reduce((m, q) => Math.max(m, q[0]), this.crestX0) + p.envelopeTolMm;
-    this.behindX = Math.min(this.crestX0, mesialEnamel38(vol) - vol.spacing / 2);
+    this.lingual38 = lingualEnamel38(vol);
+    let mesial38 = Infinity;
+    for (let i = 0; i < vol.nx && mesial38 === Infinity; i++)
+      if (this.lingual38[i]! < Infinity) mesial38 = vol.origin[0] + i * vol.spacing;
+    this.behindX = Math.min(this.crestX0, mesial38 - vol.spacing / 2);
   }
 
   /**
@@ -181,16 +202,31 @@ export class FlapState {
    */
   private severedAt(vol: VoxelVolume, i: number): boolean {
     if (this.severed[i]) return true;
+    if (this.notSevered[i] === this.cutVersion) return false;
     const line = this.ref.intrasulcular;
-    if (line.length === 0) return false;
     const x = vol.origin[0] + i * vol.spacing;
     const tol = this.p.incisionTolMm ?? 1;
     let best: Vec3 | null = null;
     for (const q of line) if (!best || Math.abs(q[0] - x) < Math.abs(best[0] - x)) best = q;
-    if (!best || Math.abs(best[0] - x) > tol) return false;
-    if (!covered(vol, this.cut, best, tol)) return false;
-    this.severed[i] = 1;
-    return true;
+    if (best && Math.abs(best[0] - x) <= tol && covered(vol, this.cut, best, tol)) {
+      this.severed[i] = 1;
+      return true;
+    }
+    this.notSevered[i] = this.cutVersion;
+    return false;
+  }
+
+  /** A blade cut a→b along `axis` (incision.ts incise()) into this flap's cut mask. */
+  incise(
+    vol: VoxelVolume,
+    a: Vec3,
+    b: Vec3,
+    axis: Vec3,
+    p: IncisionParams,
+  ): ReturnType<typeof incise> {
+    const r = incise(vol, this.cut, a, b, axis, p);
+    if (r.opened.length > 0) this.cutVersion++;
+    return r;
   }
 
   get reflected(): boolean {
@@ -224,9 +260,10 @@ export class FlapState {
    * Which part of the reference flap the voxel (i, j, k) belongs to, or NONE (outside the
    * envelope). Mesial of crest[0].x: the buccal flap, buccal of the 37 (its most buccal z in
    * that row − envelopeTolMm; the 37's lingual gingiva stays outside), and the strip from the
-   * 38 crown's mesial contour on (behindX). Behind crest[0].x: the buccal flap buccal of the crest +
-   * release line, the strip lingual of it (inStrip). Never distal of the reference flap's end
-   * + envelopeTolMm.
+   * 38 crown's mesial contour on (behindX), over the crown only (not lingual of its lingual
+   * contour − envelopeTolMm: the 37's disto-lingual gingiva stays outside). Behind crest[0].x: the buccal flap buccal of the
+   * crest + release line, the strip lingual of it (inStrip). Never distal of the reference
+   * flap's end + envelopeTolMm.
    */
   private part(vol: VoxelVolume, i: number, j: number, k: number): number {
     const x = vol.origin[0] + i * vol.spacing;
@@ -235,7 +272,8 @@ export class FlapState {
     if (x <= this.crestX0) {
       if (this.n37 === 0) return this.lingualDist(x, z) <= this.p.envelopeTolMm ? BUCCAL : NONE;
       if (z >= this.buccal37At(i, j, vol.ny) - this.p.envelopeTolMm) return BUCCAL;
-      return x > this.behindX ? this.inStrip(vol, i, k, x, z) : NONE;
+      if (x <= this.behindX || z < this.lingual38[i]! - this.p.envelopeTolMm) return NONE;
+      return this.inStrip(vol, i, k, x, z);
     }
     // lingualDist depends on (x, z) only: cached per voxel column (i, k).
     const c = i + vol.nx * k;
@@ -446,6 +484,7 @@ export class FlapState {
         changed.add(i, j, k);
         density[idx] = 0;
         this.cut[idx] = 1;
+        this.cutVersion++;
         result.torn++;
         result.tornAt ??= [x, y, z];
         continue;
@@ -626,24 +665,27 @@ export class FlapState {
   }
 }
 
+/** Per voxel column i: the lowest z of solid 38 enamel, Infinity where there is none. */
+function lingualEnamel38(vol: VoxelVolume): Float32Array {
+  const { nx, ny, nz, labels, density } = vol;
+  const out = new Float32Array(nx).fill(Infinity);
+  for (let i = 0; i < nx; i++)
+    for (let k = 0; k < nz && out[i] === Infinity; k++)
+      for (let j = 0; j < ny; j++) {
+        const idx = i + nx * (j + ny * k);
+        if (labels[idx] === Label.Enamel38 && (density[idx] ?? 0) > SOLID) {
+          out[i] = vol.origin[2] + k * vol.spacing;
+          break;
+        }
+      }
+  return out;
+}
+
 /**
  * The 37's most buccal z (solid Tooth37) per (i, j) row for the n columns from i0, as
  * [column * ny + j]. A row without the 37 takes the nearest row's value along x, then along y;
  * `fallback` if the 37 is in none.
  */
-/** x of the most mesial solid 38 enamel voxel, Infinity if none. */
-function mesialEnamel38(vol: VoxelVolume): number {
-  const { nx, ny, nz, labels, density } = vol;
-  for (let i = 0; i < nx; i++)
-    for (let k = 0; k < nz; k++)
-      for (let j = 0; j < ny; j++) {
-        const idx = i + nx * (j + ny * k);
-        if (labels[idx] === Label.Enamel38 && (density[idx] ?? 0) > SOLID)
-          return vol.origin[0] + i * vol.spacing;
-      }
-  return Infinity;
-}
-
 function buccalFaceOf37(vol: VoxelVolume, i0: number, n: number, fallback: number): Float32Array {
   const { nx, ny, nz, labels, density } = vol;
   const out = new Float32Array(n * ny).fill(NaN);

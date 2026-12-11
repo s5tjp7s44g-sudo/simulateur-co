@@ -278,6 +278,22 @@ describe('SoftTissue on case A', () => {
     expect(soft.cut(vol, across(a), across(b), DOWN).lingual).toBe(true);
   });
 
+  it("a press on the 37's disto-lingual gingiva, lingual of the 38 crown, is not lifted", () => {
+    // Mesial of crest[0].x the strip covers the 38's mesial crown, not the gingiva lingual of it
+    // (the 37's disto-lingual gingiva): there the press tears or holds (C2), it does not lift.
+    const { vol, soft } = fresh();
+    cutReference(vol, soft);
+    const tip: Vec3 = [15.5, 28, 15.5];
+    const [i, j, k] = vol.worldToVoxel(tip);
+    const idx = vol.index(i, j, k);
+    expect(vol.labels[idx]).toBe(Label.SoftTissue);
+    expect(tip[0]).toBeLessThan(ref.crest[0]![0]);
+    expect(soft.flap.envelopePart(vol, i, j, k)).toBeNull();
+    const r = soft.elevate(vol, tip);
+    expect(soft.flap.isLifted(idx)).toBe(false);
+    expect(r.torn > 0 || r.lifted === 0, JSON.stringify(r)).toBe(true);
+  });
+
   // Where the crest turns lingually behind the 37, the strip is measured across the crest line
   // (as the lingual incision is): gingiva about 0.9 mm across from the turn (3.7 mm lingual in z
   // alone, beyond the strip as it was, 3 mm) is in the strip, and a press on it tears nothing.

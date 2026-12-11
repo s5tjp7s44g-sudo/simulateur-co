@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { VoxelVolume } from '../../src/anatomy/VoxelVolume';
 import { Label } from '../../src/anatomy/labels';
 import type { FlapLandmarks, Vec3 } from '../../src/anatomy/caseFormat';
-import { crestZAt, incise } from '../../src/sim/incision';
+import { crestZAt } from '../../src/sim/incision';
 import { FlapState, type FlapParams } from '../../src/sim/flap';
 
 /*
@@ -98,7 +98,7 @@ function cutAlong(vol: VoxelVolume, flap: FlapState, pts: Vec3[]): void {
     const a = pts[n - 1]!;
     const b = pts[n]!;
     const wall = Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]) + Math.abs(b[2] - a[2]);
-    incise(vol, flap.cut, a, b, wall ? [0, 0, -1] : [0, -1, 0], cutParams);
+    flap.incise(vol, a, b, wall ? [0, 0, -1] : [0, -1, 0], cutParams);
   }
 }
 
@@ -284,6 +284,14 @@ describe.each([1.5, 4])('FlapState at reach %s mm', (reach) => {
     expect(flap.elevate(vol, collar).torn).toBe(0);
   });
 
+  it('the intrasulcular cut made after presses near the collar still frees it', () => {
+    // severedAt remembers "not cut here" only until the cut mask changes.
+    const { vol, flap } = setup(['crest', 'release'], reach);
+    expect(sweep(vol, flap, offCollarGrid).torn).toBe(0);
+    cutAlong(vol, flap, ref.intrasulcular);
+    expect(flap.elevate(vol, collar).torn).toBe(0);
+  });
+
   it('nothing lifts from untouched gingiva without a cut: no seed', () => {
     const { vol, flap, before } = setup([], reach);
     const r = sweep(vol, flap, [...buccalGrid(range(1, 17)), ...stripTips(7.75, 12, reach)]);
@@ -340,7 +348,7 @@ describe.each([1.5, 4])('FlapState at reach %s mm', (reach) => {
     const [i, j, k] = vol.worldToVoxel(p);
     const idx = vol.index(i, j, k);
     expect(flap.isLifted(idx)).toBe(true);
-    incise(vol, flap.cut, p, p, [0, -1, 0], { halfWidthMm: 0.2, depthMm: 0.1 });
+    flap.incise(vol, p, p, [0, -1, 0], { halfWidthMm: 0.2, depthMm: 0.1 });
     expect(vol.density[idx]).toBe(0);
     flap.setReflected(vol, true);
     flap.setReflected(vol, false);
