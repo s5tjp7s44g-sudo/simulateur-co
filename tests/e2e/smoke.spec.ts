@@ -553,12 +553,10 @@ test('M2a : inclinaison limitée par l’instrument, syndesmotome tourné dans l
   await page.locator('#btn-straighten').click();
   await expect(page.locator('#tilt-value')).toHaveText(/: 20°/);
   // Syndesmotome turned on the intact crown: no fracture, a message tells why.
-  // On the crown's mesial half: its distal half stays under the ramus gingiva, outside the
-  // reference flap (case A), which stops the blades (M3).
   const crown = await page.evaluate(() => {
     const d = (window as unknown as { simDebug: SimPointer }).simDebug;
     const c = d.caseInfo.landmarks.axis38.point;
-    return d.pointerForTip([c[0], c[1] + 2, c[2] + 1]);
+    return d.pointerForTip([c[0] + 1.5, c[1] + 3, c[2]]);
   });
   await page.mouse.move(crown[0], crown[1]);
   await page.mouse.down();
@@ -601,8 +599,9 @@ test('M2b : élévateur tourné sur la couronne intacte : pas inséré, pas de l
   await liftFlap(page);
   await expect(page.locator('#btn-luxate')).toHaveCount(0);
   await page.locator('[data-tool="elevator-straight"]').click();
-  // On the crown's mesial half: its distal half stays under the ramus gingiva, outside the
-  // reference flap (case A), which stops the blades (M3).
+  // On the crown's mesial half: at its distal half (axis38 + (1.5, 3, 0), tip at x 21.6) the
+  // blade's width reaches the ramus gingiva distal of the reference flap (case A, its release
+  // ends at x 22.4), which stops it (M3).
   const crown = await page.evaluate(() => {
     const d = (window as unknown as { simDebug: SimPointer }).simDebug;
     const c = d.caseInfo.landmarks.axis38.point;
@@ -962,11 +961,12 @@ const aimAt38 = (page: import('@playwright/test').Page, d: Xyz) =>
   }, d);
 /** Over the buccal bone of the 38 (case A: x ≈ 18, z ≈ 27.5), under the gingiva of the flap. */
 const BUCCAL_BONE_38: Xyz = [0, -4, 7];
-/** Over the lingual gingiva of the 38 (case A: z ≈ 15, the crest line is at z ≈ 22.6). */
+/** Over the lingual gingiva of the 38 (case A: z ≈ 12, the crest line ends at z ≈ 21.7). */
 const LINGUAL_GUM_38: Xyz = [0, 3, -7];
 /**
- * On the 38's crown, about 1 mm buccal of the lingual gingiva left in place (beyond the 3 mm
- * strip): the Zekrya sinks from there towards the cervical plane, the gingiva beside its shank.
+ * On the 38's crown, near its distal end (case A: the gingiva distal of the reference flap is
+ * left in place): the Zekrya sinks from there towards the cervical plane, gingiva beside its
+ * shank.
  */
 const SECTION_38: Xyz = [1.5, 3, 0];
 const pressFor = async (page: import('@playwright/test').Page, at: number[], ms: number) => {
@@ -1032,8 +1032,8 @@ test('M3 : incision, décollement et écarteur par le debug, puis la fraise coup
   await page.mouse.up();
   const t = await flapState(page);
   expect(t.removed).toBeGreaterThan(0);
-  // The circles may reach the lingual gingiva left in place beyond the 3 mm strip (case A:
-  // z < 19.6 over the 38's crown), which then stops the bur with its reminder: not an error.
+  // The circles may reach the gingiva left in place distal of the reference flap (case A:
+  // x > 22.9 over the 38's crown), which then stops the bur with its reminder: not an error.
   expect(t.reminders).not.toContain('PLACE_RETRACTOR');
   expect(t.errors).toEqual([]);
   expect(errors).toEqual([]);
