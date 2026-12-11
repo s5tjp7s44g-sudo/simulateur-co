@@ -508,3 +508,37 @@ describe('FlapState strip and drawing (reach 1.5 mm)', () => {
     expect(flap.pieces(vol).strip).not.toBeNull();
   });
 });
+
+describe('FlapState hinges with a crest that turns lingually behind the 37', () => {
+  // The crest leaves the 37's distal at its buccal face and turns lingually over 1 mm, then runs
+  // distally; the vestibule's fold (the buccal wall) stays straight along x.
+  const turning: FlapLandmarks = {
+    ...ref,
+    intrasulcular: line([T37.x0, GUM_TOP, T37.z1], [T37.x1, GUM_TOP, T37.z1]),
+    crest: [
+      ...line([T37.x1, GUM_TOP, T37.z1], [T37.x1 + 1, GUM_TOP, ZC], 0.25),
+      ...line([T37.x1 + 1, GUM_TOP, ZC], [RELEASE_X, GUM_TOP, ZC]).slice(1),
+    ],
+  };
+  it('hinges the buccal flap along the vestibule fold and the strip along the crest', () => {
+    const vol = makeVolume();
+    const flap = new FlapState(vol, turning, paramsAt(1.5));
+    for (const c of ['intrasulcular', 'crest', 'release'] as const) cutAlong(vol, flap, turning[c]);
+    sweep(vol, flap, buccalGrid(range(1, 11.5)));
+    sweep(vol, flap, stripTips(7.75, DISTAL_END - 1.5));
+    const { buccal, strip } = flap.pieces(vol);
+    expect(buccal).not.toBeNull();
+    expect(strip).not.toBeNull();
+    // Buccal: along x (the fold), at the fold's z; a positive turn about it folds the top (+y)
+    // toward the vestibule (+z).
+    expect(buccal!.hinge.dir[0]).toBeCloseTo(1, 2);
+    expect(buccal!.hinge.dir[2]).toBeCloseTo(0, 2);
+    expect(buccal!.hinge.point[2]).toBeCloseTo(11.75, 1);
+    // Strip: along the crest where the strip lies (mostly x ≥ 7.75, straight; the ball reaches a
+    // few voxels in the turn), pointing mesially so that a positive turn folds it lingually;
+    // stripMm lingual of the crest.
+    expect(strip!.hinge.dir[0]).toBeCloseTo(-1, 1);
+    expect(strip!.hinge.dir[2]).toBeCloseTo(0, 1);
+    expect(strip!.hinge.point[2]).toBeCloseTo(ZC - params.stripMm, 1);
+  });
+});

@@ -125,8 +125,9 @@ export class SoftTissue {
 
   /**
    * A press of the retractor at `tip` (resting on the tissue, `axis` into it): on the flap's
-   * buccal side (FlapState.isBuccalSide), it holds the flap off; lingual, it holds nothing, and pressed under the lingual
-   * gingiva (retractorIsLingual, its edge pressed in a little) it is LINGUAL_RETRACTOR.
+   * buccal side (FlapState.isBuccalSide), it holds the flap off; lingual, it holds nothing,
+   * and pressed under the lingual gingiva (retractorIsLingual, its edge pressed in a little)
+   * it is LINGUAL_RETRACTOR.
    */
   placeRetractor(
     vol: VoxelVolume,
@@ -151,8 +152,9 @@ export class SoftTissue {
   }
 
   /**
-   * Gingiva in place within `radiusMm` of `tip`: the reminder to show (the flap lifted but
-   * fallen back: « Posez l'écarteur » ; never lifted: « Décollez d'abord le lambeau »), or null.
+   * Gingiva in place within `radiusMm` of `tip`: the reminder to show, or null (the flap
+   * lifted but fallen back: « Posez l'écarteur » ; never lifted: « Décollez d'abord le
+   * lambeau »).
    */
   blockedAt(vol: VoxelVolume, tip: Vec3, radiusMm: number): GingivaReminder | null {
     const idx = gingivaAtTip(vol, tip, radiusMm);

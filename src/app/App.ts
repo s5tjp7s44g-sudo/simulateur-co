@@ -1259,15 +1259,19 @@ export class App {
     this.volEdits++;
   }
 
-  /** The flap as the debug object shows it. */
-  private updateFlapDebug(): void {
+  /**
+   * The flap as the debug object shows it. The cuts' grade (a scan of the reference lines) is
+   * recomputed only when asked: the Molt's steps change the lifted voxels, not the cuts.
+   */
+  private updateFlapDebug(cuts = true): void {
     const soft = this.soft;
     if (!soft || !this.vol) return;
+    const before = this.debug.flap?.incision;
     this.debug.flap = {
       lifted: soft.lifted,
       reflected: soft.flap.reflected,
       retractor: soft.retractor?.side ?? null,
-      incision: soft.incision(this.vol),
+      incision: cuts || !before ? soft.incision(this.vol) : before,
     };
   }
 
@@ -1308,7 +1312,7 @@ export class App {
       if (tool.role === 'elevation') {
         const box = soft.releaseMolt(vol);
         this.markSoftDirty(box);
-        if (box) this.updateFlapDebug();
+        if (box) this.updateFlapDebug(false);
       }
       if (tool.role === 'incision' && this.cutFrom) this.updateFlapDebug();
       this.cutFrom = null;
@@ -1340,12 +1344,12 @@ export class App {
       const r = soft.elevate(vol, pose.tip);
       this.markSoftDirty(r.changed);
       ev.flapTear = r.torn > 0;
-      if (r.lifted > 0 || r.torn > 0 || start) this.updateFlapDebug();
+      if (r.lifted > 0 || r.torn > 0 || start) this.updateFlapDebug(false);
     } else if (start) {
       const r = soft.placeRetractor(vol, pose.tip, pose.axis);
       this.retractorWidthDir = this.flapWidthDir() ?? this.softWidthDir;
       this.markSoftDirty(r.changed);
-      this.updateFlapDebug();
+      this.updateFlapDebug(false);
     }
     if (tool.role === 'retraction') ev.lingualRetractor = !!soft.retractor?.underLingual;
     this.bus.emit('contactStep', ev);
@@ -1853,7 +1857,8 @@ export class App {
       } else this.pose = null;
       this.burDrawn = null;
       this.burPressedAt = null;
-      this.gingivaReminded = false;
+      // One reminder per press: a press that loses its target for a moment is the same press.
+      if (!this.pointer.pressed) this.gingivaReminded = false;
       this.cutting = false;
       this.autoTilted = false;
       this.autoTiltNoteUntil = -Infinity;
@@ -2184,8 +2189,10 @@ export class App {
   /** The soft-tissue instrument in hand, the retractor left on the field, the lifted flap. */
   private drawSoftTissue(): void {
     const st = this.tools.softTool;
+    // The retractor left on the field is not in the hand as well (a new press moves it).
+    const inHand = st?.role === 'retraction' && this.soft?.retractor ? null : st;
     this.softRenderer.update(
-      st,
+      inHand,
       this.pose?.tip ?? null,
       this.pose?.axis ?? null,
       this.softWidthDir,
@@ -2212,7 +2219,9 @@ export class App {
     }
     const F = tuning.flap;
     const order = (this.volumeRenderer.groups[RenderGroup.SoftTissue] as THREE.Group).renderOrder;
-    this.flapRenderer.update(soft.buccalAngle(F.reflectDeg.value), F.stripReflectDeg.value, order);
+    // Fallen back, the flap is in place again: the strip (lifted for good) is drawn in place too.
+    const stripDeg = soft.flap.reflected ? F.stripReflectDeg.value : 0;
+    this.flapRenderer.update(soft.buccalAngle(F.reflectDeg.value), stripDeg, order);
   }
 
   /** Send edited voxels to the workers and remesh the affected chunks (one job at a time). */

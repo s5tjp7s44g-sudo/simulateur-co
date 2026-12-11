@@ -109,8 +109,6 @@ export class FlapState {
   /** Envelope's distal bound: max x over the reference crest and release + envelopeTolMm. */
   private readonly distalX: number;
   private readonly crestY: number;
-  /** Unit mesio-distal direction of the flap in the xz plane (hinges run along it). */
-  private readonly flapDir: Vec3;
   /**
    * Mesial of crest[0].x (voxel columns i37..): the 37's most buccal z per (i, j) row, the
    * nearest row's where that row has no 37, crest[0].z if the 37 is nowhere.
@@ -146,12 +144,6 @@ export class FlapState {
     if (maxX === -Infinity) maxX = this.crestX0;
     this.distalX = maxX + p.envelopeTolMm;
     this.crestY = c.length > 0 ? c.reduce((s, q) => s + q[1], 0) / c.length : 0;
-    // Mesio-distal line of the flap (its hinge runs along it): from the crest line's z at the
-    // mesial end to its z at the distal end. Not the crest alone: in a short crest that turns
-    // lingually behind the 37, it runs mostly bucco-lingually.
-    const d: Vec3 = [maxX - ref.mesialX, 0, crestZAt(ref, maxX) - crestZAt(ref, ref.mesialX)];
-    const l = Math.hypot(d[0], d[2]);
-    this.flapDir = l > 1e-9 ? [d[0] / l, 0, d[2] / l] : [1, 0, 0];
     this.spacing = vol.spacing;
     this.originY = vol.origin[1];
     this.hingeRowY =
@@ -247,9 +239,10 @@ export class FlapState {
    * - It is elevated only if it holds a lifted voxel or a candidate 6-adjacent to a cut or
    *   lifted voxel (an edge to start from); otherwise nothing happens.
    * - Its candidates outside the envelope or 6-adjacent to solid Tooth37 where the
-   *   intrasulcular incision was not made (severedAt) are "held". Envelope (part()): x ≤ max x of the reference
-   *   crest and release + envelopeTolMm; mesial of crest[0].x, buccal of the 37's buccal face
-   *   (− envelopeTolMm); behind it, lingual distance from the crest line ≤ stripMm.
+   *   intrasulcular incision was not made (severedAt) are "held". Envelope (part()): x ≤ max
+   *   x of the reference crest and release + envelopeTolMm; mesial of crest[0].x, buccal of
+   *   the 37's buccal face (− envelopeTolMm); behind it, lingual distance from the crest line
+   *   ≤ stripMm.
    * - The tear is decided where the tip presses: if the component's voxel nearest the tip is
    *   held, the held voxels tear (opened, marked in `cut`, FLAP_TEAR); otherwise they stay in
    *   place, untouched (the reach ball is a coarse model of the blade's contact).
@@ -469,32 +462,68 @@ export class FlapState {
   pieces(vol: VoxelVolume): { buccal: FlapPiece | null; strip: FlapPiece | null } {
     const buccal = this._reflected ? this.piece(vol, this.buccalList) : null;
     const strip = this.piece(vol, this.stripList);
+    const h = vol.spacing;
+    const o = vol.origin;
+    const nx = vol.nx;
+    const nxy = vol.nx * vol.ny;
     if (buccal) {
-      // Through the flap's middle x, at hingeY, at the most buccal lifted z of the lowest row.
-      const { part } = buccal;
-      const h = vol.spacing;
-      const lowJ = this.lowestBuccalJ;
-      let maxK = -Infinity;
+      // Along the vestibule's fold, so that the flap folds down against the cheek side: a line
+      // fitted (least squares, z over x) through the most buccal lifted voxel of each column in
+      // the flap's lowest 1 mm, at hingeY, through the flap's middle x.
+      const top = this.lowestBuccalJ + Math.max(0, Math.round(1 / h));
+      const outer = new Map<number, number>();
       for (const idx of this.buccalList) {
-        const j = Math.floor(idx / vol.nx) % vol.ny;
-        if (j !== lowJ) continue;
-        const k = Math.floor(idx / (vol.nx * vol.ny));
-        if (k > maxK) maxK = k;
+        if (this.cut[idx] || Math.floor(idx / nx) % vol.ny > top) continue;
+        const i = idx % nx;
+        const k = Math.floor(idx / nxy);
+        if (!((outer.get(i) ?? -1) >= k)) outer.set(i, k);
       }
-      const xMid = part.origin[0] + ((part.dims[0] - 1) * h) / 2;
+      let n = 0;
+      let sx = 0;
+      let sz = 0;
+      let sxx = 0;
+      let sxz = 0;
+      for (const [i, k] of outer) {
+        const x = o[0] + i * h;
+        const z = o[2] + k * h;
+        n++;
+        sx += x;
+        sz += z;
+        sxx += x * x;
+        sxz += x * z;
+      }
+      const den = n * sxx - sx * sx;
+      const slope = n > 1 && den > 1e-9 ? (n * sxz - sx * sz) / den : 0;
+      const at = (sz - slope * sx) / n;
+      const xMid = buccal.part.origin[0] + ((buccal.part.dims[0] - 1) * h) / 2;
+      const l = Math.hypot(1, slope);
       buccal.hinge = {
-        point: [xMid, this.ref.hingeY, vol.origin[2] + maxK * h],
-        dir: [...this.flapDir],
+        point: [xMid, this.ref.hingeY, at + slope * xMid],
+        dir: [1 / l, 0, slope / l],
       };
     }
     if (strip) {
-      // Along the crest line, stripMm lingual of it, at the crest's height, halfway along the strip's zone (crest start to the distal bound):
-      // the piece's own box may reach far up the ramus and mesially (envelope tolerance), and a
-      // hinge at its top or middle would swing it away from the field.
-      const xMid = (this.crestX0 + this.distalX) / 2;
+      // Along the crest line where the strip lies: its chord between the quartiles of the strip
+      // voxels' x (a few voxels in a turn of the crest do not tilt it), pointing mesially so
+      // that a positive turn folds the strip lingually; stripMm lingual of the crest at the
+      // median x, at the crest's height.
+      const xs: number[] = [];
+      for (const idx of this.stripList) if (!this.cut[idx]) xs.push(o[0] + (idx % nx) * h);
+      xs.sort((a, b) => a - b);
+      const q = (f: number): number => xs[Math.min(xs.length - 1, Math.floor(f * xs.length))]!;
+      const [xa, xm, xb] = [q(0.25), q(0.5), q(0.75)];
+      let d: Vec3 = [xb - xa, 0, crestZAt(this.ref, xb) - crestZAt(this.ref, xa)];
+      if (xb - xa < 1e-6) d = [1, 0, crestSlopeAt(this.ref, xm)];
+      const l = Math.hypot(d[0], d[2]);
+      d = [d[0] / l, 0, d[2] / l];
+      // Lingual of the direction (dx, dz): (dz, -dx).
       strip.hinge = {
-        point: [xMid, this.crestY, crestZAt(this.ref, xMid) - this.p.stripMm],
-        dir: [-this.flapDir[0], -this.flapDir[1], -this.flapDir[2]],
+        point: [
+          xm + this.p.stripMm * d[2],
+          this.crestY,
+          crestZAt(this.ref, xm) - this.p.stripMm * d[0],
+        ],
+        dir: [-d[0], 0, -d[2]],
       };
     }
     return { buccal, strip };
@@ -596,4 +625,18 @@ function buccalFaceOf37(vol: VoxelVolume, i0: number, n: number, fallback: numbe
   );
   for (let a = 0; a < out.length; a++) if (Number.isNaN(out[a]!)) out[a] = fallback;
   return out;
+}
+
+/** dz/dx of crestZAt at x (0 before and after the crest polyline, and on steps in x). */
+function crestSlopeAt(ref: FlapLandmarks, x: number): number {
+  const c = ref.crest;
+  for (let n = 1; n < c.length; n++) {
+    const p0 = c[n - 1]!;
+    const p1 = c[n]!;
+    if (x > p0[0] && x <= p1[0]) {
+      const dx = p1[0] - p0[0];
+      return dx > 1e-9 ? (p1[2] - p0[2]) / dx : 0;
+    }
+  }
+  return 0;
 }
