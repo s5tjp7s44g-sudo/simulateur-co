@@ -25,13 +25,43 @@ const P: SoftTissueParams = {
   coverFraction: 0.8,
   lingualMarginMm: params.flap.lingualIncisionMarginMm.value,
 };
-const fresh = () => {
+const fresh = (reachMm = P.reachMm) => {
   const vol = new VoxelVolume({
     ...volume,
     labels: volume.labels.slice(),
     density: volume.density.slice(),
   });
-  return { vol, soft: new SoftTissue(vol, ref, P) };
+  return { vol, soft: new SoftTissue(vol, ref, { ...P, reachMm }) };
+};
+const DOWN: Vec3 = [0, -1, 0];
+/** The three reference cuts, straight down, through the scalpel's own function. */
+const cutReference = (vol: VoxelVolume, soft: SoftTissue): void => {
+  for (const poly of [ref.intrasulcular, ref.crest, ref.release])
+    for (let n = 1; n < poly.length; n++) soft.cut(vol, poly[n - 1]!, poly[n]!, DOWN);
+};
+/**
+ * Centre of the most buccal solid gingiva voxel at (x, y) outside the bone or tooth (coming from
+ * the cheek), or null if the first solid tissue met is not gingiva.
+ */
+const gumOnBone = (vol: VoxelVolume, x: number, y: number): Vec3 | null => {
+  const [i, j] = vol.worldToVoxel([x, y, 0]);
+  for (let k = vol.nz - 1; k >= 0; k--) {
+    const idx = vol.index(i, j, k);
+    if (vol.density[idx]! <= 127.5) continue;
+    return vol.labels[idx] === Label.SoftTissue ? vol.voxelToWorld(i, j, k) : null;
+  }
+  return null;
+};
+/** Centre of the solid gingiva voxel at (x, y) most buccal (side 1) or most lingual (-1). */
+const gumAt = (vol: VoxelVolume, x: number, y: number, side: 1 | -1): Vec3 => {
+  const [i, j] = vol.worldToVoxel([x, y, 0]);
+  for (let n = 0; n < vol.nz; n++) {
+    const k = side > 0 ? vol.nz - 1 - n : n;
+    const idx = vol.index(i, j, k);
+    if (vol.labels[idx] === Label.SoftTissue && vol.density[idx]! > 127.5)
+      return vol.voxelToWorld(i, j, k);
+  }
+  throw new Error(`no gingiva at ${x}, ${y}`);
 };
 /** A solid gingiva voxel's centre buccal of the crest line, in the flap (x between the 37's). */
 const buccalGum = (vol: VoxelVolume): Vec3 => {
@@ -105,5 +135,47 @@ describe('SoftTissue on case A', () => {
     expect(r.side).toBe('lingual');
     expect(soft.retractor?.underLingual).toBe(true);
     expect(soft.flap.reflected).toBe(false);
+  });
+
+  // The envelope flap's textbook elevation over the 37: the Molt on the buccal gingiva, from the
+  // margin down to the vestibule, after the three reference cuts; each press goes to the gingiva
+  // still on the bone there (outside, it is the inner layer left by the press before).
+  it.each([1.5, 4])(
+    'reach %s mm: sweeping the buccal gingiva over the 37 tears nothing',
+    (reach) => {
+      for (const x of [8, 12]) {
+        const { vol, soft } = fresh(reach);
+        cutReference(vol, soft);
+        let torn = 0;
+        let lifted = 0;
+        for (let y = 27; y >= 22 - 1e-9; y -= 0.5)
+          for (let n = 0; n < 4; n++) {
+            const tip = gumOnBone(vol, x, y);
+            if (!tip) break;
+            const r = soft.elevate(vol, tip);
+            torn += r.torn;
+            lifted += r.lifted;
+          }
+        expect(torn, `x ${x}`).toBe(0);
+        expect(lifted, `x ${x}`).toBeGreaterThan(0);
+        // Nothing left on the bone buccally from the margin to the vestibule.
+        for (const y of [27, 24, 22]) expect(gumOnBone(vol, x, y), `x ${x} y ${y}`).toBeNull();
+      }
+    },
+  );
+
+  it("a press on the 37's lingual gingiva lifts nothing as the flap", () => {
+    const { vol, soft } = fresh();
+    cutReference(vol, soft);
+    const tip = gumAt(vol, 10, 27, -1);
+    const buccal: Vec3[] = [];
+    for (let y = 27; y >= 22 - 1e-9; y -= 0.5) buccal.push(gumAt(vol, 10, y, 1));
+    for (const t of buccal) soft.elevate(vol, t);
+    expect(soft.lifted).toBeGreaterThan(0);
+    const before = soft.lifted;
+    const r = soft.elevate(vol, tip);
+    expect(r.lifted).toBe(0);
+    expect(soft.lifted).toBe(before);
+    expect(soft.flap.isLifted(vol.index(...vol.worldToVoxel(tip)))).toBe(false);
   });
 });

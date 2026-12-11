@@ -42,7 +42,7 @@ export type RetractorSide = 'buccal' | 'lingual';
 export interface PlacedRetractor {
   tip: Vec3;
   axis: Vec3;
-  /** Buccal of the crest line (it holds the flap off) or lingual of it (it holds nothing). */
+  /** Buccal side of the flap (it holds the flap off; over the 37: buccal of it) or lingual. */
   side: RetractorSide;
   /** Lingual and pressed under the lingual gingiva: LINGUAL_RETRACTOR. */
   underLingual: boolean;
@@ -71,6 +71,7 @@ export class SoftTissue {
       reachMm: p.reachMm,
       stripMm: p.stripMm,
       envelopeTolMm: p.envelopeTolMm,
+      incisionTolMm: p.incisionTolMm,
     });
   }
 
@@ -123,8 +124,8 @@ export class SoftTissue {
   }
 
   /**
-   * A press of the retractor at `tip` (resting on the tissue, `axis` into it): buccal of the
-   * crest line, it holds the flap off; lingual, it holds nothing, and pressed under the lingual
+   * A press of the retractor at `tip` (resting on the tissue, `axis` into it): on the flap's
+   * buccal side (FlapState.isBuccalSide), it holds the flap off; lingual, it holds nothing, and pressed under the lingual
    * gingiva (retractorIsLingual, its edge pressed in a little) it is LINGUAL_RETRACTOR.
    */
   placeRetractor(
@@ -132,7 +133,7 @@ export class SoftTissue {
     tip: Vec3,
     axis: Vec3,
   ): { side: RetractorSide; changed: VoxelBox | null } {
-    const side: RetractorSide = tip[2] >= crestZAt(this.ref, tip[0]) ? 'buccal' : 'lingual';
+    const side: RetractorSide = this.flap.isBuccalSide(vol, tip) ? 'buccal' : 'lingual';
     const l = Math.hypot(axis[0], axis[1], axis[2]) || 1;
     const k = RETRACTOR_PRESS_MM / l;
     const edge: Vec3 = [tip[0] + axis[0] * k, tip[1] + axis[1] * k, tip[2] + axis[2] * k];
@@ -172,8 +173,9 @@ export class SoftTissue {
    * The reference gesture in one go (e2e tests and the demo's skip), with the gestures'
    * functions: the three reference cuts straight down, the Molt pressed over a 1 mm grid of
    * the flap and of the distal lingual strip, the retractor placed buccally at the hinge's
-   * middle. The Molt's tips stay inside the reference flap and off the 37's collar, and the
-   * strip's distal of the crest's start: the correct gesture tears nothing.
+   * middle. The Molt's tips stay inside the reference flap (FlapState.envelopePart), the
+   * strip's distal of the crest's start: the correct gesture tears nothing (the intrasulcular
+   * cut frees the 37's collar).
    */
   liftReference(vol: VoxelVolume): {
     opened: number;
@@ -225,7 +227,7 @@ export class SoftTissue {
 
   /**
    * Molt tips for liftReference: points of a lattice (`stepMm`) on the solid gingiva of the flap
-   * and of the strip, off the 37's collar.
+   * and of the strip.
    */
   private referenceTips(vol: VoxelVolume, stepMm: number): Vec3[] {
     const ref = this.ref;
@@ -235,8 +237,6 @@ export class SoftTissue {
     const crestX0 = ref.crest[0]?.[0] ?? ref.mesialX;
     let maxX = -Infinity;
     for (const q of [...ref.crest, ...ref.release]) if (q[0] > maxX) maxX = q[0];
-    // Off the 37's collar (gingiva touching it is attached: pressed there, it would tear).
-    const clear = Math.max(1, Math.ceil(0.5 / h));
     const tips: Vec3[] = [];
     for (let k = 0; k < vol.nz; k += step)
       for (let j = 0; j < vol.ny; j += step)
@@ -248,11 +248,8 @@ export class SoftTissue {
           const y = o[1] + j * h;
           const z = o[2] + k * h;
           if (y < ref.hingeY || x < ref.mesialX || x > maxX) continue;
-          const lingual = crestZAt(ref, x) - z;
-          const buccal = lingual <= 0;
-          const strip = x > crestX0 + h && lingual > 0 && lingual <= this.p.stripMm;
-          if (!buccal && !strip) continue;
-          if (near37(vol, i, j, k, clear)) continue;
+          const part = this.flap.envelopePart(vol, i, j, k);
+          if (!part || (part === 'strip' && x <= crestX0 + h)) continue;
           tips.push([x, y, z]);
         }
     tips.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
@@ -272,16 +269,4 @@ function centre(vol: VoxelVolume, idx: number): Vec3 {
     Math.floor(idx / vol.nx) % vol.ny,
     Math.floor(idx / (vol.nx * vol.ny)),
   );
-}
-
-/** Solid Tooth37 within `r` voxels (box) of (i, j, k). */
-function near37(vol: VoxelVolume, i: number, j: number, k: number, r: number): boolean {
-  for (let dk = -r; dk <= r; dk++)
-    for (let dj = -r; dj <= r; dj++)
-      for (let di = -r; di <= r; di++) {
-        if (!vol.inBounds(i + di, j + dj, k + dk)) continue;
-        const n = vol.index(i + di, j + dj, k + dk);
-        if (vol.labels[n] === Label.Tooth37 && (vol.density[n] ?? 0) > SOLID) return true;
-      }
-  return false;
 }

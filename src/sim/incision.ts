@@ -143,7 +143,8 @@ function resample(poly: Vec3[], step: number): Vec3[] {
   return out;
 }
 
-function covered(vol: VoxelVolume, cut: CutMask, p: Vec3, tolMm: number): boolean {
+/** A cut voxel lies within tolMm of p. */
+export function covered(vol: VoxelVolume, cut: CutMask, p: Vec3, tolMm: number): boolean {
   const s = vol.spacing;
   const o = vol.origin;
   const r = Math.ceil(tolMm / s);

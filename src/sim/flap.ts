@@ -8,7 +8,7 @@ import type { FlapLandmarks, Vec3 } from '../anatomy/caseFormat';
 import { Label } from '../anatomy/labels';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
 import type { VoxelBox } from './drilling';
-import { crestZAt, type CutMask } from './incision';
+import { covered, crestZAt, type CutMask } from './incision';
 import type { LuxatedPart } from './luxation';
 
 const SOLID = 127.5;
@@ -27,10 +27,15 @@ export interface FlapParams {
   /** distalLingualStripMm: lingual width (from the crest line) liftable behind crest[0].x. */
   stripMm: number;
   /**
-   * Tolerance of the envelope: lingually (from the crest line) mesial of crest[0].x, and
+   * Tolerance of the envelope: lingually of the 37's buccal face mesial of crest[0].x, and
    * distally beyond the reference flap's distal end (max x of the crest and release).
    */
   envelopeTolMm: number;
+  /**
+   * The intrasulcular incision counts as made at x when a cut lies within this distance of the
+   * reference intrasulcular line there (as evaluateIncision grades it); default 1 mm.
+   */
+  incisionTolMm?: number;
 }
 
 export interface ElevateResult {
@@ -106,6 +111,15 @@ export class FlapState {
   private readonly crestY: number;
   /** Unit mesio-distal direction of the flap in the xz plane (hinges run along it). */
   private readonly flapDir: Vec3;
+  /**
+   * Mesial of crest[0].x (voxel columns i37..): the 37's most buccal z per (i, j) row, the
+   * nearest row's where that row has no 37, crest[0].z if the 37 is nowhere.
+   */
+  private readonly buccal37: Float32Array;
+  private readonly i37: number;
+  private readonly n37: number;
+  /** Per voxel column i: 1 once the intrasulcular incision is made there (cuts never heal). */
+  private readonly severed: Uint8Array;
   /** y of the lowest voxel row at or above hingeY. */
   private readonly hingeRowY: number;
   private readonly spacing: number;
@@ -142,6 +156,30 @@ export class FlapState {
     this.originY = vol.origin[1];
     this.hingeRowY =
       this.originY + Math.ceil((ref.hingeY - this.originY) / vol.spacing - 1e-9) * vol.spacing;
+    this.i37 = Math.max(0, Math.floor((ref.mesialX - vol.origin[0]) / vol.spacing));
+    const iEnd = Math.min(vol.nx - 1, Math.floor((this.crestX0 - vol.origin[0]) / vol.spacing));
+    this.n37 = Math.max(0, iEnd - this.i37 + 1);
+    this.buccal37 = buccalFaceOf37(vol, this.i37, this.n37, first[2]);
+    this.severed = new Uint8Array(vol.nx);
+  }
+
+  /**
+   * The gingiva at voxel column i is no longer attached to the 37: the intrasulcular incision
+   * was made there (a cut within incisionTolMm of the reference intrasulcular line's point at
+   * that x). The blade runs in the sulcus; the line is drawn on the gingiva's outer face.
+   */
+  private severedAt(vol: VoxelVolume, i: number): boolean {
+    if (this.severed[i]) return true;
+    const line = this.ref.intrasulcular;
+    if (line.length === 0) return false;
+    const x = vol.origin[0] + i * vol.spacing;
+    const tol = this.p.incisionTolMm ?? 1;
+    let best: Vec3 | null = null;
+    for (const q of line) if (!best || Math.abs(q[0] - x) < Math.abs(best[0] - x)) best = q;
+    if (!best || Math.abs(best[0] - x) > tol) return false;
+    if (!covered(vol, this.cut, best, tol)) return false;
+    this.severed[i] = 1;
+    return true;
   }
 
   get reflected(): boolean {
@@ -157,10 +195,45 @@ export class FlapState {
     return crestZAt(this.ref, x) - z;
   }
 
-  private inEnvelope(x: number, z: number): boolean {
-    if (x > this.distalX) return false;
-    const tol = x > this.crestX0 ? this.p.stripMm : this.p.envelopeTolMm;
-    return this.lingualDist(x, z) <= tol;
+  /** The 37's most buccal z in the voxel row (i, j) (mesial of crest[0].x). */
+  private buccal37At(i: number, j: number, ny: number): number {
+    const c = Math.min(this.n37 - 1, Math.max(0, i - this.i37));
+    return this.buccal37[c * ny + j]!;
+  }
+
+  /**
+   * Which part of the reference flap the voxel (i, j, k) belongs to, or NONE (outside the
+   * envelope). Mesial of crest[0].x: the buccal flap, buccal of the 37 (its most buccal z in
+   * that row − envelopeTolMm; the 37's lingual gingiva stays outside). Behind it: the buccal
+   * flap buccal of the crest line, the strip up to stripMm lingual of it. Never distal of the
+   * reference flap's end + envelopeTolMm.
+   */
+  private part(vol: VoxelVolume, i: number, j: number, k: number): number {
+    const x = vol.origin[0] + i * vol.spacing;
+    const z = vol.origin[2] + k * vol.spacing;
+    if (x > this.distalX) return NONE;
+    if (x <= this.crestX0) {
+      if (this.n37 === 0) return this.lingualDist(x, z) <= this.p.envelopeTolMm ? BUCCAL : NONE;
+      return z >= this.buccal37At(i, j, vol.ny) - this.p.envelopeTolMm ? BUCCAL : NONE;
+    }
+    const l = this.lingualDist(x, z);
+    return l <= 0 ? BUCCAL : l <= this.p.stripMm ? STRIP : NONE;
+  }
+
+  /** The point lies on the flap's buccal side (mesial of crest[0].x: buccal of the 37). */
+  isBuccalSide(vol: VoxelVolume, p: Vec3): boolean {
+    if (p[0] <= this.crestX0 && this.n37 > 0) {
+      const [i, j] = vol.worldToVoxel(p);
+      const jc = Math.min(vol.ny - 1, Math.max(0, j));
+      return p[2] >= this.buccal37At(i, jc, vol.ny) - this.p.envelopeTolMm;
+    }
+    return this.lingualDist(p[0], p[2]) <= 0;
+  }
+
+  /** Part (BUCCAL / STRIP) of the reference flap the voxel lies in, or null outside it. */
+  envelopePart(vol: VoxelVolume, i: number, j: number, k: number): 'buccal' | 'strip' | null {
+    const p = this.part(vol, i, j, k);
+    return p === BUCCAL ? 'buccal' : p === STRIP ? 'strip' : null;
   }
 
   /**
@@ -173,15 +246,15 @@ export class FlapState {
    *   press never reaches tissue on the other side of a cut.
    * - It is elevated only if it holds a lifted voxel or a candidate 6-adjacent to a cut or
    *   lifted voxel (an edge to start from); otherwise nothing happens.
-   * - Its candidates outside the envelope or 6-adjacent to solid Tooth37 (an uncut
-   *   intrasulcular attachment) are "held". Envelope: x ≤ max x of the reference crest and
-   *   release + envelopeTolMm, and lingual distance ≤ stripMm behind crest[0].x,
-   *   ≤ envelopeTolMm elsewhere.
+   * - Its candidates outside the envelope or 6-adjacent to solid Tooth37 where the
+   *   intrasulcular incision was not made (severedAt) are "held". Envelope (part()): x ≤ max x of the reference
+   *   crest and release + envelopeTolMm; mesial of crest[0].x, buccal of the 37's buccal face
+   *   (− envelopeTolMm); behind it, lingual distance from the crest line ≤ stripMm.
    * - The tear is decided where the tip presses: if the component's voxel nearest the tip is
    *   held, the held voxels tear (opened, marked in `cut`, FLAP_TEAR); otherwise they stay in
    *   place, untouched (the reach ball is a coarse model of the blade's contact).
-   * - The other candidates are lifted (density saved, then 0): buccal ones (lingual distance
-   *   ≤ 0) are out of the volume while reflected, strip ones for good.
+   * - The other candidates are lifted (density saved, then 0): buccal ones are out of the
+   *   volume while reflected, strip ones for good.
    * Local: only the bounding box of the reach ball is scanned.
    */
   elevate(vol: VoxelVolume, tip: Vec3): ElevateResult {
@@ -305,7 +378,8 @@ export class FlapState {
       const i = i0 + (l % bx);
       const j = j0 + (Math.floor(l / bx) % by);
       const k = k0 + Math.floor(l / (bx * by));
-      if (!this.inEnvelope(o[0] + i * h, o[2] + k * h)) return true;
+      if (this.part(vol, i, j, k) === NONE) return true;
+      if (this.severedAt(vol, i)) return false;
       for (const [di, dj, dk] of N6) {
         if (!vol.inBounds(i + di, j + dj, k + dk)) continue;
         const n = i + di + nx * (j + dj) + nxy * (k + dk);
@@ -335,7 +409,7 @@ export class FlapState {
       changed.add(i, j, k);
       this.saved[idx] = density[idx]!;
       density[idx] = 0;
-      if (this.lingualDist(x, z) <= 0) {
+      if (this.part(vol, i, j, k) === BUCCAL) {
         this.lifted[idx] = BUCCAL;
         this.buccalList.push(idx);
         if (j < this.lowestBuccalJ) this.lowestBuccalJ = j;
@@ -467,4 +541,59 @@ export class FlapState {
       hinge: { point: [0, 0, 0], dir: [1, 0, 0] },
     };
   }
+}
+
+/**
+ * The 37's most buccal z (solid Tooth37) per (i, j) row for the n columns from i0, as
+ * [column * ny + j]. A row without the 37 takes the nearest row's value along x, then along y;
+ * `fallback` if the 37 is in none.
+ */
+function buccalFaceOf37(vol: VoxelVolume, i0: number, n: number, fallback: number): Float32Array {
+  const { nx, ny, nz, labels, density } = vol;
+  const out = new Float32Array(n * ny).fill(NaN);
+  for (let c = 0; c < n; c++)
+    for (let j = 0; j < ny; j++)
+      for (let k = nz - 1; k >= 0; k--) {
+        const idx = i0 + c + nx * (j + ny * k);
+        if (labels[idx] === Label.Tooth37 && (density[idx] ?? 0) > SOLID) {
+          out[c * ny + j] = vol.origin[2] + k * vol.spacing;
+          break;
+        }
+      }
+  // Nearest along x within each y row, then whole rows from the nearest y row.
+  const fill = (
+    len: number,
+    get: (a: number) => number,
+    set: (a: number, from: number) => void,
+  ) => {
+    let last = -1;
+    const near = new Int32Array(len).fill(-1);
+    for (let a = 0; a < len; a++) {
+      if (!Number.isNaN(get(a))) last = a;
+      near[a] = last;
+    }
+    last = -1;
+    for (let a = len - 1; a >= 0; a--) {
+      if (!Number.isNaN(get(a))) last = a;
+      const m = near[a]!;
+      const pick = m < 0 ? last : last < 0 ? m : a - m <= last - a ? m : last;
+      near[a] = pick;
+    }
+    for (let a = 0; a < len; a++) if (near[a]! >= 0 && near[a] !== a) set(a, near[a]!);
+  };
+  for (let j = 0; j < ny; j++)
+    fill(
+      n,
+      (c) => out[c * ny + j]!,
+      (c, from) => (out[c * ny + j] = out[from * ny + j]!),
+    );
+  fill(
+    ny,
+    (j) => (n > 0 ? out[j]! : NaN),
+    (j, from) => {
+      for (let c = 0; c < n; c++) out[c * ny + j] = out[c * ny + from]!;
+    },
+  );
+  for (let a = 0; a < out.length; a++) if (Number.isNaN(out[a]!)) out[a] = fallback;
+  return out;
 }
