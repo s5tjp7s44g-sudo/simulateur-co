@@ -68,8 +68,20 @@ export interface ExtractionEvent {
   complete: boolean;
 }
 
+/** One step of soft-tissue contact with a flap tool (M3); the flags come from softTissueChecks. */
+export interface ContactStepEvent {
+  t: number;
+  position: Vec3;
+  toolId: string;
+  lingualNerve: boolean;
+  lingualIncision: boolean;
+  lingualRetractor: boolean;
+  flapTear: boolean;
+}
+
 export interface SimEvents {
   drillStep: DrillStepEvent;
+  contactStep: ContactStepEvent;
   error: ErrorRecord;
   reminder: ReminderEvent;
   fracture: FractureEvent;

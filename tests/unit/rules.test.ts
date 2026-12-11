@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import errors from '../../content/errors.json';
 import { RuleEngine, type ErrorDef } from '../../src/rules/RuleEngine';
-import type { DrillStepEvent } from '../../src/sim/events';
+import type { ContactStepEvent, DrillStepEvent } from '../../src/sim/events';
 import { Reminders } from '../../src/rules/Reminders';
 
 const base: DrillStepEvent = {
@@ -131,5 +131,41 @@ describe('Luxation reminder (M2b)', () => {
     for (const id of ['DISPLACEMENT_SUBMANDIBULAR', 'ROOT_FRACTURE', 'IAN_COMPRESSION']) {
       expect((errors.errors as ErrorDef[]).find((d) => d.id === id)?.active).toBe(false);
     }
+  });
+});
+
+describe('RuleEngine (M3 soft-tissue errors)', () => {
+  const contact: ContactStepEvent = {
+    t: 0,
+    position: [0, 0, 0],
+    toolId: 'scalpel',
+    lingualNerve: false,
+    lingualIncision: false,
+    lingualRetractor: false,
+    flapTear: false,
+  };
+  const runContact = (eng: RuleEngine, ev: Partial<ContactStepEvent>, n: number, t0 = 0) => {
+    for (let i = 0; i < n; i++) eng.onContactStep({ ...contact, ...ev, t: t0 + i / 60 });
+  };
+  it.each([
+    ['lingualNerve', 'LINGUAL_NERVE'],
+    ['lingualIncision', 'LINGUAL_INCISION'],
+    ['lingualRetractor', 'LINGUAL_RETRACTOR'],
+    ['flapTear', 'FLAP_TEAR'],
+  ] as const)('each soft-tissue error once per episode: %s', (flag, id) => {
+    const eng = make();
+    runContact(eng, { [flag]: true }, 60);
+    expect(ids(eng)).toEqual([id]);
+  });
+  it('records nothing when no flag is set', () => {
+    const eng = make();
+    runContact(eng, {}, 60);
+    expect(eng.records).toHaveLength(0);
+  });
+  it('LINGUAL_NERVE and LINGUAL_PLATE_PERFORATION can both be recorded', () => {
+    const eng = make();
+    run(eng, { watchHits: 1 }, 0.1);
+    runContact(eng, { lingualNerve: true }, 5, 0.2);
+    expect(ids(eng)).toEqual(['LINGUAL_PLATE_PERFORATION', 'LINGUAL_NERVE']);
   });
 });

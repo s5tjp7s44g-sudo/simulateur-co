@@ -7,7 +7,8 @@
  * An error is recorded once per "episode": the condition must be absent for `cooldown`
  * seconds before the same error can be recorded again.
  */
-import type { DrillStepEvent, ErrorRecord } from '../sim/events';
+import type { ContactStepEvent, DrillStepEvent, ErrorRecord } from '../sim/events';
+import type { Vec3 } from '../anatomy/caseFormat';
 import { WATCH_LINGUAL_CORTEX, WATCH_LINGUAL_TOOTH_FACE } from '../sim/lingualMasks';
 
 export interface ErrorDef {
@@ -60,6 +61,14 @@ export class RuleEngine {
     this.check('LINGUAL_SECTION_THROUGH', (e.watchHits & WATCH_LINGUAL_TOOTH_FACE) !== 0, e);
   }
 
+  /** Soft-tissue contact of a flap tool (M3). */
+  onContactStep(e: ContactStepEvent): void {
+    this.check('LINGUAL_NERVE', e.lingualNerve, e);
+    this.check('LINGUAL_INCISION', e.lingualIncision, e);
+    this.check('LINGUAL_RETRACTOR', e.lingualRetractor, e);
+    this.check('FLAP_TEAR', e.flapTear, e);
+  }
+
   /** Time passes without drilling: lets episodes end. */
   idle(t: number): void {
     for (const id of [...this.active]) {
@@ -67,7 +76,7 @@ export class RuleEngine {
     }
   }
 
-  private check(id: string, condition: boolean, e: DrillStepEvent): void {
+  private check(id: string, condition: boolean, e: { t: number; position: Vec3 }): void {
     const def = this.defs.get(id);
     if (!def || !def.active) return;
     if (!condition) {
