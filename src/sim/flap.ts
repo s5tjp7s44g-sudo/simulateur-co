@@ -1,0 +1,414 @@
+/**
+ * Flap (M3): the Molt periosteal elevator lifts, step by step, the gingiva bounded by the
+ * operator's cuts; lifting past an uncut border tears it (FLAP_TEAR). The buccal flap is taken
+ * out of the volume while reflected and put back in place; the small lingual strip behind the
+ * 37 stays lifted. Pure logic, testable without WebGL.
+ */
+import type { FlapLandmarks, Vec3 } from '../anatomy/caseFormat';
+import { Label } from '../anatomy/labels';
+import type { VoxelVolume } from '../anatomy/VoxelVolume';
+import type { VoxelBox } from './drilling';
+import { crestZAt, type CutMask } from './incision';
+import type { LuxatedPart } from './luxation';
+
+const SOLID = 127.5;
+const NONE = 0;
+const BUCCAL = 1;
+const STRIP = 2;
+
+export interface FlapParams {
+  /** Molt working width / 2: radius around the tip within which gingiva can be lifted. */
+  reachMm: number;
+  /** Envelope's distal limit behind crest[0].x: distalIncisionMm max (19) + envelopeTolMm. */
+  distalLimitMm: number;
+  /** distalLingualStripMm: lingual width (from the crest line) liftable behind crest[0].x. */
+  stripMm: number;
+  /** Lingual tolerance (from the crest line) of the envelope mesial of crest[0].x. */
+  envelopeTolMm: number;
+}
+
+export interface ElevateResult {
+  /** Voxels lifted by this step. */
+  lifted: number;
+  /** Voxels torn (opened) by this step. */
+  torn: number;
+  /** Centre of the first voxel torn by this step. */
+  tornAt: Vec3 | null;
+  /** Box of the voxels whose density changed, or null. */
+  changed: VoxelBox | null;
+}
+
+export interface FlapPiece {
+  /** Lifted voxels in a box of the volume grid, `offset` [0, 0, 0]. */
+  part: LuxatedPart;
+  /**
+   * Pivot line. A positive turn about `dir` (right-hand rule) folds the piece away from the
+   * crest: the buccal flap toward the vestibule, the strip toward the tongue.
+   */
+  hinge: { point: Vec3; dir: Vec3 };
+}
+
+/** Growing box of voxel indices (exclusive upper bounds once read). */
+class Bounds {
+  i0 = Infinity;
+  j0 = Infinity;
+  k0 = Infinity;
+  i1 = -1;
+  j1 = -1;
+  k1 = -1;
+  add(i: number, j: number, k: number): void {
+    if (i < this.i0) this.i0 = i;
+    if (j < this.j0) this.j0 = j;
+    if (k < this.k0) this.k0 = k;
+    if (i > this.i1) this.i1 = i;
+    if (j > this.j1) this.j1 = j;
+    if (k > this.k1) this.k1 = k;
+  }
+  merge(b: VoxelBox | null): void {
+    if (!b) return;
+    this.add(b.i0, b.j0, b.k0);
+    this.add(b.i1 - 1, b.j1 - 1, b.k1 - 1);
+  }
+  box(): VoxelBox | null {
+    return this.i1 < 0
+      ? null
+      : {
+          i0: this.i0,
+          j0: this.j0,
+          k0: this.k0,
+          i1: this.i1 + 1,
+          j1: this.j1 + 1,
+          k1: this.k1 + 1,
+        };
+  }
+}
+
+export class FlapState {
+  /** Cut mask shared with incise(): blade cuts and tears. */
+  readonly cut: CutMask;
+  private readonly ref: FlapLandmarks;
+  private readonly p: FlapParams;
+  /** NONE, BUCCAL or STRIP per voxel. */
+  private readonly lifted: Uint8Array;
+  /** Density of each lifted voxel before it was lifted. */
+  private readonly saved: Uint8Array;
+  private readonly buccalList: number[] = [];
+  private readonly stripList: number[] = [];
+  private readonly crestX0: number;
+  private readonly crestY: number;
+  private readonly crestDir: Vec3;
+  /** y of the lowest voxel row at or above hingeY. */
+  private readonly hingeRowY: number;
+  private readonly spacing: number;
+  private readonly originY: number;
+  /** Lowest lifted buccal voxel row (j), or Infinity. */
+  private lowestBuccalJ = Infinity;
+  private _reflected = false;
+  /** BFS scratch, reused between steps (grows as needed). */
+  private visited = new Uint8Array(0);
+  private queue = new Int32Array(0);
+
+  constructor(vol: VoxelVolume, ref: FlapLandmarks, p: FlapParams) {
+    const n = vol.nx * vol.ny * vol.nz;
+    this.cut = new Uint8Array(n);
+    this.lifted = new Uint8Array(n);
+    this.saved = new Uint8Array(n);
+    this.ref = ref;
+    this.p = p;
+    const c = ref.crest;
+    const first = c[0] ?? [0, 0, 0];
+    const last = c[c.length - 1] ?? first;
+    this.crestX0 = first[0];
+    this.crestY = c.length > 0 ? c.reduce((s, q) => s + q[1], 0) / c.length : 0;
+    const d: Vec3 = [last[0] - first[0], 0, last[2] - first[2]];
+    const l = Math.hypot(d[0], d[2]);
+    this.crestDir = l > 1e-9 ? [d[0] / l, 0, d[2] / l] : [1, 0, 0];
+    this.spacing = vol.spacing;
+    this.originY = vol.origin[1];
+    this.hingeRowY =
+      this.originY + Math.ceil((ref.hingeY - this.originY) / vol.spacing - 1e-9) * vol.spacing;
+  }
+
+  get reflected(): boolean {
+    return this._reflected;
+  }
+
+  isLifted(idx: number): boolean {
+    return (this.lifted[idx] ?? NONE) !== NONE;
+  }
+
+  /** crestZAt(x) − z: > 0 lingual of the crest line. */
+  private lingualDist(x: number, z: number): number {
+    return crestZAt(this.ref, x) - z;
+  }
+
+  private inEnvelope(x: number, z: number): boolean {
+    if (x > this.crestX0 + this.p.distalLimitMm) return false;
+    const tol = x > this.crestX0 ? this.p.stripMm : this.p.envelopeTolMm;
+    return this.lingualDist(x, z) <= tol;
+  }
+
+  /**
+   * Lifts, step by step, the gingiva the elevator reaches, and reflects the flap.
+   * - Candidates: solid SoftTissue within reachMm of the tip, not lifted, not cut, with
+   *   y ≥ hingeY and x ≥ mesialX (below the hinge or mesial of the 37: nothing to lift).
+   * - Seeds: candidates 6-adjacent to a lifted or cut voxel; a breadth-first search goes from
+   *   them through the candidates.
+   * - A reached voxel tears (opened, marked in `cut`, no further spread) when outside the
+   *   envelope or 6-adjacent to solid Tooth37 (an uncut intrasulcular attachment). Envelope:
+   *   x ≤ crest[0].x + distalLimitMm, and lingual distance ≤ stripMm behind crest[0].x,
+   *   ≤ envelopeTolMm elsewhere.
+   * - Other reached voxels are lifted (density saved, then 0): buccal ones (lingual distance
+   *   ≤ 0) are out of the volume while reflected, strip ones for good.
+   * Local: only the bounding box of the reach ball is scanned.
+   */
+  elevate(vol: VoxelVolume, tip: Vec3): ElevateResult {
+    const changed = new Bounds();
+    changed.merge(this.setReflected(vol, true));
+
+    const h = vol.spacing;
+    const o = vol.origin;
+    const r = this.p.reachMm;
+    const r2 = r * r;
+    const i0 = Math.max(
+      0,
+      Math.ceil((tip[0] - r - o[0]) / h),
+      Math.ceil((this.ref.mesialX - o[0]) / h - 1e-9),
+    );
+    const j0 = Math.max(
+      0,
+      Math.ceil((tip[1] - r - o[1]) / h),
+      Math.ceil((this.ref.hingeY - o[1]) / h - 1e-9),
+    );
+    const k0 = Math.max(0, Math.ceil((tip[2] - r - o[2]) / h));
+    const i1 = Math.min(vol.nx - 1, Math.floor((tip[0] + r - o[0]) / h));
+    const j1 = Math.min(vol.ny - 1, Math.floor((tip[1] + r - o[1]) / h));
+    const k1 = Math.min(vol.nz - 1, Math.floor((tip[2] + r - o[2]) / h));
+    const result: ElevateResult = { lifted: 0, torn: 0, tornAt: null, changed: null };
+    if (i0 > i1 || j0 > j1 || k0 > k1) {
+      result.changed = changed.box();
+      return result;
+    }
+
+    const bx = i1 - i0 + 1;
+    const by = j1 - j0 + 1;
+    const bz = k1 - k0 + 1;
+    const size = bx * by * bz;
+    if (this.visited.length < size) {
+      this.visited = new Uint8Array(size);
+      this.queue = new Int32Array(size);
+    } else this.visited.fill(0, 0, size);
+    const visited = this.visited;
+    const queue = this.queue;
+    const { labels, density } = vol;
+    const nx = vol.nx;
+    const nxy = vol.nx * vol.ny;
+
+    const isCandidate = (i: number, j: number, k: number): boolean => {
+      if (i < i0 || i > i1 || j < j0 || j > j1 || k < k0 || k > k1) return false;
+      const idx = i + nx * j + nxy * k;
+      if (labels[idx] !== Label.SoftTissue || (density[idx] ?? 0) <= SOLID) return false;
+      if (this.lifted[idx] !== NONE || this.cut[idx]) return false;
+      const dx = o[0] + i * h - tip[0];
+      const dy = o[1] + j * h - tip[1];
+      const dz = o[2] + k * h - tip[2];
+      return dx * dx + dy * dy + dz * dz <= r2;
+    };
+    const local = (i: number, j: number, k: number) => i - i0 + bx * (j - j0 + by * (k - k0));
+    // Neighbour offsets in the volume (6-connectivity), with their (di, dj, dk).
+    const N6: [number, number, number][] = [
+      [1, 0, 0],
+      [-1, 0, 0],
+      [0, 1, 0],
+      [0, -1, 0],
+      [0, 0, 1],
+      [0, 0, -1],
+    ];
+
+    // Seeds: candidates 6-adjacent to a lifted or cut voxel.
+    let tail = 0;
+    for (let k = k0; k <= k1; k++)
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+          if (!isCandidate(i, j, k)) continue;
+          for (const [di, dj, dk] of N6) {
+            if (!vol.inBounds(i + di, j + dj, k + dk)) continue;
+            const n = i + di + nx * (j + dj) + nxy * (k + dk);
+            if (this.lifted[n] !== NONE || this.cut[n]) {
+              visited[local(i, j, k)] = 1;
+              queue[tail++] = local(i, j, k);
+              break;
+            }
+          }
+        }
+
+    // Breadth-first search through the candidates.
+    for (let head = 0; head < tail; head++) {
+      const l = queue[head]!;
+      const i = i0 + (l % bx);
+      const j = j0 + (Math.floor(l / bx) % by);
+      const k = k0 + Math.floor(l / (bx * by));
+      const idx = i + nx * j + nxy * k;
+      const x = o[0] + i * h;
+      const y = o[1] + j * h;
+      const z = o[2] + k * h;
+      let attached = false;
+      for (const [di, dj, dk] of N6) {
+        if (!vol.inBounds(i + di, j + dj, k + dk)) continue;
+        const n = i + di + nx * (j + dj) + nxy * (k + dk);
+        if (labels[n] === Label.Tooth37 && (density[n] ?? 0) > SOLID) {
+          attached = true;
+          break;
+        }
+      }
+      changed.add(i, j, k);
+      if (attached || !this.inEnvelope(x, z)) {
+        density[idx] = 0;
+        this.cut[idx] = 1;
+        result.torn++;
+        result.tornAt ??= [x, y, z];
+        continue;
+      }
+      this.saved[idx] = density[idx]!;
+      density[idx] = 0;
+      if (this.lingualDist(x, z) <= 0) {
+        this.lifted[idx] = BUCCAL;
+        this.buccalList.push(idx);
+        if (j < this.lowestBuccalJ) this.lowestBuccalJ = j;
+      } else {
+        this.lifted[idx] = STRIP;
+        this.stripList.push(idx);
+      }
+      result.lifted++;
+      for (const [di, dj, dk] of N6) {
+        if (!isCandidate(i + di, j + dj, k + dk)) continue;
+        const ln = local(i + di, j + dj, k + dk);
+        if (visited[ln]) continue;
+        visited[ln] = 1;
+        queue[tail++] = ln;
+      }
+    }
+    result.changed = changed.box();
+    return result;
+  }
+
+  /**
+   * Buccal flap off the bone (true) or back in place (false); the lingual strip stays lifted.
+   * Putting it back restores the saved density only where the voxel is still uncut SoftTissue
+   * with density 0, so nothing drilled or cut meanwhile is overwritten.
+   */
+  setReflected(vol: VoxelVolume, on: boolean): VoxelBox | null {
+    if (on === this._reflected) return null;
+    this._reflected = on;
+    const changed = new Bounds();
+    const { labels, density } = vol;
+    for (const idx of this.buccalList) {
+      if (labels[idx] !== Label.SoftTissue) continue;
+      if (on) {
+        if (density[idx] === 0) continue;
+        density[idx] = 0;
+      } else {
+        if (density[idx] !== 0 || this.cut[idx]) continue;
+        density[idx] = this.saved[idx]!;
+      }
+      const i = idx % vol.nx;
+      const j = Math.floor(idx / vol.nx) % vol.ny;
+      const k = Math.floor(idx / (vol.nx * vol.ny));
+      changed.add(i, j, k);
+    }
+    return changed.box();
+  }
+
+  /**
+   * 0..1: (crest y − lowest lifted buccal y) / (crest y − hinge row y), the hinge row being the
+   * lowest voxel row at or above hingeY (so that the full elevation reads exactly 1).
+   */
+  openFraction(): number {
+    if (this.lowestBuccalJ === Infinity) return 0;
+    const span = this.crestY - this.hingeRowY;
+    if (span <= 0) return 0;
+    const f = (this.crestY - (this.originY + this.lowestBuccalJ * this.spacing)) / span;
+    return Math.min(1, Math.max(0, f));
+  }
+
+  /**
+   * Lifted voxels as two pieces to draw (LuxatedPart-like boxes), with their pivot lines. The
+   * buccal piece exists only while the flap is reflected (otherwise it is back in the volume).
+   */
+  pieces(vol: VoxelVolume): { buccal: FlapPiece | null; strip: FlapPiece | null } {
+    const buccal = this._reflected ? this.piece(vol, this.buccalList) : null;
+    const strip = this.piece(vol, this.stripList);
+    if (buccal) {
+      // Through the flap's middle x, at hingeY, at the most buccal lifted z of the lowest row.
+      const { part } = buccal;
+      const h = vol.spacing;
+      const lowJ = this.lowestBuccalJ;
+      let maxK = -Infinity;
+      for (const idx of this.buccalList) {
+        const j = Math.floor(idx / vol.nx) % vol.ny;
+        if (j !== lowJ) continue;
+        const k = Math.floor(idx / (vol.nx * vol.ny));
+        if (k > maxK) maxK = k;
+      }
+      const xMid = part.origin[0] + ((part.dims[0] - 1) * h) / 2;
+      buccal.hinge = {
+        point: [xMid, this.ref.hingeY, vol.origin[2] + maxK * h],
+        dir: [...this.crestDir],
+      };
+    }
+    if (strip) {
+      // Along the crest line, stripMm lingual, at the gingiva top.
+      const { part } = strip;
+      const h = vol.spacing;
+      const xMid = part.origin[0] + ((part.dims[0] - 1) * h) / 2;
+      const top = part.origin[1] + (part.dims[1] - 1) * h + h / 2;
+      strip.hinge = {
+        point: [xMid, top, crestZAt(this.ref, xMid) - this.p.stripMm],
+        dir: [-this.crestDir[0], -this.crestDir[1], -this.crestDir[2]],
+      };
+    }
+    return { buccal, strip };
+  }
+
+  /** The listed voxels not cut since, in a box (hinge filled in by the caller); null if none. */
+  private piece(vol: VoxelVolume, list: number[]): FlapPiece | null {
+    const b = new Bounds();
+    const nx = vol.nx;
+    const nxy = vol.nx * vol.ny;
+    const kept: number[] = [];
+    for (const idx of list) {
+      if (this.cut[idx]) continue;
+      kept.push(idx);
+      b.add(idx % nx, Math.floor(idx / nx) % vol.ny, Math.floor(idx / nxy));
+    }
+    const box = b.box();
+    if (!box) return null;
+    const sx = box.i1 - box.i0;
+    const sy = box.j1 - box.j0;
+    const sz = box.k1 - box.k0;
+    const labels = new Uint8Array(sx * sy * sz);
+    const density = new Uint8Array(sx * sy * sz);
+    for (const idx of kept) {
+      const i = (idx % nx) - box.i0;
+      const j = (Math.floor(idx / nx) % vol.ny) - box.j0;
+      const k = Math.floor(idx / nxy) - box.k0;
+      const n = i + sx * (j + sy * k);
+      labels[n] = Label.SoftTissue;
+      density[n] = this.saved[idx]!;
+    }
+    const h = vol.spacing;
+    const o = vol.origin;
+    return {
+      part: {
+        dims: [sx, sy, sz],
+        origin: [o[0] + box.i0 * h, o[1] + box.j0 * h, o[2] + box.k0 * h],
+        spacing: h,
+        labels,
+        density,
+        voxels: kept.length,
+        offset: [0, 0, 0],
+      },
+      hinge: { point: [0, 0, 0], dir: [1, 0, 0] },
+    };
+  }
+}
