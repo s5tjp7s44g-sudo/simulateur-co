@@ -214,8 +214,9 @@ describe('incisionGoesLingual on case A (crest turning lingually behind the 37)'
     expect(incisionGoesLingual(stroke(pts), A, margin)).toBe(false);
   });
   it('is true 3 mm lingual (perpendicular) of the straight part of the crest', () => {
-    // Past the turn: from crest[12] to the crest's end, heading distally.
-    const straight = A.crest.slice(12);
+    // The crest's last 4 mm in x (over the 38's crown, past the turn and the operculum's rise).
+    const endX = A.crest.at(-1)![0];
+    const straight = A.crest.filter((p) => p[0] >= endX - 4);
     expect(straight.length).toBeGreaterThanOrEqual(3);
     const a = straight[0]!;
     const b = straight.at(-1)!;

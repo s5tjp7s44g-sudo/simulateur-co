@@ -93,40 +93,81 @@ describe('SoftTissue on case A', () => {
     expect(soft.blockedAt(vol, at, 1.15)).toBeNull();
   });
 
-  it("liftReference uncovers the 38's crown lingually, within the flap's extent in x", () => {
-    // Binya, 11/12/2026: « On peut décoller un peu en lingual aussi » (strip up to the crown's
-    // lingual contour). Columns whose top solid voxel is gingiva over 38 enamel or dentin above
-    // the cervical plane, between the crest's start and the flap's distal end.
-    const { vol, soft } = fresh();
-    expect(soft.liftReference(vol).torn).toBe(0);
+  /** 38 enamel or dentin above the cervical plane (the crown), solid. */
+  const crown38 = (vol: VoxelVolume, i: number, j: number, k: number): boolean => {
     const c = info.landmarks.axis38.point;
     const u = info.landmarks.axis38.direction;
-    const crown = (i: number, j: number, k: number): boolean => {
-      const idx = vol.index(i, j, k);
-      const l = vol.labels[idx];
-      if ((l !== Label.Enamel38 && l !== Label.Dentin38) || vol.density[idx]! <= 127.5)
-        return false;
-      const p = vol.voxelToWorld(i, j, k);
-      return (p[0] - c[0]) * u[0] + (p[1] - c[1]) * u[1] + (p[2] - c[2]) * u[2] >= 0;
-    };
-    let distalEnd = -Infinity;
-    for (const q of [...ref.crest, ...ref.release]) distalEnd = Math.max(distalEnd, q[0]);
-    distalEnd += P.envelopeTolMm;
+    const idx = vol.index(i, j, k);
+    const l = vol.labels[idx];
+    if ((l !== Label.Enamel38 && l !== Label.Dentin38) || vol.density[idx]! <= 127.5) return false;
+    const p = vol.voxelToWorld(i, j, k);
+    return (p[0] - c[0]) * u[0] + (p[1] - c[1]) * u[1] + (p[2] - c[2]) * u[2] >= 0;
+  };
+
+  it("liftReference uncovers the whole 38 crown (crest to its distal, strip to its lingual)", () => {
+    // Controller ruling, 11/12/2026: no column whose top solid voxel is gingiva over the 38's
+    // crown, anywhere on the crown. Binya: « On peut décoller un peu en lingual aussi ».
+    const { vol, soft } = fresh();
+    expect(soft.liftReference(vol).torn).toBe(0);
     const covered: Vec3[] = [];
     for (let k = 0; k < vol.nz; k++)
       for (let i = 0; i < vol.nx; i++) {
-        const x = vol.voxelToWorld(i, 0, k)[0];
-        if (x <= ref.crest[0]![0] || x > distalEnd) continue;
         let j = vol.ny - 1;
         while (j >= 0 && vol.density[vol.index(i, j, k)]! <= 127.5) j--;
         if (j < 0 || vol.labels[vol.index(i, j, k)] !== Label.SoftTissue) continue;
         for (let jj = j; jj >= 0; jj--)
-          if (crown(i, jj, k)) {
+          if (crown38(vol, i, jj, k)) {
             covered.push(vol.voxelToWorld(i, j, k));
             break;
           }
       }
-    expect(covered.slice(0, 5)).toEqual([]);
+    expect(covered.length, JSON.stringify(covered.slice(0, 5))).toBe(0);
+  });
+
+  it('the lingual strip lies along the crest only, not lingual of the release', () => {
+    const { vol, soft } = fresh();
+    const crestEndX = Math.max(...ref.crest.map((p) => p[0])) + P.envelopeTolMm;
+    // Lingual of each release segment's middle, 1 and 3 mm across it, on the gingiva's height.
+    let checked = 0;
+    for (let n = 1; n < ref.release.length; n++) {
+      const a = ref.release[n - 1]!;
+      const b = ref.release[n]!;
+      const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      for (const d of [1, 3]) {
+        const p: Vec3 = [
+          (a[0] + b[0]) / 2 + (d * (b[2] - a[2])) / l,
+          (a[1] + b[1]) / 2,
+          (a[2] + b[2]) / 2 - (d * (b[0] - a[0])) / l,
+        ];
+        if (p[0] <= crestEndX + vol.spacing) continue;
+        const [i, j, k] = vol.worldToVoxel(p);
+        expect(soft.flap.envelopePart(vol, i, j, k), `at ${p}`).toBeNull();
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(4);
+    // Lingual of the crest, within the strip: still strip.
+    const m = ref.crest[Math.floor(ref.crest.length / 2)]!;
+    const [i, j, k] = vol.worldToVoxel([m[0], m[1], m[2] - 1]);
+    expect(soft.flap.envelopePart(vol, i, j, k)).toBe('strip');
+  });
+
+  it('the strip width is the crest-to-crown lingual distance on case A, + tolerance, rounded', () => {
+    // Controller ruling, 11/12/2026: measured on case A only (case B is not used).
+    const vol = new VoxelVolume(volume);
+    const crestOnly = { ...ref, release: [] };
+    const x0 = ref.crest[0]![0];
+    const x1 = Math.max(...ref.crest.map((p) => p[0])) + P.envelopeTolMm;
+    let widest = -Infinity;
+    for (let k = 0; k < vol.nz; k++)
+      for (let j = 0; j < vol.ny; j++)
+        for (let i = 0; i < vol.nx; i++) {
+          if (!crown38(vol, i, j, k)) continue;
+          const p = vol.voxelToWorld(i, j, k);
+          if (p[0] <= x0 || p[0] > x1) continue;
+          widest = Math.max(widest, lingualOfCrest(crestOnly, p));
+        }
+    expect(P.stripMm).toBe(Math.ceil((widest + P.envelopeTolMm) * 2) / 2);
   });
 
   it('the gingiva in place stops an instrument: lift it first, then place the retractor', () => {
@@ -224,11 +265,17 @@ describe('SoftTissue on case A', () => {
     for (let n = 1; n < ref.release.length; n++)
       lingual ||= soft.cut(vol, ref.release[n - 1]!, ref.release[n]!, oblique).lingual;
     expect(lingual).toBe(false);
-    // On the gingiva 3 mm lingual of the end of the crest (over the 38's crown).
-    const e = ref.crest.at(-1)!;
-    const from: Vec3 = [e[0] + 1, e[1] + 1, crestZAt(ref, e[0] + 1) - 3];
-    const to: Vec3 = [e[0] + 2.5, e[1] + 1, crestZAt(ref, e[0] + 2.5) - 3];
-    expect(soft.cut(vol, from, to, DOWN).lingual).toBe(true);
+    // On the gingiva 3 mm lingual of the crest's distal stretch, across it (over the 38's crown).
+    const a = ref.crest.at(-8)!;
+    const b = ref.crest.at(-4)!;
+    const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const across = (p: Vec3): Vec3 => [
+      p[0] + (3 * (b[2] - a[2])) / l,
+      p[1] + 1,
+      p[2] - (3 * (b[0] - a[0])) / l,
+    ];
+    expect(lingualOfCrest(ref, across(a))).toBeGreaterThan(2.5);
+    expect(soft.cut(vol, across(a), across(b), DOWN).lingual).toBe(true);
   });
 
   // Where the crest turns lingually behind the 37, the strip is measured across the crest line

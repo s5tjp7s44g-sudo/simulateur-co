@@ -15,6 +15,7 @@ const SOLID = 127.5;
 const NONE = 0;
 const BUCCAL = 1;
 const STRIP = 2;
+const UNKNOWN = 255;
 /** Node kinds of the elevation search (in the reach ball), and the visited bit. */
 const NODE_NONE = 0;
 const NODE_CANDIDATE = 1;
@@ -118,6 +119,17 @@ export class FlapState {
   private readonly n37: number;
   /** lingualDist per voxel column (i, k) behind crest[0].x, NaN until computed. */
   private readonly lingualCache: Float32Array;
+  /** Per voxel column (i, k): STRIP or NONE (inStrip), UNKNOWN until computed. */
+  private readonly stripCache: Uint8Array;
+  /** The reference crest alone: the strip lies lingual of it, not of the release. */
+  private readonly crestOnly: FlapLandmarks;
+  /** The strip's distal bound: max x of the crest + envelopeTolMm. */
+  private readonly stripX: number;
+  /**
+   * The strip reaches mesially past crest[0].x to here (x): the 38 crown's mesial contour (its
+   * most mesial solid enamel), which lies under the 37's distal bulge; crest[0].x with no 38.
+   */
+  private readonly behindX: number;
   /** Per voxel column i: 1 once the intrasulcular incision is made there (cuts never heal). */
   private readonly severed: Uint8Array;
   /** y of the lowest voxel row at or above hingeY. */
@@ -156,6 +168,10 @@ export class FlapState {
     this.buccal37 = buccalFaceOf37(vol, this.i37, this.n37, first[2]);
     this.severed = new Uint8Array(vol.nx);
     this.lingualCache = new Float32Array(vol.nx * vol.nz).fill(NaN);
+    this.stripCache = new Uint8Array(vol.nx * vol.nz).fill(UNKNOWN);
+    this.crestOnly = { ...ref, release: [] };
+    this.stripX = c.reduce((m, q) => Math.max(m, q[0]), this.crestX0) + p.envelopeTolMm;
+    this.behindX = Math.min(this.crestX0, mesialEnamel38(vol) - vol.spacing / 2);
   }
 
   /**
@@ -207,9 +223,10 @@ export class FlapState {
   /**
    * Which part of the reference flap the voxel (i, j, k) belongs to, or NONE (outside the
    * envelope). Mesial of crest[0].x: the buccal flap, buccal of the 37 (its most buccal z in
-   * that row − envelopeTolMm; the 37's lingual gingiva stays outside). Behind it: the buccal
-   * flap buccal of the crest line, the strip up to stripMm lingual of it. Never distal of the
-   * reference flap's end + envelopeTolMm.
+   * that row − envelopeTolMm; the 37's lingual gingiva stays outside), and the strip from the
+   * 38 crown's mesial contour on (behindX). Behind crest[0].x: the buccal flap buccal of the crest +
+   * release line, the strip lingual of it (inStrip). Never distal of the reference flap's end
+   * + envelopeTolMm.
    */
   private part(vol: VoxelVolume, i: number, j: number, k: number): number {
     const x = vol.origin[0] + i * vol.spacing;
@@ -217,13 +234,33 @@ export class FlapState {
     if (x > this.distalX) return NONE;
     if (x <= this.crestX0) {
       if (this.n37 === 0) return this.lingualDist(x, z) <= this.p.envelopeTolMm ? BUCCAL : NONE;
-      return z >= this.buccal37At(i, j, vol.ny) - this.p.envelopeTolMm ? BUCCAL : NONE;
+      if (z >= this.buccal37At(i, j, vol.ny) - this.p.envelopeTolMm) return BUCCAL;
+      return x > this.behindX ? this.inStrip(vol, i, k, x, z) : NONE;
     }
     // lingualDist depends on (x, z) only: cached per voxel column (i, k).
     const c = i + vol.nx * k;
     let l = this.lingualCache[c]!;
     if (Number.isNaN(l)) l = this.lingualCache[c] = this.lingualDist(x, z);
-    return l <= 0 ? BUCCAL : l <= this.p.stripMm ? STRIP : NONE;
+    return l <= 0 ? BUCCAL : this.inStrip(vol, i, k, x, z);
+  }
+
+  /**
+   * STRIP or NONE for a voxel column lingual of the crest line: within stripMm across the crest
+   * alone (Binya, 11/12/2026: up to the 38 crown's lingual contour), no further distal than
+   * the crest's end + envelopeTolMm (the ramus mucosa lingual of the release is not the strip).
+   */
+  private inStrip(vol: VoxelVolume, i: number, k: number, x: number, z: number): number {
+    const c = i + vol.nx * k;
+    const known = this.stripCache[c]!;
+    if (known !== UNKNOWN) return known;
+    let part = NONE;
+    if (x <= this.stripX) {
+      let l = lingualOfCrest(this.crestOnly, [x, 0, z]);
+      if (Number.isNaN(l)) l = crestZAt(this.ref, x) - z;
+      if (l <= this.p.stripMm) part = STRIP;
+    }
+    this.stripCache[c] = part;
+    return part;
   }
 
   /** The point lies on the flap's buccal side (mesial of crest[0].x: buccal of the 37). */
@@ -594,6 +631,19 @@ export class FlapState {
  * [column * ny + j]. A row without the 37 takes the nearest row's value along x, then along y;
  * `fallback` if the 37 is in none.
  */
+/** x of the most mesial solid 38 enamel voxel, Infinity if none. */
+function mesialEnamel38(vol: VoxelVolume): number {
+  const { nx, ny, nz, labels, density } = vol;
+  for (let i = 0; i < nx; i++)
+    for (let k = 0; k < nz; k++)
+      for (let j = 0; j < ny; j++) {
+        const idx = i + nx * (j + ny * k);
+        if (labels[idx] === Label.Enamel38 && (density[idx] ?? 0) > SOLID)
+          return vol.origin[0] + i * vol.spacing;
+      }
+  return Infinity;
+}
+
 function buccalFaceOf37(vol: VoxelVolume, i0: number, n: number, fallback: number): Float32Array {
   const { nx, ny, nz, labels, density } = vol;
   const out = new Float32Array(n * ny).fill(NaN);

@@ -195,9 +195,9 @@ describe('procedural mandible (approach A)', () => {
         const q = pts[i] as Vec3;
         return s + Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
       }, 0);
-    const total = len(f.crest) + len(f.release);
-    expect(total).toBeGreaterThanOrEqual(15);
-    expect(total).toBeLessThanOrEqual(19);
+    // Not clamped to Kumar's 15-19 mm on this case: the crest goes to the 38's distal (controller
+    // ruling, 11/12/2026); the generator reports the total.
+    expect(infoA.measurements.distalIncisionMm).toBeCloseTo(len(f.crest) + len(f.release), 6);
     const crestEnd = f.crest.at(-1) as Vec3;
     for (const p of f.release) expect(p[2]).toBeGreaterThanOrEqual(crestEnd[2]);
     const near = (p: Vec3): boolean => {
@@ -250,8 +250,6 @@ describe('procedural mandible (approach A)', () => {
     const crestEnd = f.crest.at(-1) as Vec3;
     expect(f.release[0]).toEqual(crestEnd);
     expect(len(f.release)).toBeGreaterThanOrEqual(4);
-    expect(len(f.crest) + len(f.release)).toBeGreaterThanOrEqual(15);
-    expect(len(f.crest) + len(f.release)).toBeLessThanOrEqual(19);
     for (const p of f.release) expect(p[2]).toBeGreaterThanOrEqual(crestEnd[2]);
     // Distal, never back; no stair-steps (at most 1 mm of height per 0.5 mm step).
     for (const line of [f.crest, f.release])
@@ -264,15 +262,28 @@ describe('procedural mandible (approach A)', () => {
       }
   });
 
-  it('reference flap: the crest goes on over the gingiva covering the 38 crown (operculum)', () => {
-    // The gingiva rising over the 38's distal crown is not the ramus: the crest stops only where
-    // the bone climbs, at the 38's distal or at the length limit (release >= 4 mm).
+  it('reference flap: the crest goes on over the 38 crown to its distal (operculum)', () => {
+    // Exposing the 38 crown outranks Kumar's 15-19 mm on this case (controller ruling,
+    // 11/12/2026): the crest stops at the 38's distal or where the bone climbs (here later).
     const f = infoA.landmarks.flap;
     if (!f) throw new Error('no flap');
     const d3 = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     const len = (pts: Vec3[]) => pts.slice(1).reduce((s, p, i) => s + d3(p, pts[i] as Vec3), 0);
-    const end = f.crest.at(-1) as Vec3;
     const s = volA.spacing;
+    // Distal of the crown: 38 enamel or dentin above its cervical plane (the roots run distally).
+    const c = infoA.landmarks.axis38.point;
+    const u = infoA.landmarks.axis38.direction;
+    let distalX38 = -Infinity;
+    for (let k = 0; k < volA.nz; k++)
+      for (let j = 0; j < volA.ny; j++)
+        for (let i = 0; i < volA.nx; i++) {
+          const l = volA.labelAt(i, j, k);
+          if (l !== Label.Enamel38 && l !== Label.Dentin38) continue;
+          const p = [volA.origin[0] + i * s, volA.origin[1] + j * s, volA.origin[2] + k * s];
+          const up = (p[0]! - c[0]) * u[0] + (p[1]! - c[1]) * u[1] + (p[2]! - c[2]) * u[2];
+          if (up >= 0) distalX38 = Math.max(distalX38, p[0]!);
+        }
+    const end = f.crest.at(-1) as Vec3;
     const i = Math.round((end[0] - volA.origin[0]) / s);
     const k = Math.round((end[2] - volA.origin[2]) / s);
     let crownBelow = false;
@@ -282,9 +293,8 @@ describe('procedural mandible (approach A)', () => {
     }
     expect(crownBelow, `crest end ${end}`).toBe(true);
     expect(end[1]).toBeGreaterThan(30); // up on the operculum, not stopped at its foot
-    // Stopped by the length limit here: crest + release at the target of the range.
-    const target = (P.flap.distalIncisionMm as unknown as { value: [number, number] }).value;
-    expect(len(f.crest) + len(f.release)).toBeCloseTo((target[0] + target[1]) / 2, 0);
+    expect(end[0]).toBeGreaterThanOrEqual(distalX38 - 1);
+    expect(end[0]).toBeLessThanOrEqual(distalX38 + 0.5);
     expect(len(f.release)).toBeGreaterThanOrEqual(4);
   });
 

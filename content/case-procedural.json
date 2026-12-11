@@ -398,15 +398,15 @@
   "flap": {
     "distalIncisionMm": {
       "value": [15, 19],
-      "source": "Kumar 2014, doi:10.4103/0976-237X.132308 (Ward, Koener) : longueur de l'incision distale (crête + décharge), de 15 à 19 mm"
+      "source": "Kumar 2014, doi:10.4103/0976-237X.132308 (Ward, Koener) : longueur de l'incision distale (crête + décharge), de 15 à 19 mm ; sur le cas procédural, la crête va jusqu'en distal de la 38 ; longueur totale à valider par Binya"
     },
     "lingualIncisionMarginMm": {
       "value": 2,
       "source": "à valider (proposition de Claude ; spécification §6 : angle de l'incision rétromolaire, ici distance en lingual de la ligne de crête)"
     },
     "distalLingualStripMm": {
-      "value": 11.5,
-      "source": "Binya, 11/12/2026 : « On peut décoller un peu en lingual aussi » ; largeur jusqu'au contour lingual de la couronne de la 38 — à valider (mesurée en travers de la ligne de crête : 7,9 mm sur le cas A, 10,8 mm sur le cas B, + 0,5 mm de tolérance, arrondie au 0,5 mm supérieur ; la plus grande des deux)"
+      "value": 6,
+      "source": "Binya, 11/12/2026 : « On peut décoller un peu en lingual aussi » ; largeur jusqu'au contour lingual de la couronne de la 38 — à valider (mesurée sur le cas A en travers de la ligne de crête, qui va jusqu'en distal de la 38 : 5,3 mm, + 0,5 mm de tolérance, arrondie au 0,5 mm supérieur ; le cas B, de réserve, n'est pas utilisé). La bandelette longe la crête seulement, pas la décharge"
     },
     "hingeBandMm": {
       "value": 1,

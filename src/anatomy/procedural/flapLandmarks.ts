@@ -28,9 +28,11 @@ export interface FlapContext {
   axis38Z: number;
   /** Most buccal bone point at (x, y). */
   buccalBoneZ: (x: number, y: number) => number;
-  /** Wanted length of crest + release (mm), and the published range it must stay in. */
+  /**
+   * Wanted length of crest + release (mm): the release makes up the rest when the crest is short.
+   * Not a clamp: the crest goes to the 38's distal (controller ruling, 11/12/2026).
+   */
   distalIncisionMm: number;
-  distalIncisionRangeMm: [number, number];
 }
 
 const STEP = 0.25;
@@ -43,13 +45,15 @@ const RESAMPLE_MM = 0.5;
 /** Passes of the moving average on heights (kept low: the line must stay on the surface). */
 const SMOOTH_PASSES = 2;
 const dist = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-/** Shortest release (mm): the crest line stops early rather than leave less. */
+/** Shortest release (mm). */
 const MIN_RELEASE_MM = 4;
 /**
  * The crest stops where the bone under the gingiva climbs faster than this (dy/dx): the anterior
  * border of the ramus. The gingiva may rise sooner (operculum over the 38's crown): not a stop.
  */
 const CLIMB_SLOPE = 1;
+/** Length in x over which the bone climb is measured (mm). */
+const CLIMB_BASE_MM = 1;
 /** Sideways drift of the release towards the oblique ridge (mm of z per mm of x). */
 const RELEASE_DRIFT = 1;
 
@@ -197,11 +201,11 @@ export function computeFlapLandmarks(c: FlapContext): FlapLandmarks {
   // Crest: from the end of the intrasulcular line, z blended to the centre of the 38 crown over
   // BLEND_MM, then distally at that z on the gingiva surface (never more than the blend's rate
   // sideways per step). It stops at the distal of the 38 crown, at the anterior border of the
-  // ramus (bone under the gingiva climbing faster than CLIMB_SLOPE), or when it is long enough
-  // (the release keeps MIN_RELEASE_MM).
+  // ramus (bone under the gingiva climbing faster than CLIMB_SLOPE), whichever comes first: the
+  // flap must uncover the 38, so its length is not clamped (controller ruling, 11/12/2026).
   // Release: on from there, distally up the anterior border of the ramus, drifting buccally
   // towards the external oblique ridge (most buccal bone point of the face, lifted onto the
-  // gingiva), until crest + release is the middle of the published range.
+  // gingiva), MIN_RELEASE_MM long at least, or up to distalIncisionMm with the crest.
   const fail = (why: string): never => {
     throw new Error(`Lambeau de référence introuvable : ${why}`);
   };
@@ -251,16 +255,15 @@ export function computeFlapLandmarks(c: FlapContext): FlapLandmarks {
   smoothY(probe, SMOOTH_PASSES);
   // Where the crest stops: index of its last point.
   let end = 1; // at least one step: the crest leaves the end of the intrasulcular line
-  const maxCrest = c.distalIncisionMm - MIN_RELEASE_MM - 0.5;
   while (end + 1 < probe.length) {
-    const a = probe[end] as Vec3;
     const b = probe[end + 1] as Vec3;
     if (b[0] > c.distalX38 + 1e-6) break;
     // The gingiva rising over the 38's crown (operculum) is not a stop: only the bone is.
-    // Both at b's z: the climb along x, not the line moving sideways onto the ridge.
-    const rise = boneTopUnder(b) - boneTopUnder([a[0], b[1], b[2]]);
-    if (rise / (b[0] - a[0]) > CLIMB_SLOPE) break;
-    if (length(probe.slice(0, end + 2)) > maxCrest) break;
+    // Both at b's z: the climb along x, not the line moving sideways onto the ridge; over
+    // CLIMB_BASE_MM (one voxel step of the bone is not a climb), never back over the 37.
+    const x0 = Math.max(b[0] - CLIMB_BASE_MM, c.distalX37 + STEP);
+    const rise = boneTopUnder(b) - boneTopUnder([x0, b[1], b[2]]);
+    if (b[0] > x0 && rise / (b[0] - x0) > CLIMB_SLOPE) break;
     end++;
   }
   if (end < 1) fail('crête vide');
@@ -290,12 +293,16 @@ export function computeFlapLandmarks(c: FlapContext): FlapLandmarks {
   // Points every RESAMPLE_MM along the line (3D), so that no step is a stair-step.
   const crest = resample(line.slice(0, end + 1), Infinity);
   const crestLen = length(crest);
-  const release = resample(line.slice(end), c.distalIncisionMm - crestLen);
-  const total = crestLen + length(release);
+  const wanted = Math.max(MIN_RELEASE_MM, c.distalIncisionMm - crestLen) + 1e-3;
+  let release = resample(line.slice(end), wanted);
+  // The chords of the resampled line are a little shorter than the arc: make up the difference.
+  for (let r = 0; r < 3 && length(release) < wanted - 1e-6; r++)
+    release = resample(line.slice(end), 2 * wanted - length(release));
   if (release.length < 2 || length(release) < MIN_RELEASE_MM)
-    fail('décharge trop courte (relief sans montée de la branche montante)');
-  if (total < c.distalIncisionRangeMm[0] || total > c.distalIncisionRangeMm[1])
-    fail(`longueur ${total.toFixed(1)} mm hors de la plage publiée`);
+    fail(
+      `décharge trop courte (${length(release).toFixed(1)} mm depuis x = ` +
+        `${(line[end] as Vec3)[0].toFixed(2)} ; relief sans montée de la branche montante)`,
+    );
 
   return {
     intrasulcular,
