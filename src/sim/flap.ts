@@ -1,8 +1,8 @@
 /**
  * Flap (M3): the Molt periosteal elevator lifts, step by step, the gingiva bounded by the
- * operator's cuts; lifting past an uncut border tears it (FLAP_TEAR). The buccal flap is taken
- * out of the volume while reflected and put back in place; the small lingual strip behind the
- * 37 stays lifted. Pure logic, testable without WebGL.
+ * operator's cuts; lifting past an uncut border, beyond the reference flap, tears it
+ * (FLAP_TEAR). The buccal flap is taken out of the volume while reflected and put back in
+ * place; the small lingual strip behind the 37 stays lifted. Pure logic, testable without WebGL.
  */
 import type { FlapLandmarks, Vec3 } from '../anatomy/caseFormat';
 import { Label } from '../anatomy/labels';
@@ -15,15 +15,21 @@ const SOLID = 127.5;
 const NONE = 0;
 const BUCCAL = 1;
 const STRIP = 2;
+/** Node kinds of the elevation search (in the reach ball), and the visited bit. */
+const NODE_NONE = 0;
+const NODE_CANDIDATE = 1;
+const NODE_LIFTED = 2;
+const VISITED = 4;
 
 export interface FlapParams {
   /** Molt working width / 2: radius around the tip within which gingiva can be lifted. */
   reachMm: number;
-  /** Envelope's distal limit behind crest[0].x: distalIncisionMm max (19) + envelopeTolMm. */
-  distalLimitMm: number;
   /** distalLingualStripMm: lingual width (from the crest line) liftable behind crest[0].x. */
   stripMm: number;
-  /** Lingual tolerance (from the crest line) of the envelope mesial of crest[0].x. */
+  /**
+   * Tolerance of the envelope: lingually (from the crest line) mesial of crest[0].x, and
+   * distally beyond the reference flap's distal end (max x of the crest and release).
+   */
   envelopeTolMm: number;
 }
 
@@ -32,7 +38,7 @@ export interface ElevateResult {
   lifted: number;
   /** Voxels torn (opened) by this step. */
   torn: number;
-  /** Centre of the first voxel torn by this step. */
+  /** Centre of the first voxel torn by this step (the search goes outward from the tip). */
   tornAt: Vec3 | null;
   /** Box of the voxels whose density changed, or null. */
   changed: VoxelBox | null;
@@ -95,6 +101,8 @@ export class FlapState {
   private readonly buccalList: number[] = [];
   private readonly stripList: number[] = [];
   private readonly crestX0: number;
+  /** Envelope's distal bound: max x over the reference crest and release + envelopeTolMm. */
+  private readonly distalX: number;
   private readonly crestY: number;
   private readonly crestDir: Vec3;
   /** y of the lowest voxel row at or above hingeY. */
@@ -104,8 +112,8 @@ export class FlapState {
   /** Lowest lifted buccal voxel row (j), or Infinity. */
   private lowestBuccalJ = Infinity;
   private _reflected = false;
-  /** BFS scratch, reused between steps (grows as needed). */
-  private visited = new Uint8Array(0);
+  /** BFS scratch over the reach ball's box, reused between steps (grows as needed). */
+  private state = new Uint8Array(0);
   private queue = new Int32Array(0);
 
   constructor(vol: VoxelVolume, ref: FlapLandmarks, p: FlapParams) {
@@ -119,6 +127,9 @@ export class FlapState {
     const first = c[0] ?? [0, 0, 0];
     const last = c[c.length - 1] ?? first;
     this.crestX0 = first[0];
+    let maxX = -Infinity;
+    for (const q of [...c, ...ref.release]) if (q[0] > maxX) maxX = q[0];
+    this.distalX = (maxX === -Infinity ? this.crestX0 : maxX) + p.envelopeTolMm;
     this.crestY = c.length > 0 ? c.reduce((s, q) => s + q[1], 0) / c.length : 0;
     const d: Vec3 = [last[0] - first[0], 0, last[2] - first[2]];
     const l = Math.hypot(d[0], d[2]);
@@ -143,7 +154,7 @@ export class FlapState {
   }
 
   private inEnvelope(x: number, z: number): boolean {
-    if (x > this.crestX0 + this.p.distalLimitMm) return false;
+    if (x > this.distalX) return false;
     const tol = x > this.crestX0 ? this.p.stripMm : this.p.envelopeTolMm;
     return this.lingualDist(x, z) <= tol;
   }
@@ -152,14 +163,18 @@ export class FlapState {
    * Lifts, step by step, the gingiva the elevator reaches, and reflects the flap.
    * - Candidates: solid SoftTissue within reachMm of the tip, not lifted, not cut, with
    *   y ≥ hingeY and x ≥ mesialX (below the hinge or mesial of the 37: nothing to lift).
-   * - Seeds: candidates 6-adjacent to a lifted or cut voxel; a breadth-first search goes from
-   *   them through the candidates.
-   * - A reached voxel tears (opened, marked in `cut`, no further spread) when outside the
-   *   envelope or 6-adjacent to solid Tooth37 (an uncut intrasulcular attachment). Envelope:
-   *   x ≤ crest[0].x + distalLimitMm, and lingual distance ≤ stripMm behind crest[0].x,
-   *   ≤ envelopeTolMm elsewhere.
-   * - Other reached voxels are lifted (density saved, then 0): buccal ones (lingual distance
-   *   ≤ 0) are out of the volume while reflected, strip ones for good.
+   * - Only one piece of gingiva is worked: the 6-connected component, inside the reach ball,
+   *   of the candidate or lifted voxel nearest the tip, through candidates and lifted voxels
+   *   (lifted ones are the flap the elevator is already under; cut voxels are borders). So a
+   *   press never reaches tissue on the other side of a cut.
+   * - It is elevated only if it holds a lifted voxel or a candidate 6-adjacent to a cut or
+   *   lifted voxel (an edge to start from); otherwise nothing happens.
+   * - Its candidates tear (opened, marked in `cut`, not lifted) when outside the envelope or
+   *   6-adjacent to solid Tooth37 (an uncut intrasulcular attachment). Envelope: x ≤ max x of
+   *   the reference crest and release + envelopeTolMm, and lingual distance ≤ stripMm behind
+   *   crest[0].x, ≤ envelopeTolMm elsewhere.
+   * - The others are lifted (density saved, then 0): buccal ones (lingual distance ≤ 0) are out
+   *   of the volume while reflected, strip ones for good.
    * Local: only the bounding box of the reach ball is scanned.
    */
   elevate(vol: VoxelVolume, tip: Vec3): ElevateResult {
@@ -194,28 +209,46 @@ export class FlapState {
     const by = j1 - j0 + 1;
     const bz = k1 - k0 + 1;
     const size = bx * by * bz;
-    if (this.visited.length < size) {
-      this.visited = new Uint8Array(size);
+    if (this.state.length < size) {
+      this.state = new Uint8Array(size);
       this.queue = new Int32Array(size);
-    } else this.visited.fill(0, 0, size);
-    const visited = this.visited;
+    } else this.state.fill(0, 0, size);
+    const state = this.state;
     const queue = this.queue;
     const { labels, density } = vol;
     const nx = vol.nx;
     const nxy = vol.nx * vol.ny;
 
-    const isCandidate = (i: number, j: number, k: number): boolean => {
-      if (i < i0 || i > i1 || j < j0 || j > j1 || k < k0 || k > k1) return false;
-      const idx = i + nx * j + nxy * k;
-      if (labels[idx] !== Label.SoftTissue || (density[idx] ?? 0) <= SOLID) return false;
-      if (this.lifted[idx] !== NONE || this.cut[idx]) return false;
-      const dx = o[0] + i * h - tip[0];
-      const dy = o[1] + j * h - tip[1];
-      const dz = o[2] + k * h - tip[2];
-      return dx * dx + dy * dy + dz * dz <= r2;
-    };
-    const local = (i: number, j: number, k: number) => i - i0 + bx * (j - j0 + by * (k - k0));
-    // Neighbour offsets in the volume (6-connectivity), with their (di, dj, dk).
+    // 1. Nodes in the ball: candidates and lifted voxels; the nearest one to the tip.
+    let nearest = -1;
+    let nearestD2 = Infinity;
+    for (let k = k0; k <= k1; k++)
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+          const dx = o[0] + i * h - tip[0];
+          const dy = o[1] + j * h - tip[1];
+          const dz = o[2] + k * h - tip[2];
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 > r2) continue;
+          const idx = i + nx * j + nxy * k;
+          if (labels[idx] !== Label.SoftTissue) continue;
+          let node = NODE_NONE;
+          if (this.lifted[idx] !== NONE) node = NODE_LIFTED;
+          else if (!this.cut[idx] && (density[idx] ?? 0) > SOLID) node = NODE_CANDIDATE;
+          if (node === NODE_NONE) continue;
+          const l = i - i0 + bx * (j - j0 + by * (k - k0));
+          state[l] = node;
+          if (d2 < nearestD2) {
+            nearestD2 = d2;
+            nearest = l;
+          }
+        }
+    if (nearest < 0) {
+      result.changed = changed.box();
+      return result;
+    }
+
+    // 2. Its 6-connected component (breadth-first, outward from the tip).
     const N6: [number, number, number][] = [
       [1, 0, 0],
       [-1, 0, 0],
@@ -224,27 +257,43 @@ export class FlapState {
       [0, 0, 1],
       [0, 0, -1],
     ];
-
-    // Seeds: candidates 6-adjacent to a lifted or cut voxel.
+    const candidates: number[] = [];
+    let anchored = false;
     let tail = 0;
-    for (let k = k0; k <= k1; k++)
-      for (let j = j0; j <= j1; j++)
-        for (let i = i0; i <= i1; i++) {
-          if (!isCandidate(i, j, k)) continue;
-          for (const [di, dj, dk] of N6) {
-            if (!vol.inBounds(i + di, j + dj, k + dk)) continue;
-            const n = i + di + nx * (j + dj) + nxy * (k + dk);
-            if (this.lifted[n] !== NONE || this.cut[n]) {
-              visited[local(i, j, k)] = 1;
-              queue[tail++] = local(i, j, k);
-              break;
-            }
-          }
-        }
-
-    // Breadth-first search through the candidates.
+    queue[tail++] = nearest;
+    state[nearest]! |= VISITED;
     for (let head = 0; head < tail; head++) {
       const l = queue[head]!;
+      const li = l % bx;
+      const lj = Math.floor(l / bx) % by;
+      const lk = Math.floor(l / (bx * by));
+      const i = i0 + li;
+      const j = j0 + lj;
+      const k = k0 + lk;
+      if ((state[l]! & ~VISITED) === NODE_LIFTED) anchored = true;
+      else candidates.push(l);
+      for (const [di, dj, dk] of N6) {
+        const ni = i + di;
+        const nj = j + dj;
+        const nk = k + dk;
+        if (!vol.inBounds(ni, nj, nk)) continue;
+        const n = ni + nx * nj + nxy * nk;
+        if (this.cut[n] || this.lifted[n] !== NONE) anchored = true;
+        if (ni < i0 || ni > i1 || nj < j0 || nj > j1 || nk < k0 || nk > k1) continue;
+        const ln = li + di + bx * (lj + dj + by * (lk + dk));
+        const st = state[ln]!;
+        if (st === NODE_NONE || st & VISITED) continue;
+        state[ln] = st | VISITED;
+        queue[tail++] = ln;
+      }
+    }
+    if (!anchored || candidates.length === 0) {
+      result.changed = changed.box();
+      return result;
+    }
+
+    // 3. Tear or lift each candidate of the component.
+    for (const l of candidates) {
       const i = i0 + (l % bx);
       const j = j0 + (Math.floor(l / bx) % by);
       const k = k0 + Math.floor(l / (bx * by));
@@ -280,13 +329,6 @@ export class FlapState {
         this.stripList.push(idx);
       }
       result.lifted++;
-      for (const [di, dj, dk] of N6) {
-        if (!isCandidate(i + di, j + dj, k + dk)) continue;
-        const ln = local(i + di, j + dj, k + dk);
-        if (visited[ln]) continue;
-        visited[ln] = 1;
-        queue[tail++] = ln;
-      }
     }
     result.changed = changed.box();
     return result;

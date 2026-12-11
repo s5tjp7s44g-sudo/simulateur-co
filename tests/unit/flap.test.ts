@@ -25,7 +25,11 @@ const LINGUAL_OUT = 3;
 const RELEASE_X = 12;
 const T37 = { x0: 1, x1: 6, z0: 5.5, z1: 9.5 };
 const cutParams = { halfWidthMm: 0.3, depthMm: 3 };
-const params: FlapParams = { reachMm: 1.5, distalLimitMm: 9, stripMm: 3, envelopeTolMm: 0.5 };
+/** The app's reach is the Molt's half width, 4 mm; 1.5 mm checks a finer elevator. */
+const paramsAt = (reachMm: number): FlapParams => ({ reachMm, stripMm: 3, envelopeTolMm: 0.5 });
+const params = paramsAt(1.5);
+/** Envelope's distal bound: the reference release's x + envelopeTolMm. */
+const DISTAL_END = RELEASE_X + params.envelopeTolMm;
 
 function makeVolume(): VoxelVolume {
   const labels = new Uint8Array(NX * NY * NZ);
@@ -98,12 +102,17 @@ function cutAlong(vol: VoxelVolume, flap: FlapState, pts: Vec3[]): void {
   }
 }
 
-type Cut = 'intrasulcular' | 'crest' | 'release';
-function setup(cuts: Cut[]): { vol: VoxelVolume; flap: FlapState; before: Uint8Array } {
+type Cut = 'intrasulcular' | 'crest' | 'release' | 'shortRelease';
+/** The release cut only down to y = 4.5, well short of the reference release's end (y = 1.5). */
+const shortRelease = ref.release.filter((q) => q[1] >= 4.5);
+function setup(
+  cuts: Cut[],
+  reach = params.reachMm,
+): { vol: VoxelVolume; flap: FlapState; before: Uint8Array; cutBefore: Uint8Array } {
   const vol = makeVolume();
-  const flap = new FlapState(vol, ref, params);
-  for (const c of cuts) cutAlong(vol, flap, ref[c]);
-  return { vol, flap, before: vol.density.slice() };
+  const flap = new FlapState(vol, ref, paramsAt(reach));
+  for (const c of cuts) cutAlong(vol, flap, c === 'shortRelease' ? shortRelease : ref[c]);
+  return { vol, flap, before: vol.density.slice(), cutBefore: flap.cut.slice() };
 }
 
 const range = (from: number, to: number, step = 0.5): number[] => {
@@ -120,12 +129,12 @@ const wallTips = (x: number): Vec3[] =>
     .map((y) => [x, y, 11.25] as Vec3);
 const buccalGrid = (xs: number[]): Vec3[] => xs.flatMap((x) => [...topTips(x), ...wallTips(x)]);
 /**
- * Tips reachMm lingual of the crest line, at every voxel along x and across the gingiva,
- * so that the ball reaches exactly stripMm lingual and never beyond.
+ * Tips reach mm lingual of the crest line, at every voxel along x and across the gingiva,
+ * so that the ball reaches exactly stripMm lingual (for reach ≤ stripMm) and never beyond.
  */
-const stripTips = (x0: number, x1: number): Vec3[] =>
+const stripTips = (x0: number, x1: number, reach = params.reachMm): Vec3[] =>
   range(x0, x1, H).flatMap((x) =>
-    range(BONE_TOP, GUM_TOP - H, H).map((y) => [x, y, ZC - params.reachMm] as Vec3),
+    range(BONE_TOP, GUM_TOP - H, H).map((y) => [x, y, ZC - reach] as Vec3),
   );
 
 function sweep(vol: VoxelVolume, flap: FlapState, tips: Vec3[]) {
@@ -142,10 +151,37 @@ function sweep(vol: VoxelVolume, flap: FlapState, tips: Vec3[]) {
 }
 
 const lingualDist = (p: Vec3) => crestZAt(ref, p[0]) - p[2];
+const centre = (vol: VoxelVolume, idx: number): Vec3 =>
+  vol.voxelToWorld(idx % NX, Math.floor(idx / NX) % NY, Math.floor(idx / (NX * NY)));
+/** Centres of the lifted voxels. */
+const liftedAt = (vol: VoxelVolume, flap: FlapState): Vec3[] => {
+  const out: Vec3[] = [];
+  for (let idx = 0; idx < vol.density.length; idx++)
+    if (flap.isLifted(idx)) out.push(centre(vol, idx));
+  return out;
+};
+/** Centres of the voxels torn since the cuts (marked in `cut` by elevate). */
+const tornAt = (vol: VoxelVolume, flap: FlapState, cutBefore: Uint8Array): Vec3[] => {
+  const out: Vec3[] = [];
+  for (let idx = 0; idx < vol.density.length; idx++)
+    if (flap.cut[idx] && !cutBefore[idx]) out.push(centre(vol, idx));
+  return out;
+};
+const touches37 = (vol: VoxelVolume, p: Vec3): boolean => {
+  const [i, j, k] = vol.worldToVoxel(p);
+  return [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+  ].some(([di, dj, dk]) => vol.labelAt(i + di!, j + dj!, k + dk!) === Label.Tooth37);
+};
 
-describe('FlapState.elevate', () => {
+describe.each([1.5, 4])('FlapState at reach %s mm', (reach) => {
   it('with the three reference cuts, elevating along the flap lifts it without a tear', () => {
-    const { vol, flap, before } = setup(['intrasulcular', 'crest', 'release']);
+    const { vol, flap, before } = setup(['intrasulcular', 'crest', 'release'], reach);
     const first = flap.elevate(vol, topTips(8)[0]!);
     expect(first.lifted).toBeGreaterThan(0);
     expect(first.changed).not.toBeNull();
@@ -167,99 +203,66 @@ describe('FlapState.elevate', () => {
           checked++;
         }
     expect(checked).toBeGreaterThan(1000);
-    // Nothing lingual of the crest was touched, nor mesial of the 37's mesial contact.
-    for (let idx = 0; idx < before.length; idx++) {
-      if (!flap.isLifted(idx)) continue;
-      const [i, j, k] = [idx % NX, Math.floor(idx / NX) % NY, Math.floor(idx / (NX * NY))];
-      const p = vol.voxelToWorld(i, j, k);
+    // Nothing lingual of the crest, distal of the release, mesial of the 37 or below the hinge.
+    for (const p of liftedAt(vol, flap)) {
       expect(lingualDist(p)).toBeLessThanOrEqual(0);
+      expect(p[0]).toBeLessThan(RELEASE_X);
       expect(p[0]).toBeGreaterThanOrEqual(ref.mesialX);
       expect(p[1]).toBeGreaterThanOrEqual(ref.hingeY);
     }
   });
 
   it('without the crest cut, elevation reaching the lingual side tears (FLAP_TEAR case)', () => {
-    const { vol, flap } = setup(['intrasulcular', 'release']);
-    expect(sweep(vol, flap, buccalGrid(range(1, 11.5))).torn).toBe(0);
+    const { vol, flap, cutBefore } = setup(['intrasulcular', 'release'], reach);
+    const buccal = sweep(vol, flap, buccalGrid(range(1, 11.5)));
+    // A small ball stays buccal of the missing crest cut; a 4 mm one already reaches lingually.
+    if (reach < 2) expect(buccal.torn).toBe(0);
     const across = range(7.75, 11.5).flatMap((x) => range(4, 9).map((z) => [x, 5.75, z] as Vec3));
     const r = sweep(vol, flap, across.reverse());
-    expect(r.torn).toBeGreaterThan(0);
-    expect(r.tornAt).not.toBeNull();
-    expect(lingualDist(r.tornAt!)).toBeGreaterThan(0);
+    expect(buccal.torn + r.torn).toBeGreaterThan(0);
+    expect(buccal.tornAt ?? r.tornAt).not.toBeNull();
+    expect(tornAt(vol, flap, cutBefore).some((p) => lingualDist(p) > 0)).toBe(true);
   });
 
-  it('without the release, elevating beyond distalLimitMm tears', () => {
-    const { vol, flap } = setup(['intrasulcular', 'crest']);
-    expect(sweep(vol, flap, buccalGrid(range(1, 11.5))).torn).toBe(0);
-    const r = sweep(vol, flap, buccalGrid(range(12, 17)));
+  it("without the release, elevating beyond the reference flap's distal end tears", () => {
+    const { vol, flap } = setup(['intrasulcular', 'crest'], reach);
+    expect(sweep(vol, flap, buccalGrid(range(1, DISTAL_END - reach - 0.25))).torn).toBe(0);
+    const r = sweep(vol, flap, buccalGrid(range(1, DISTAL_END + 2)));
     expect(r.torn).toBeGreaterThan(0);
-    expect(r.tornAt![0]).toBeGreaterThan(ref.crest[0]![0] + params.distalLimitMm);
+    expect(r.tornAt![0]).toBeGreaterThan(DISTAL_END);
+  });
+
+  it("with a release cut too short, elevating past the reference release's end tears", () => {
+    const { vol, flap, cutBefore } = setup(['intrasulcular', 'crest', 'shortRelease'], reach);
+    const r = sweep(vol, flap, buccalGrid(range(1, 11.5)));
+    expect(r.torn).toBeGreaterThan(0);
+    expect(r.tornAt![0]).toBeGreaterThan(DISTAL_END);
+    for (const p of tornAt(vol, flap, cutBefore)) expect(p[0]).toBeGreaterThan(DISTAL_END);
   });
 
   it("without the intrasulcular cut, lifting at the 37's collar tears", () => {
-    const { vol, flap } = setup(['crest', 'release']);
+    const { vol, flap } = setup(['crest', 'release'], reach);
     // Away from the 37: no tear.
-    expect(sweep(vol, flap, buccalGrid(range(8, 11.5).reverse())).torn).toBe(0);
-    const r = sweep(vol, flap, buccalGrid(range(1, 7.5).reverse()));
+    const far = range(T37.x1 + reach + 0.5, 11.5).reverse();
+    expect(sweep(vol, flap, buccalGrid(far)).torn).toBe(0);
+    const r = sweep(vol, flap, buccalGrid(range(1, 11.5).reverse()));
     expect(r.torn).toBeGreaterThan(0);
-    const [i, j, k] = vol.worldToVoxel(r.tornAt!);
-    const touches37 = [
-      [1, 0, 0],
-      [-1, 0, 0],
-      [0, 1, 0],
-      [0, -1, 0],
-      [0, 0, 1],
-      [0, 0, -1],
-    ].some(([di, dj, dk]) => vol.labelAt(i + di!, j + dj!, k + dk!) === Label.Tooth37);
-    expect(touches37).toBe(true);
-  });
-
-  it('the lingual strip lifts up to stripMm without a tear, and tears beyond', () => {
-    const { vol, flap, before } = setup(['intrasulcular', 'crest', 'release']);
-    // Tips lingual of the crest, far enough from the 37 and never reaching beyond stripMm.
-    const r = sweep(vol, flap, stripTips(7.75, 12));
-    expect(r.lifted).toBeGreaterThan(0);
-    expect(r.torn).toBe(0);
-    let checked = 0;
-    for (let k = 0; k < NZ; k++)
-      for (let j = 0; j < NY; j++)
-        for (let i = 0; i < NX; i++) {
-          const idx = vol.index(i, j, k);
-          const p = vol.voxelToWorld(i, j, k);
-          if (vol.labels[idx] !== Label.SoftTissue || before[idx]! <= 127.5) continue;
-          if (p[0] < 8 || p[0] > 11.5 || p[1] < BONE_TOP) continue;
-          const d = lingualDist(p);
-          if (d <= 0 || d > params.stripMm) continue;
-          expect(flap.isLifted(idx)).toBe(true);
-          expect(vol.density[idx]).toBe(0);
-          checked++;
-        }
-    expect(checked).toBeGreaterThan(300);
-    // The strip stays removed when the buccal flap is put back.
-    flap.setReflected(vol, false);
-    const [si, sj, sk] = vol.worldToVoxel([10, 5.75, 6]);
-    expect(vol.density[vol.index(si, sj, sk)]).toBe(0);
-    // Further lingual: tear.
-    const beyond = sweep(vol, flap, [[10, 5.75, ZC - params.stripMm]]);
-    expect(beyond.torn).toBeGreaterThan(0);
-    expect(lingualDist(beyond.tornAt!)).toBeGreaterThan(params.stripMm);
+    expect(touches37(vol, r.tornAt!)).toBe(true);
   });
 
   it('nothing lifts from untouched gingiva without a cut: no seed', () => {
-    const { vol, flap, before } = setup([]);
-    const r = sweep(vol, flap, [...buccalGrid(range(1, 17)), ...stripTips(7.75, 12)]);
+    const { vol, flap, before } = setup([], reach);
+    const r = sweep(vol, flap, [...buccalGrid(range(1, 17)), ...stripTips(7.75, 12, reach)]);
     expect(r.lifted).toBe(0);
     expect(r.torn).toBe(0);
     expect(vol.density).toEqual(before);
     expect(flap.openFraction()).toBe(0);
   });
-});
 
-describe('FlapState.setReflected', () => {
   it('setReflected(false) after bone under the flap was drilled restores only flap voxels', () => {
     const vol = makeVolume();
     const original = vol.density.slice();
-    const flap = new FlapState(vol, ref, params);
+    const flap = new FlapState(vol, ref, paramsAt(reach));
     for (const c of ['intrasulcular', 'crest', 'release'] as const) cutAlong(vol, flap, ref[c]);
     sweep(vol, flap, buccalGrid(range(1, 11.5)));
     expect(flap.reflected).toBe(true);
@@ -309,6 +312,85 @@ describe('FlapState.setReflected', () => {
     flap.setReflected(vol, false);
     expect(vol.density[idx]).toBe(0);
   });
+});
+
+describe('FlapState: a press never crosses a cut (reach 4 mm)', () => {
+  it('one buccal press 2 mm buccal of the crest cut lifts no lingual voxel and tears nothing', () => {
+    const { vol, flap } = setup(['intrasulcular', 'crest', 'release'], 4);
+    const tip: Vec3 = [9, 5.75, ZC + 2];
+    const r = flap.elevate(vol, tip);
+    expect(r.lifted).toBeGreaterThan(0);
+    expect(r.torn).toBe(0);
+    // Pressing again where the flap is already lifted stays on the buccal side too.
+    const again = flap.elevate(vol, tip);
+    expect(again.torn).toBe(0);
+    const lifted = liftedAt(vol, flap);
+    expect(lifted.length).toBeGreaterThan(0);
+    for (const p of lifted) {
+      expect(lingualDist(p)).toBeLessThanOrEqual(0);
+      expect(p[0]).toBeLessThan(RELEASE_X);
+    }
+  });
+
+  it('a press lingual of the crest cut lifts the strip up to stripMm, tears beyond, and not the buccal flap', () => {
+    const { vol, flap, before, cutBefore } = setup(['intrasulcular', 'crest', 'release'], 4);
+    const r = flap.elevate(vol, [9, 5.75, ZC - 1]);
+    expect(r.lifted).toBeGreaterThan(0);
+    expect(r.torn).toBeGreaterThan(0);
+    for (const p of liftedAt(vol, flap)) {
+      expect(lingualDist(p)).toBeLessThanOrEqual(params.stripMm);
+      // Nothing of the buccal flap; only gingiva joined to the strip round the crest's end.
+      if (lingualDist(p) <= 0) expect(p[0]).toBeGreaterThan(RELEASE_X);
+    }
+    expect(tornAt(vol, flap, cutBefore).some((p) => lingualDist(p) > params.stripMm)).toBe(true);
+    let checked = 0;
+    for (let k = 0; k < NZ; k++)
+      for (let j = 0; j < NY; j++)
+        for (let i = 0; i < NX; i++) {
+          const idx = vol.index(i, j, k);
+          const p = vol.voxelToWorld(i, j, k);
+          if (vol.labels[idx] !== Label.SoftTissue || before[idx]! <= 127.5) continue;
+          if (p[0] < 8 || p[0] > 10 || p[1] < BONE_TOP) continue;
+          const d = lingualDist(p);
+          if (d <= 0 || d > params.stripMm) continue;
+          expect(flap.isLifted(idx)).toBe(true);
+          checked++;
+        }
+    expect(checked).toBeGreaterThan(100);
+  });
+});
+
+describe('FlapState strip and drawing (reach 1.5 mm)', () => {
+  it('the lingual strip lifts up to stripMm without a tear, and tears beyond', () => {
+    const { vol, flap, before } = setup(['intrasulcular', 'crest', 'release']);
+    // Tips lingual of the crest, away from the 37 and the distal end, never beyond stripMm.
+    const r = sweep(vol, flap, stripTips(7.75, DISTAL_END - params.reachMm));
+    expect(r.lifted).toBeGreaterThan(0);
+    expect(r.torn).toBe(0);
+    let checked = 0;
+    for (let k = 0; k < NZ; k++)
+      for (let j = 0; j < NY; j++)
+        for (let i = 0; i < NX; i++) {
+          const idx = vol.index(i, j, k);
+          const p = vol.voxelToWorld(i, j, k);
+          if (vol.labels[idx] !== Label.SoftTissue || before[idx]! <= 127.5) continue;
+          if (p[0] < 8 || p[0] > DISTAL_END - params.reachMm || p[1] < BONE_TOP) continue;
+          const d = lingualDist(p);
+          if (d <= 0 || d > params.stripMm) continue;
+          expect(flap.isLifted(idx)).toBe(true);
+          expect(vol.density[idx]).toBe(0);
+          checked++;
+        }
+    expect(checked).toBeGreaterThan(300);
+    // The strip stays removed when the buccal flap is put back.
+    flap.setReflected(vol, false);
+    const [si, sj, sk] = vol.worldToVoxel([10, 5.75, 6]);
+    expect(vol.density[vol.index(si, sj, sk)]).toBe(0);
+    // Further lingual: tear.
+    const beyond = sweep(vol, flap, [[10, 5.75, ZC - params.stripMm]]);
+    expect(beyond.torn).toBeGreaterThan(0);
+    expect(lingualDist(beyond.tornAt!)).toBeGreaterThan(params.stripMm);
+  });
 
   it('openFraction grows from 0 to 1 as elevation goes down to the hinge', () => {
     const { vol, flap } = setup(['intrasulcular', 'crest', 'release']);
@@ -334,15 +416,12 @@ describe('FlapState.setReflected', () => {
     }
     expect(last).toBeCloseTo(1, 6);
   });
-});
 
-describe('FlapState.pieces', () => {
   it('gives the buccal flap and the strip as pieces with their hinges', () => {
     const { vol, flap } = setup(['intrasulcular', 'crest', 'release']);
     expect(flap.pieces(vol)).toEqual({ buccal: null, strip: null });
     sweep(vol, flap, buccalGrid(range(1, 11.5)));
-    let buccalCount = 0;
-    for (let idx = 0; idx < vol.density.length; idx++) if (flap.isLifted(idx)) buccalCount++;
+    const buccalCount = liftedAt(vol, flap).length;
     const { buccal, strip } = flap.pieces(vol);
     expect(strip).toBeNull();
     expect(buccal).not.toBeNull();
@@ -361,7 +440,7 @@ describe('FlapState.pieces', () => {
     expect(buccal!.hinge.point[2]).toBeCloseTo(11.75);
     expect(buccal!.hinge.dir[0]).toBeCloseTo(1);
 
-    sweep(vol, flap, stripTips(7.75, 12));
+    sweep(vol, flap, stripTips(7.75, DISTAL_END - params.reachMm));
     const s = flap.pieces(vol).strip;
     expect(s).not.toBeNull();
     expect(s!.hinge.point[2]).toBeCloseTo(ZC - params.stripMm);
