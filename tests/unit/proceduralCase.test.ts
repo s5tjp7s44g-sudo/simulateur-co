@@ -5,7 +5,12 @@ import {
   generateProceduralCase,
   type ProceduralParams,
 } from '../../src/anatomy/procedural/generateCase';
-import { packVolume, unpackVolume, type Vec3 } from '../../src/anatomy/caseFormat';
+import {
+  packVolume,
+  unpackVolume,
+  type FlapLandmarks,
+  type Vec3,
+} from '../../src/anatomy/caseFormat';
 import { VoxelVolume } from '../../src/anatomy/VoxelVolume';
 import { Label } from '../../src/anatomy/labels';
 
@@ -153,6 +158,16 @@ describe('procedural case', () => {
   });
 });
 
+/** No wall climbing inside the crest: between two points, |dy| <= plan distance + 0.5 mm. */
+const crestIsOnTheRidge = (flap: FlapLandmarks | undefined): void => {
+  if (!flap) throw new Error('no flap');
+  for (let i = 1; i < flap.crest.length; i++) {
+    const a = flap.crest[i - 1] as Vec3;
+    const b = flap.crest[i] as Vec3;
+    expect(Math.abs(b[1] - a[1])).toBeLessThanOrEqual(Math.hypot(b[0] - a[0], b[2] - a[2]) + 0.5);
+  }
+};
+
 describe('procedural mandible (approach A)', () => {
   const infoA = caseA.info;
   const volA = new VoxelVolume(caseA.volume);
@@ -231,6 +246,7 @@ describe('procedural mandible (approach A)', () => {
     const x0 = (f.crest[0] as Vec3)[0];
     for (const p of f.crest)
       if (p[0] - x0 >= 2) expect(Math.abs(p[2] - axisZ)).toBeLessThanOrEqual(halfWidth);
+    crestIsOnTheRidge(f);
     const crestEnd = f.crest.at(-1) as Vec3;
     expect(f.release[0]).toEqual(crestEnd);
     expect(len(f.release)).toBeGreaterThanOrEqual(4);
@@ -326,6 +342,7 @@ describe('atlas mandible (approach B)', () => {
   const volB = new VoxelVolume(caseB.volume);
   it('has a reference flap too', () => {
     expect(caseB.info.landmarks.flap).toBeDefined();
+    crestIsOnTheRidge(caseB.info.landmarks.flap);
   });
   it('keeps the sourced distances of the case', () => {
     expect(m.apexToCanalRoofMm).toBeCloseTo(value('canal', 'apexToCanalRoofMm'), 2);

@@ -227,18 +227,17 @@ export function computeFlapLandmarks(c: FlapContext): FlapLandmarks {
   const probe = line.map((p) => [...p] as Vec3);
   smoothY(probe, SMOOTH_PASSES);
   // Where the crest stops: index of its last point.
-  let end = 0;
+  let end = 1; // at least one step: the crest leaves the end of the intrasulcular line
   const maxCrest = c.distalIncisionMm - MIN_RELEASE_MM - 0.5;
   while (end + 1 < probe.length) {
     const a = probe[end] as Vec3;
     const b = probe[end + 1] as Vec3;
     if (b[0] > c.distalX38 + 1e-6) break;
-    // (Not while the line is still crossing to the crown's centre: its height changes with z.)
-    if (b[0] - c.distalX37 > BLEND_MM && (b[1] - a[1]) / (b[0] - a[0]) > CLIMB_SLOPE) break;
+    if ((b[1] - a[1]) / (b[0] - a[0]) > CLIMB_SLOPE) break;
     if (length(probe.slice(0, end + 2)) > maxCrest) break;
     end++;
   }
-  if (end < 2) fail('crête vide');
+  if (end < 1) fail('crête vide');
 
   // Release: z follows the external oblique ridge, never going back lingually.
   const bodyY = (p: Vec3): number => p[1] - c.softThicknessMm;
@@ -257,7 +256,10 @@ export function computeFlapLandmarks(c: FlapContext): FlapLandmarks {
     p[2] = Math.max(z, zRel);
     zRel = p[2];
   }
-  if (line.some((p) => Number.isNaN(p[1]))) fail('surface de la gencive absente sur la décharge');
+  // The line stops where the gingiva ends (volume edge).
+  const gone = line.findIndex((p, i) => i > end && Number.isNaN(p[1]));
+  if (gone >= 0) line.length = gone;
+  if (line.length < end + 2) fail('surface de la gencive absente sur la décharge');
   smoothY(line, SMOOTH_PASSES);
   // Points every RESAMPLE_MM along the line (3D), so that no step is a stair-step.
   const crest = resample(line.slice(0, end + 1), Infinity);
