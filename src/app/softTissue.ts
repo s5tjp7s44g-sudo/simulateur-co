@@ -75,6 +75,21 @@ export class SoftTissue {
     });
   }
 
+  /**
+   * Where a line of sight (origin, unit dir) first meets an incision, up to maxDist, or null.
+   * An incision is a closed line in the tissue, not a gap: an instrument on the gingiva stays
+   * on it rather than dropping to the bottom of the slit the cut left in the volume.
+   */
+  incisionOnRay(vol: VoxelVolume, origin: Vec3, dir: Vec3, maxDist: number): Vec3 | null {
+    const step = vol.spacing * 0.5;
+    for (let t = 0; t <= maxDist; t += step) {
+      const p: Vec3 = [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t];
+      const [i, j, k] = vol.worldToVoxel(p);
+      if (vol.inBounds(i, j, k) && this.flap.cut[vol.index(i, j, k)]) return p;
+    }
+    return null;
+  }
+
   /** The retractor holds the flap off the bone. */
   get held(): boolean {
     return this.retractor?.side === 'buccal';
@@ -91,7 +106,12 @@ export class SoftTissue {
     );
   }
 
-  /** One scalpel stroke a → b, `axis` pointing into the tissue. */
+  /**
+   * One scalpel stroke a → b, `axis` pointing into the tissue. Lingual when it opened gingiva
+   * and its course on the surface (a → b, every 0.25 mm) goes lingual of the reference line:
+   * the depth reached along an oblique axis (the mouse cuts along the line of sight) is not a
+   * course towards the tongue.
+   */
   cut(
     vol: VoxelVolume,
     a: Vec3,
@@ -99,10 +119,17 @@ export class SoftTissue {
     axis: Vec3,
   ): { changed: VoxelBox | null; lingual: boolean } {
     const r = incise(vol, this.flap.cut, a, b, axis, this.p.cut);
-    const centres = r.opened.map((idx) => centre(vol, idx));
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.25));
+    const course: Vec3[] = [];
+    for (let s = 0; s <= n; s++)
+      course.push([
+        a[0] + ((b[0] - a[0]) * s) / n,
+        a[1] + ((b[1] - a[1]) * s) / n,
+        a[2] + ((b[2] - a[2]) * s) / n,
+      ]);
     return {
       changed: r.changed,
-      lingual: incisionGoesLingual(centres, this.ref, this.p.lingualMarginMm),
+      lingual: r.opened.length > 0 && incisionGoesLingual(course, this.ref, this.p.lingualMarginMm),
     };
   }
 
@@ -263,12 +290,4 @@ export class SoftTissue {
     this.version++;
     return this.flap.setReflected(vol, on);
   }
-}
-
-function centre(vol: VoxelVolume, idx: number): Vec3 {
-  return vol.voxelToWorld(
-    idx % vol.nx,
-    Math.floor(idx / vol.nx) % vol.ny,
-    Math.floor(idx / (vol.nx * vol.ny)),
-  );
 }

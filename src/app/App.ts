@@ -1551,6 +1551,12 @@ export class App {
         : IGNORE_SOFT_TISSUE;
     const hit = raycastVolume(this.vol, o, ray.dir, 500, ignore);
     if (!hit) return null;
+    if (this.tools.softTool) {
+      // Scalpel, Molt and retractor rest where the line of sight meets the tissue: they do not
+      // slide along their axis into a gap, nor into the slit of an incision (a closed line).
+      const onCut = this.soft?.incisionOnRay(this.vol, o, ray.dir, hit.distance) ?? null;
+      return { tip: onCut ?? hit.point, ray };
+    }
     const tip = axialEntry(this.vol, hit.point, axis, tuning.section.axialBackMm.value, 40, ignore);
     return tip ? { tip, ray } : null;
   }

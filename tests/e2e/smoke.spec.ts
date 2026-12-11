@@ -1007,7 +1007,14 @@ test('M3 : incision, décollement et écarteur par le debug, puis la fraise coup
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await ready(page);
-  await liftFlap(page);
+  // The reference gesture at full resolution tears nothing.
+  const lift = await page.evaluate(() =>
+    (
+      window as unknown as { simDebug: { liftFlap: () => { torn: number; lifted: number } } }
+    ).simDebug.liftFlap(),
+  );
+  expect(lift.torn).toBe(0);
+  expect(lift.lifted).toBeGreaterThan(0);
   const s = await flapState(page);
   expect(s.reflected).toBe(true);
   expect(s.retractor).toBe('buccal');
@@ -1128,6 +1135,119 @@ test('M3 : la Zekrya qui coupe la couronne n’est pas bloquée par la gencive l
   expect(s.tooth).toBeGreaterThan(0);
   expect(s.reminders).not.toContain('LIFT_FLAP_FIRST');
   expect(s.reminders).not.toContain('PLACE_RETRACTOR');
+  expect(s.errors).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+type FlapRef = {
+  intrasulcular: Xyz[];
+  crest: Xyz[];
+  release: Xyz[];
+  mesialX: number;
+  hingeY: number;
+};
+const flapRef = (page: import('@playwright/test').Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { simDebug: { caseInfo: { landmarks: { flap: FlapRef } } } }).simDebug
+        .caseInfo.landmarks.flap,
+  );
+/** Pointer that brings the tip in hand onto `p` (the instrument rests on what is seen there). */
+const pointerFor = (page: import('@playwright/test').Page, p: Xyz) =>
+  page.evaluate(
+    (p) => (window as unknown as { simDebug: SimPointer }).simDebug.pointerForTip(p),
+    p,
+  );
+/** Pressed at the first point, dragged through the others (the mouse's own gesture), released. */
+const drag = async (page: import('@playwright/test').Page, pts: Xyz[], pauseMs = 40) => {
+  let first = true;
+  for (const p of pts) {
+    const [x, y] = await pointerFor(page, p);
+    await page.mouse.move(x, y, { steps: 2 });
+    if (first) {
+      await page.waitForTimeout(150);
+      await page.mouse.down();
+      first = false;
+    }
+    await page.waitForTimeout(pauseMs);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+};
+/** The scalpel (shortcut B) drawn by the mouse along the three reference polylines. */
+const traceReference = async (page: import('@playwright/test').Page, ref: FlapRef) => {
+  await page.keyboard.press('b');
+  for (const poly of [ref.intrasulcular, ref.crest, ref.release]) await drag(page, poly);
+};
+
+test('M3 : à la souris, l’incision tracée le long des lignes de référence est juste et complète', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await ready(page);
+  await traceReference(page, await flapRef(page));
+  let s = await flapState(page);
+  expect(s.errors).not.toContain('LINGUAL_INCISION');
+  expect(s.errors).toEqual([]);
+  expect(s.incision).toEqual({ intrasulcular: 'ok', crest: 'ok', release: 'ok' });
+  // The Molt taken (shortcut D): no « Incision incomplète » reminder.
+  await page.keyboard.press('d');
+  s = await flapState(page);
+  expect(s.reminders).not.toContain('INCISION_INCOMPLETE');
+  expect(errors).toEqual([]);
+});
+
+test('M3 : à la souris, le décolleur balayé du collet de la 37 vers le distal ne déchire pas', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/');
+  await ready(page);
+  const ref = await flapRef(page);
+  await traceReference(page, ref);
+  await page.keyboard.press('d');
+  // Rows over the bone under the buccal gingiva, from the 37's margin down towards the
+  // vestibule, each swept from the 37's mesial to the distal end of the crest, the Molt kept
+  // pressed: aimed at the bone's surface, it rests on the gingiva in front of it until that is
+  // lifted, then on the bone (not through the opening onto tissue beyond the flap).
+  const boneZ = (x: number, y: number) =>
+    page.evaluate(
+      ([x, y]) => {
+        type S = { sample: (p: number[]) => { label: number; density: number } | null };
+        const d = (window as unknown as { simDebug: S }).simDebug;
+        let gum = false;
+        for (let z = 45; z > 0; z -= 0.25) {
+          const q = d.sample([x!, y!, z]);
+          if (!q || q.density <= 127.5) continue;
+          if (q.label === 10) gum = true;
+          else return gum ? z + 0.25 : null;
+        }
+        return null;
+      },
+      [x, y],
+    );
+  const yTop = ref.intrasulcular[0]![1];
+  const xEnd = ref.crest.at(-1)![0];
+  const rows: Xyz[] = [];
+  for (let dy = 0.5; yTop - dy >= ref.hingeY + 1; dy += 1.5)
+    for (let x = ref.mesialX + 0.5; x <= xEnd; x += 1) {
+      const z = await boneZ(x, yTop - dy);
+      if (z !== null) rows.push([x, yTop - dy, z]);
+    }
+  expect(rows.length).toBeGreaterThan(20);
+  await drag(page, rows, 60);
+  const s = await flapState(page);
+  expect(s.lifted).toBeGreaterThan(0);
+  expect(s.errors).not.toContain('FLAP_TEAR');
   expect(s.errors).toEqual([]);
   expect(errors).toEqual([]);
 });
