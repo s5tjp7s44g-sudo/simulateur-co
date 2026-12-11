@@ -169,12 +169,15 @@ export class FlapState {
    *   press never reaches tissue on the other side of a cut.
    * - It is elevated only if it holds a lifted voxel or a candidate 6-adjacent to a cut or
    *   lifted voxel (an edge to start from); otherwise nothing happens.
-   * - Its candidates tear (opened, marked in `cut`, not lifted) when outside the envelope or
-   *   6-adjacent to solid Tooth37 (an uncut intrasulcular attachment). Envelope: x ≤ max x of
-   *   the reference crest and release + envelopeTolMm, and lingual distance ≤ stripMm behind
-   *   crest[0].x, ≤ envelopeTolMm elsewhere.
-   * - The others are lifted (density saved, then 0): buccal ones (lingual distance ≤ 0) are out
-   *   of the volume while reflected, strip ones for good.
+   * - Its candidates outside the envelope or 6-adjacent to solid Tooth37 (an uncut
+   *   intrasulcular attachment) are "held". Envelope: x ≤ max x of the reference crest and
+   *   release + envelopeTolMm, and lingual distance ≤ stripMm behind crest[0].x,
+   *   ≤ envelopeTolMm elsewhere.
+   * - The tear is decided where the tip presses: if the component's voxel nearest the tip is
+   *   held, the held voxels tear (opened, marked in `cut`, FLAP_TEAR); otherwise they stay in
+   *   place, untouched (the reach ball is a coarse model of the blade's contact).
+   * - The other candidates are lifted (density saved, then 0): buccal ones (lingual distance
+   *   ≤ 0) are out of the volume while reflected, strip ones for good.
    * Local: only the bounding box of the reach ball is scanned.
    */
   elevate(vol: VoxelVolume, tip: Vec3): ElevateResult {
@@ -292,7 +295,22 @@ export class FlapState {
       return result;
     }
 
-    // 3. Tear or lift each candidate of the component.
+    // 3. Held voxels (outside the envelope or attached to the 37) tear only when the tip presses
+    //    on one; the others lift.
+    const held = (l: number): boolean => {
+      const i = i0 + (l % bx);
+      const j = j0 + (Math.floor(l / bx) % by);
+      const k = k0 + Math.floor(l / (bx * by));
+      if (!this.inEnvelope(o[0] + i * h, o[2] + k * h)) return true;
+      for (const [di, dj, dk] of N6) {
+        if (!vol.inBounds(i + di, j + dj, k + dk)) continue;
+        const n = i + di + nx * (j + dj) + nxy * (k + dk);
+        if (labels[n] === Label.Tooth37 && (density[n] ?? 0) > SOLID) return true;
+      }
+      return false;
+    };
+    // A lifted voxel is never held: it was in the envelope and unattached when it lifted.
+    const tearing = (state[nearest]! & ~VISITED) === NODE_CANDIDATE && held(nearest);
     for (const l of candidates) {
       const i = i0 + (l % bx);
       const j = j0 + (Math.floor(l / bx) % by);
@@ -301,23 +319,16 @@ export class FlapState {
       const x = o[0] + i * h;
       const y = o[1] + j * h;
       const z = o[2] + k * h;
-      let attached = false;
-      for (const [di, dj, dk] of N6) {
-        if (!vol.inBounds(i + di, j + dj, k + dk)) continue;
-        const n = i + di + nx * (j + dj) + nxy * (k + dk);
-        if (labels[n] === Label.Tooth37 && (density[n] ?? 0) > SOLID) {
-          attached = true;
-          break;
-        }
-      }
-      changed.add(i, j, k);
-      if (attached || !this.inEnvelope(x, z)) {
+      if (held(l)) {
+        if (!tearing) continue;
+        changed.add(i, j, k);
         density[idx] = 0;
         this.cut[idx] = 1;
         result.torn++;
         result.tornAt ??= [x, y, z];
         continue;
       }
+      changed.add(i, j, k);
       this.saved[idx] = density[idx]!;
       density[idx] = 0;
       if (this.lingualDist(x, z) <= 0) {

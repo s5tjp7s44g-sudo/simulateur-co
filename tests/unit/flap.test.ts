@@ -151,6 +151,11 @@ function sweep(vol: VoxelVolume, flap: FlapState, tips: Vec3[]) {
 }
 
 const lingualDist = (p: Vec3) => crestZAt(ref, p[0]) - p[2];
+/** The 37's buccal collar, and the buccal flap swept with the tip kept 1 mm off it. */
+const collar: Vec3 = [3, 5.75, T37.z1];
+const offCollarGrid: Vec3[] = range(1, 11.5)
+  .reverse()
+  .flatMap((x) => [...range(10.5, 11.5).map((z) => [x, 5.75, z] as Vec3), ...wallTips(x)]);
 const centre = (vol: VoxelVolume, idx: number): Vec3 =>
   vol.voxelToWorld(idx % NX, Math.floor(idx / NX) % NY, Math.floor(idx / (NX * NY)));
 /** Centres of the lifted voxels. */
@@ -214,13 +219,13 @@ describe.each([1.5, 4])('FlapState at reach %s mm', (reach) => {
 
   it('without the crest cut, elevation reaching the lingual side tears (FLAP_TEAR case)', () => {
     const { vol, flap, cutBefore } = setup(['intrasulcular', 'release'], reach);
-    const buccal = sweep(vol, flap, buccalGrid(range(1, 11.5)));
-    // A small ball stays buccal of the missing crest cut; a 4 mm one already reaches lingually.
-    if (reach < 2) expect(buccal.torn).toBe(0);
+    // Buccal elevation, the tip kept buccal: no tear.
+    expect(sweep(vol, flap, buccalGrid(range(1, 11.5))).torn).toBe(0);
+    // The tip goes over the ridge onto the lingual side, beyond stripMm.
     const across = range(7.75, 11.5).flatMap((x) => range(4, 9).map((z) => [x, 5.75, z] as Vec3));
     const r = sweep(vol, flap, across.reverse());
-    expect(buccal.torn + r.torn).toBeGreaterThan(0);
-    expect(buccal.tornAt ?? r.tornAt).not.toBeNull();
+    expect(r.torn).toBeGreaterThan(0);
+    expect(lingualDist(r.tornAt!)).toBeGreaterThan(params.stripMm);
     expect(tornAt(vol, flap, cutBefore).some((p) => lingualDist(p) > 0)).toBe(true);
   });
 
@@ -232,22 +237,44 @@ describe.each([1.5, 4])('FlapState at reach %s mm', (reach) => {
     expect(r.tornAt![0]).toBeGreaterThan(DISTAL_END);
   });
 
-  it("with a release cut too short, elevating past the reference release's end tears", () => {
-    const { vol, flap, cutBefore } = setup(['intrasulcular', 'crest', 'shortRelease'], reach);
-    const r = sweep(vol, flap, buccalGrid(range(1, 11.5)));
+  it('with a release cut too short, the tissue beyond the reference flap stays until the tip is pushed there, then tears', () => {
+    const { vol, flap, before, cutBefore } = setup(
+      ['intrasulcular', 'crest', 'shortRelease'],
+      reach,
+    );
+    // Tip kept inside the reference flap: no tear, the tissue beyond stays in place.
+    expect(sweep(vol, flap, buccalGrid(range(1, 11.5))).torn).toBe(0);
+    let beyond = 0;
+    for (let idx = 0; idx < before.length; idx++) {
+      if (vol.labels[idx] !== Label.SoftTissue || before[idx]! <= 127.5) continue;
+      if (centre(vol, idx)[0] <= DISTAL_END) continue;
+      expect(flap.isLifted(idx)).toBe(false);
+      expect(vol.density[idx]).toBe(before[idx]);
+      beyond++;
+    }
+    expect(beyond).toBeGreaterThan(1000);
+    // Tip pushed beyond the reference flap's distal extent: tear.
+    const r = sweep(vol, flap, wallTips(DISTAL_END + 1));
     expect(r.torn).toBeGreaterThan(0);
     expect(r.tornAt![0]).toBeGreaterThan(DISTAL_END);
     for (const p of tornAt(vol, flap, cutBefore)) expect(p[0]).toBeGreaterThan(DISTAL_END);
   });
 
-  it("without the intrasulcular cut, lifting at the 37's collar tears", () => {
+  it("without the intrasulcular cut, pressing at the 37's collar tears", () => {
     const { vol, flap } = setup(['crest', 'release'], reach);
-    // Away from the 37: no tear.
-    const far = range(T37.x1 + reach + 0.5, 11.5).reverse();
-    expect(sweep(vol, flap, buccalGrid(far)).torn).toBe(0);
-    const r = sweep(vol, flap, buccalGrid(range(1, 11.5).reverse()));
+    // The buccal flap, the tip kept off the collar: no tear, the attached gingiva stays.
+    expect(sweep(vol, flap, offCollarGrid).torn).toBe(0);
+    const [ci, cj, ck] = vol.worldToVoxel(collar);
+    expect(vol.density[vol.index(ci, cj, ck)]).toBe(255);
+    const r = flap.elevate(vol, collar);
     expect(r.torn).toBeGreaterThan(0);
     expect(touches37(vol, r.tornAt!)).toBe(true);
+  });
+
+  it("with the intrasulcular cut, pressing at the 37's collar tears nothing", () => {
+    const { vol, flap } = setup(['intrasulcular', 'crest', 'release'], reach);
+    expect(sweep(vol, flap, offCollarGrid).torn).toBe(0);
+    expect(flap.elevate(vol, collar).torn).toBe(0);
   });
 
   it('nothing lifts from untouched gingiva without a cut: no seed', () => {
@@ -314,7 +341,7 @@ describe.each([1.5, 4])('FlapState at reach %s mm', (reach) => {
   });
 });
 
-describe('FlapState: a press never crosses a cut (reach 4 mm)', () => {
+describe('FlapState: single presses at reach 4 mm', () => {
   it('one buccal press 2 mm buccal of the crest cut lifts no lingual voxel and tears nothing', () => {
     const { vol, flap } = setup(['intrasulcular', 'crest', 'release'], 4);
     const tip: Vec3 = [9, 5.75, ZC + 2];
@@ -332,18 +359,37 @@ describe('FlapState: a press never crosses a cut (reach 4 mm)', () => {
     }
   });
 
-  it('a press lingual of the crest cut lifts the strip up to stripMm, tears beyond, and not the buccal flap', () => {
-    const { vol, flap, before, cutBefore } = setup(['intrasulcular', 'crest', 'release'], 4);
+  it('without the crest cut, a buccal press whose tip stays buccal tears nothing and leaves the lingual tissue beyond stripMm', () => {
+    const { vol, flap, before } = setup(['intrasulcular', 'release'], 4);
+    const tip: Vec3 = [9, 5.75, ZC + 0.5];
+    const r = flap.elevate(vol, tip);
+    expect(r.lifted).toBeGreaterThan(0);
+    expect(r.torn).toBe(0);
+    let reachedBeyond = 0;
+    for (let idx = 0; idx < before.length; idx++) {
+      if (vol.labels[idx] !== Label.SoftTissue || before[idx]! <= 127.5) continue;
+      const p = centre(vol, idx);
+      if (Math.hypot(p[0] - tip[0], p[1] - tip[1], p[2] - tip[2]) > 4) continue;
+      if (lingualDist(p) <= params.stripMm) continue;
+      expect(flap.isLifted(idx)).toBe(false);
+      expect(vol.density[idx]).toBe(before[idx]);
+      reachedBeyond++;
+    }
+    expect(reachedBeyond).toBeGreaterThan(50);
+  });
+
+  it('a press lingual of the crest cut lifts the strip up to stripMm without a tear, not the buccal flap; pushed beyond stripMm it tears', () => {
+    const { vol, flap, before } = setup(['intrasulcular', 'crest', 'release'], 4);
     const r = flap.elevate(vol, [9, 5.75, ZC - 1]);
     expect(r.lifted).toBeGreaterThan(0);
-    expect(r.torn).toBeGreaterThan(0);
+    expect(r.torn).toBe(0);
     for (const p of liftedAt(vol, flap)) {
       expect(lingualDist(p)).toBeLessThanOrEqual(params.stripMm);
       // Nothing of the buccal flap; only gingiva joined to the strip round the crest's end.
       if (lingualDist(p) <= 0) expect(p[0]).toBeGreaterThan(RELEASE_X);
     }
-    expect(tornAt(vol, flap, cutBefore).some((p) => lingualDist(p) > params.stripMm)).toBe(true);
     let checked = 0;
+    let leftBeyond = 0;
     for (let k = 0; k < NZ; k++)
       for (let j = 0; j < NY; j++)
         for (let i = 0; i < NX; i++) {
@@ -352,11 +398,19 @@ describe('FlapState: a press never crosses a cut (reach 4 mm)', () => {
           if (vol.labels[idx] !== Label.SoftTissue || before[idx]! <= 127.5) continue;
           if (p[0] < 8 || p[0] > 10 || p[1] < BONE_TOP) continue;
           const d = lingualDist(p);
-          if (d <= 0 || d > params.stripMm) continue;
-          expect(flap.isLifted(idx)).toBe(true);
-          checked++;
+          if (d > params.stripMm) {
+            expect(vol.density[idx]).toBe(before[idx]);
+            leftBeyond++;
+          } else if (d > 0) {
+            expect(flap.isLifted(idx)).toBe(true);
+            checked++;
+          }
         }
     expect(checked).toBeGreaterThan(100);
+    expect(leftBeyond).toBeGreaterThan(50);
+    const beyond = flap.elevate(vol, [9, 5.75, ZC - params.stripMm - 0.5]);
+    expect(beyond.torn).toBeGreaterThan(0);
+    expect(lingualDist(beyond.tornAt!)).toBeGreaterThan(params.stripMm);
   });
 });
 
@@ -386,8 +440,8 @@ describe('FlapState strip and drawing (reach 1.5 mm)', () => {
     flap.setReflected(vol, false);
     const [si, sj, sk] = vol.worldToVoxel([10, 5.75, 6]);
     expect(vol.density[vol.index(si, sj, sk)]).toBe(0);
-    // Further lingual: tear.
-    const beyond = sweep(vol, flap, [[10, 5.75, ZC - params.stripMm]]);
+    // Tip pushed further lingual than stripMm: tear.
+    const beyond = sweep(vol, flap, [[10, 5.75, ZC - params.stripMm - 0.5]]);
     expect(beyond.torn).toBeGreaterThan(0);
     expect(lingualDist(beyond.tornAt!)).toBeGreaterThan(params.stripMm);
   });
