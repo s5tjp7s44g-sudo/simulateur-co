@@ -45,7 +45,10 @@ const SMOOTH_PASSES = 2;
 const dist = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /** Shortest release (mm): the crest line stops early rather than leave less. */
 const MIN_RELEASE_MM = 4;
-/** The crest stops where the gingiva climbs faster than this (dy/dx): the ramus border. */
+/**
+ * The crest stops where the bone under the gingiva climbs faster than this (dy/dx): the anterior
+ * border of the ramus. The gingiva may rise sooner (operculum over the 38's crown): not a stop.
+ */
 const CLIMB_SLOPE = 1;
 /** Sideways drift of the release towards the oblique ridge (mm of z per mm of x). */
 const RELEASE_DRIFT = 1;
@@ -136,11 +139,14 @@ export function computeFlapLandmarks(c: FlapContext): FlapLandmarks {
 
   /**
    * Gingiva at (x, z); where the crown comes through (no gingiva in that column), the nearest
-   * gingiva sideways within the crown's half-width, so the line stays on the gingiva.
+   * gingiva sideways within the crown's half-width, so the line stays on the gingiva. At equal
+   * distance the side of `prefer` (the previous point) wins: the line does not jump across the
+   * crown.
    */
-  const surfaceNear = (x: number, z: number, hint: number): [number, number] => {
+  const surfaceNear = (x: number, z: number, hint: number, prefer = z): [number, number] => {
+    const first = prefer < z ? -1 : 1;
     for (let d = 0; d <= c.crownHalfWidth38 + 1e-6; d += h / 2)
-      for (const sgn of d === 0 ? [0] : [1, -1]) {
+      for (const sgn of d === 0 ? [0] : [first, -first]) {
         const y = surfaceY(x, z + sgn * d, hint);
         if (!Number.isNaN(y)) return [y, z + sgn * d];
       }
@@ -189,9 +195,10 @@ export function computeFlapLandmarks(c: FlapContext): FlapLandmarks {
   }
 
   // Crest: from the end of the intrasulcular line, z blended to the centre of the 38 crown over
-  // BLEND_MM, then distally at that z on the gingiva surface. It stops at the distal of the 38
-  // crown, at the start of the anterior border of the ramus (surface climbing faster than
-  // CLIMB_SLOPE), or when it is long enough (the release keeps MIN_RELEASE_MM).
+  // BLEND_MM, then distally at that z on the gingiva surface (never more than the blend's rate
+  // sideways per step). It stops at the distal of the 38 crown, at the anterior border of the
+  // ramus (bone under the gingiva climbing faster than CLIMB_SLOPE), or when it is long enough
+  // (the release keeps MIN_RELEASE_MM).
   // Release: on from there, distally up the anterior border of the ramus, drifting buccally
   // towards the external oblique ridge (most buccal bone point of the face, lifted onto the
   // gingiva), until crest + release is the middle of the published range.
@@ -216,14 +223,30 @@ export function computeFlapLandmarks(c: FlapContext): FlapLandmarks {
   }
   // Heights (the crown coming through moves the point sideways within its half-width).
   let hint = yMargin;
+  let zLast = zStart;
+  // Sideways move per step: at most the blend's own rate (no jump across an exposed crown).
+  const maxDz = Math.max(STEP, (Math.abs(c.axis38Z - zStart) / BLEND_MM) * STEP);
   for (const p of line) {
-    const [y, z] = surfaceNear(p[0], p[2], hint);
+    const zWant = zLast + Math.min(maxDz, Math.max(-maxDz, p[2] - zLast));
+    const [y, z] = surfaceNear(p[0], zWant, hint, zLast);
     if (!Number.isNaN(y)) hint = y;
     p[1] = y;
     p[2] = z;
+    zLast = z;
   }
   if (line.some((p) => Number.isNaN(p[1]))) fail('surface de la gencive absente sur la crête');
   line[0] = [line[0]![0], yMargin, zStart];
+  /** Top of the bone under the gingiva at a line point (y), NaN if none. */
+  const boneTopUnder = (p: Vec3): number => {
+    const i = ii(p[0]);
+    const k = kk(p[2]);
+    if (i < 0 || k < 0 || i >= nx || k >= nz) return NaN;
+    for (let j = Math.min(ny - 1, jj(p[1])); j >= 0; j--) {
+      const l = c.labels[at(i, j, k)];
+      if (l === Label.Cortical || l === Label.Cancellous) return c.origin[1] + j * h;
+    }
+    return NaN;
+  };
   const probe = line.map((p) => [...p] as Vec3);
   smoothY(probe, SMOOTH_PASSES);
   // Where the crest stops: index of its last point.
@@ -233,7 +256,10 @@ export function computeFlapLandmarks(c: FlapContext): FlapLandmarks {
     const a = probe[end] as Vec3;
     const b = probe[end + 1] as Vec3;
     if (b[0] > c.distalX38 + 1e-6) break;
-    if ((b[1] - a[1]) / (b[0] - a[0]) > CLIMB_SLOPE) break;
+    // The gingiva rising over the 38's crown (operculum) is not a stop: only the bone is.
+    // Both at b's z: the climb along x, not the line moving sideways onto the ridge.
+    const rise = boneTopUnder(b) - boneTopUnder([a[0], b[1], b[2]]);
+    if (rise / (b[0] - a[0]) > CLIMB_SLOPE) break;
     if (length(probe.slice(0, end + 2)) > maxCrest) break;
     end++;
   }

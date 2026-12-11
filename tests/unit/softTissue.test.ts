@@ -10,10 +10,11 @@ import { Label } from '../../src/anatomy/labels';
 import { SoftTissue, type SoftTissueParams } from '../../src/app/softTissue';
 import { crestZAt } from '../../src/sim/incision';
 
-// Case A (procedural mandible) on a coarser grid, as in proceduralCase.test.ts.
+// Case A (procedural mandible) at the app's resolution: on a 0.5 mm grid the 0.25 mm-wide blade
+// misses the gingiva beside the steep wall of the operculum.
 const q = structuredClone(params) as unknown as ProceduralParams;
 (q.mandible as Record<string, { value: unknown }>).model = { value: 'procedural' };
-const { info, volume } = generateProceduralCase(q, { spacingMm: 0.5 });
+const { info, volume } = generateProceduralCase(q, { spacingMm: 0.25 });
 const ref = info.landmarks.flap!;
 const P: SoftTissueParams = {
   cut: { halfWidthMm: 0.25, depthMm: params.softTissue.thicknessMm.value + 1 },

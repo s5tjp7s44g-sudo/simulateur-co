@@ -264,6 +264,30 @@ describe('procedural mandible (approach A)', () => {
       }
   });
 
+  it('reference flap: the crest goes on over the gingiva covering the 38 crown (operculum)', () => {
+    // The gingiva rising over the 38's distal crown is not the ramus: the crest stops only where
+    // the bone climbs, at the 38's distal or at the length limit (release >= 4 mm).
+    const f = infoA.landmarks.flap;
+    if (!f) throw new Error('no flap');
+    const d3 = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const len = (pts: Vec3[]) => pts.slice(1).reduce((s, p, i) => s + d3(p, pts[i] as Vec3), 0);
+    const end = f.crest.at(-1) as Vec3;
+    const s = volA.spacing;
+    const i = Math.round((end[0] - volA.origin[0]) / s);
+    const k = Math.round((end[2] - volA.origin[2]) / s);
+    let crownBelow = false;
+    for (let j = Math.round((end[1] - volA.origin[1]) / s); j >= 0; j--) {
+      const l = volA.labelAt(i, j, k);
+      if (l === Label.Enamel38 || l === Label.Dentin38) crownBelow = true;
+    }
+    expect(crownBelow, `crest end ${end}`).toBe(true);
+    expect(end[1]).toBeGreaterThan(30); // up on the operculum, not stopped at its foot
+    // Stopped by the length limit here: crest + release at the target of the range.
+    const target = (P.flap.distalIncisionMm as unknown as { value: [number, number] }).value;
+    expect(len(f.crest) + len(f.release)).toBeCloseTo((target[0] + target[1]) / 2, 0);
+    expect(len(f.release)).toBeGreaterThanOrEqual(4);
+  });
+
   it('flares buccally behind the 37 (Binya, 10/12/2026), lingual face unchanged', () => {
     const y = value('mandible', 'crestY') - 2;
     const surfaces = (x: number) => {
