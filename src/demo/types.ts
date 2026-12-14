@@ -1,10 +1,21 @@
 /** Content of the reference-gesture demo (`content/demo.json`). */
 /**
  * `clear`: the bone in the way out of the crown, still in place, is taken with the ball before
- * the section (Binya, 9/12/2026).
+ * the section (Binya, 9/12/2026). `incise`, `elevate`, `retract` (M3): the flap, before any
+ * drilling — the three reference cuts with the scalpel, the Molt over the flap and the lingual
+ * strip, the retractor placed buccally.
  */
 export type DemoStepKind =
-  'trough' | 'bevel' | 'clear' | 'section' | 'fracture' | 'luxate' | 'extract';
+  | 'incise'
+  | 'elevate'
+  | 'retract'
+  | 'trough'
+  | 'bevel'
+  | 'clear'
+  | 'section'
+  | 'fracture'
+  | 'luxate'
+  | 'extract';
 
 export interface Sourced<T> {
   value: T;
@@ -68,5 +79,7 @@ export interface DemoContent {
     tiltDegPerS: Sourced<number>;
     turnDegPerS: Sourced<number>;
     dwellS: Sourced<number>;
+    /** Hand along a pass of the scalpel or the Molt (mm/s); absent: moveMmPerS. */
+    sweepMmPerS?: Sourced<number>;
   };
 }

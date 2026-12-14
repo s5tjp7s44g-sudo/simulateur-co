@@ -10,7 +10,10 @@ import ui from '../../content/ui.json';
 import type { CaseLandmarks, Vec3 } from '../anatomy/caseFormat';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
 import {
+  elevationPasses,
+  incisionPasses,
   lingualRemainderMm,
+  retractorPoint,
   sectionBridge,
   sectionPasses,
   sectionSlot,
@@ -103,6 +106,12 @@ export interface DemoHost {
   } | null;
   extractions(): { count: number; last: string | null };
   errors(): number;
+  /** Width of the lingual strip the Molt lifts behind the 37 (distalLingualStripMm, mm). */
+  stripMm: number;
+  /** The flap is reflected and held by the retractor, placed buccally. */
+  flapReady(): boolean;
+  /** Raise the flap at once (the reference gesture) unless flapReady(): skipping past it. */
+  ensureFlapRaised(): void;
 }
 
 /** Speeds of the hand in the animation (ergonomics, not clinical). */
@@ -115,6 +124,8 @@ export interface DemoSpeeds {
   turnDegPerS: number;
   /** Time the ball stays at each point of a pass that skims a surface (s; default 0). */
   dwellS?: number;
+  /** Hand along a pass of the scalpel or the Molt (mm/s; default moveMmPerS). */
+  sweepMmPerS?: number;
 }
 
 /** The path functions (injected for the tests). */
@@ -132,6 +143,9 @@ export interface DemoPaths {
   rootExit: typeof rootExit;
   crown: typeof crownBeforeSection;
   contact: typeof crownContactPasses;
+  incision: typeof incisionPasses;
+  elevation: typeof elevationPasses;
+  retractor: typeof retractorPoint;
 }
 export const defaultPaths: DemoPaths = {
   trough: troughPasses,
@@ -147,6 +161,9 @@ export const defaultPaths: DemoPaths = {
   rootExit,
   crown: crownBeforeSection,
   contact: crownContactPasses,
+  incision: incisionPasses,
+  elevation: elevationPasses,
+  retractor: retractorPoint,
 };
 
 export type DemoState = {
@@ -193,7 +210,12 @@ type Action =
   /** The step cannot be finished with the controls: stop there and say why. */
   | { kind: 'stop'; why: string }
   /** Nothing to do: hold the step `seconds`, long enough to read why. */
-  | { kind: 'wait'; seconds: number };
+  | { kind: 'wait'; seconds: number }
+  /** Done if `ok()`; otherwise the step cannot be finished: stop there and say why. */
+  | { kind: 'check'; ok: () => boolean; why: string };
+
+/** The flap's steps (M3): the instrument goes where the hand holds it, nothing stops it. */
+const FLAP_KINDS = new Set<DemoStep['kind']>(['incise', 'elevate', 'retract']);
 
 /** The drawn bur is at a point within this distance (mm). */
 const AT_POINT_MM = 0.25;
@@ -205,6 +227,8 @@ const CHAIN_MM = 4;
 const PROGRESS_MM = 0.02;
 /** The hand travels this far back along the instrument's axis, out of the field (mm). */
 const LIFT_MM = 6;
+/** Scalpel, Molt: lifted just off the gingiva between two passes (mm; ergonomics). */
+const SOFT_LIFT_MM = 3;
 /** Turn of a lever beyond which nothing more breaks or moves (degrees; the App caps it at 90). */
 const MAX_TURN_DEG = 90;
 /** Most distal widenings of the trough when the crown is blocked by bone (Binya, 7/12/2026). */
@@ -317,6 +341,9 @@ export class DemoPlayer {
 
   skipTo(step: number): void {
     this.stepIdx = Math.max(0, Math.min(this.content.steps.length - 1, step));
+    // Past the flap's steps: the flap is raised at once, so that no bur stops on the gingiva.
+    const flapEnd = this.content.steps.reduce((m, s, k) => (FLAP_KINDS.has(s.kind) ? k : m), -1);
+    if (flapEnd >= 0 && this.stepIdx > flapEnd) this.host.ensureFlapRaised();
     this.started = false;
     this.queue = [];
     this.status = 'playing';
@@ -343,6 +370,10 @@ export class DemoPlayer {
         return this.doPull(a, dt);
       case 'stop':
         return this.stall(a.why);
+      case 'check':
+        if (!a.ok()) return this.stall(a.why);
+        this.queue.shift();
+        return this.update(dt);
       case 'wait':
         this.stillS += dt;
         if (this.stillS >= a.seconds) {
@@ -408,7 +439,28 @@ export class DemoPlayer {
       ...(then ? { then } : {}),
     });
     const r = () => h.burRadiusMm() ?? 0;
+    const flap = h.landmarks.flap;
+    const passes = (list: Pass[]): Action[] => list.map((pass): Action => ({ kind: 'pass', pass }));
     switch (s.kind) {
+      // The flap (M3), with the gestures' own instruments: a case without a reference flap has
+      // nothing to cut, lift or hold.
+      case 'incise':
+        this.queue = flap ? [setup(() => passes(this.paths.incision(flap)))] : [];
+        break;
+      case 'elevate':
+        // Planned on the volume as the incision left it.
+        this.queue = flap
+          ? [setup(() => passes(this.paths.elevation(h.vol, flap, h.stripMm)))]
+          : [];
+        break;
+      case 'retract':
+        this.queue = flap
+          ? [
+              setup(() => passes([{ points: [this.paths.retractor(h.vol, flap)] }])),
+              { kind: 'check', ok: () => h.flapReady(), why: ui.demo.whyFlapNotHeld },
+            ]
+          : [];
+        break;
       case 'trough':
         this.queue = [
           setup(() =>
@@ -791,16 +843,17 @@ export class DemoPlayer {
   private travel(t: PathPoint, dt: number): boolean {
     this.target = t;
     const h = this.hand;
+    const lift = FLAP_KINDS.has(this.step.kind) ? SOFT_LIFT_MM : LIFT_MM;
     if (!h) {
       // First appearance: above the point, along its axis.
-      this.hand = { tip: along(t.tip, t.axis, -LIFT_MM), axis: t.axis };
+      this.hand = { tip: along(t.tip, t.axis, -lift), axis: t.axis };
       this.route = [{ tip: t.tip, axis: t.axis }];
     } else if (!this.route.length) {
       const near = len(sub(t.tip, h.tip)) <= AT_POINT_MM && dot(h.axis, t.axis) > 0.9998;
       if (near) return true;
       this.route = [
-        { tip: along(h.tip, h.axis, -LIFT_MM), axis: h.axis },
-        { tip: along(t.tip, t.axis, -LIFT_MM), axis: t.axis },
+        { tip: along(h.tip, h.axis, -lift), axis: h.axis },
+        { tip: along(t.tip, t.axis, -lift), axis: t.axis },
         { tip: t.tip, axis: t.axis },
       ];
     }
@@ -858,6 +911,7 @@ export class DemoPlayer {
       }
       case 'press':
       case 'sweep': {
+        if (FLAP_KINDS.has(this.step.kind)) return this.softSweep(pts, dt);
         // The hand holds the bur at the point; the App lets the drawn bur follow only as fast as
         // it cuts its way there.
         this.target = t;
@@ -900,6 +954,32 @@ export class DemoPlayer {
         return this.idle();
       }
     }
+  }
+
+  /**
+   * Scalpel, Molt, retractor: the hand carries the instrument along the pass, pressed, at the
+   * sweep speed; the App cuts, lifts or places it where the hand is (nothing holds it back).
+   */
+  private softSweep(pts: readonly PathPoint[], dt: number): DemoInputs {
+    let budget = (this.speeds.sweepMmPerS ?? this.speeds.moveMmPerS) * dt;
+    let tip = this.hand?.tip ?? (pts[0] as PathPoint).tip;
+    while (this.idx < pts.length) {
+      const p = (pts[this.idx] as PathPoint).tip;
+      const d = len(sub(p, tip));
+      if (d > budget) {
+        tip = along(tip, sub(p, tip), budget / d);
+        break;
+      }
+      tip = p;
+      budget -= d;
+      this.idx++;
+    }
+    const t = pts[Math.min(this.idx, pts.length - 1)] as PathPoint;
+    this.target = t;
+    this.hand = { tip, axis: t.axis };
+    if (this.idx >= pts.length) this.go('release');
+    else this.phase = 'sweep';
+    return this.held();
   }
 
   private doLever(a: Extract<Action, { kind: 'lever' }>, dt: number): DemoInputs {

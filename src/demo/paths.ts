@@ -6,11 +6,12 @@
  *   (through), its axis the access direction projected into the plane, sweeping across the tooth.
  * Pure functions: they read the volume, never change it.
  */
-import type { CaseLandmarks, Vec3 } from '../anatomy/caseFormat';
+import type { CaseLandmarks, FlapLandmarks, Vec3 } from '../anatomy/caseFormat';
 import type { VoxelVolume } from '../anatomy/VoxelVolume';
 import { Label } from '../anatomy/labels';
 import { burBounds, sdBur, type BurShape, type BurPose } from '../sim/bur';
 import { components, TOOTH38_LABELS, toothBox, toothMask } from '../sim/fragments';
+import { crestZAt, lingualOfCrest } from '../sim/incision';
 
 /** Bur pose: `tip` is the deepest point, `axis` the unit direction of advance (into tissue). */
 export interface PathPoint {
@@ -648,4 +649,271 @@ export function troughPoint(
   const axis = unit(o.accessAxis);
   const centre = add(surf, dir, o.ballRadiusMm + TOOTH_GAP_MM);
   return { tip: add(centre, axis, o.ballRadiusMm), axis };
+}
+
+// --- Flap (M3): scalpel, Molt and retractor ---------------------------------------------------
+
+const DOWN: Vec3 = [0, -1, 0];
+/** Spacing of the points along a scalpel or Molt pass (mm). */
+const SOFT_POINT_MM = 0.5;
+/** Spacing of the Molt's rows (mm). */
+const ROW_MM = 1;
+/**
+ * Ergonomics (not clinical): kept this far inside the reference flap's lines (mm), so that the
+ * Molt never presses on the gingiva beyond them (a tear).
+ */
+const INSIDE_MM = 0.5;
+/**
+ * Ergonomics (not clinical): seen from above, gingiva thicker than this (mm; over the crown) is
+ * worked in two rows, the first SURFACE_MM under its surface, the second against the tooth or
+ * bone, so that the Molt's reach takes it all.
+ */
+const THICK_MM = 3;
+const SURFACE_MM = 1;
+/** The Molt's first row runs this far buccal of the crest cut (mm). */
+const CREST_SIDE_MM = 0.75;
+/** Two rows whose ends are this close (mm) are swept as one, the Molt kept down between them. */
+const LINK_MM = 2.5;
+/**
+ * The Molt held on the buccal side, its handle out towards the cheek and up, its end down and in
+ * under the buccal flap. Over the crest and the strip it is held straight down.
+ */
+const BUCCAL_HOLD: Vec3 = [0, -Math.SQRT1_2, -Math.SQRT1_2];
+
+/** Points every `stepMm` (at most) along the polyline, its own points included. */
+function resample(poly: Vec3[], stepMm: number): Vec3[] {
+  if (!poly.length) return [];
+  const out: Vec3[] = [poly[0]!];
+  for (let n = 1; n < poly.length; n++) {
+    const a = poly[n - 1]!;
+    const b = poly[n]!;
+    const m = Math.max(1, Math.ceil(Math.hypot(...sub(b, a)) / stepMm - 1e-9));
+    for (let s = 1; s < m; s++) out.push(add(a, sub(b, a), s / m));
+    out.push(b);
+  }
+  return out;
+}
+
+/**
+ * Scalpel passes along the three reference polylines (intrasulcular, crest, release), points
+ * every 0.5 mm, the blade's axis straight down into the gingiva (as liftReference cuts).
+ */
+export function incisionPasses(ref: FlapLandmarks): Pass[] {
+  return [ref.intrasulcular, ref.crest, ref.release]
+    .filter((poly) => poly.length >= 2)
+    .map((poly) => ({
+      points: resample(poly, SOFT_POINT_MM).map((tip) => ({ tip, axis: DOWN })),
+    }));
+}
+
+/** The gingiva met first along a line of voxels: its two ends (centres), outer and inner. */
+type GumColumn = { outer: Vec3; inner: Vec3 } | null;
+
+/**
+ * The gingiva met first along `cells` (voxel indices, from outside in) while `keep` holds; null
+ * when the first solid matter met is not gingiva.
+ */
+function gumColumn(
+  vol: VoxelVolume,
+  cells: Iterable<[number, number, number]>,
+  keep: (p: Vec3) => boolean,
+): GumColumn {
+  let outer: Vec3 | null = null;
+  let inner: Vec3 | null = null;
+  for (const [i, j, k] of cells) {
+    if (!vol.inBounds(i, j, k)) continue;
+    const n = vol.index(i, j, k);
+    if ((vol.density[n] as number) <= SOLID) {
+      if (inner) break;
+      continue;
+    }
+    const w = vol.voxelToWorld(i, j, k);
+    if (vol.labels[n] !== Label.SoftTissue || !keep(w)) break;
+    outer ??= w;
+    inner = w;
+  }
+  return outer && inner ? { outer, inner } : null;
+}
+
+/**
+ * The Molt's rows over a line of columns: against the bone or tooth under the gingiva (its inner
+ * end: the Molt lifts the flap off them, from beneath); with `layers`, where the gingiva is
+ * thicker than THICK_MM, first a row near its surface.
+ */
+function moltRows(cols: GumColumn[], layers: boolean): (Vec3 | null)[][] {
+  const inner = cols.map((c) => c?.inner ?? null);
+  if (!layers) return [inner];
+  const thick = cols.map((c) =>
+    c && Math.hypot(...sub(c.outer, c.inner)) > THICK_MM
+      ? add(c.outer, unit(sub(c.inner, c.outer)), SURFACE_MM)
+      : null,
+  );
+  return thick.some((p) => p) ? [thick, inner] : [inner];
+}
+
+/**
+ * Rows (lists of points, null where there is nothing to press) into passes, row after row: each
+ * row split where a point is missing; the next run is the nearest end of a run left in this row
+ * or the next (swept from that end), joined to the last pass when it starts within LINK_MM of
+ * its end (the Molt kept down in between).
+ */
+function sweep(rows: (Vec3 | null)[][], axis: Vec3): Pass[] {
+  const left: { row: number; pts: Vec3[] }[] = [];
+  rows.forEach((row, r) => {
+    let cur: Vec3[] = [];
+    for (const p of [...row, null]) {
+      if (p) cur.push(p);
+      else if (cur.length) {
+        left.push({ row: r, pts: cur });
+        cur = [];
+      }
+    }
+  });
+  const out: Pass[] = [];
+  let end: Vec3 | null = null;
+  while (left.length) {
+    const first = left[0]!.row;
+    let best = 0;
+    let flip = false;
+    let bestD = Infinity;
+    if (end)
+      left.forEach((run, n) => {
+        if (run.row > first + 1) return;
+        const ds = Math.hypot(...sub(run.pts[0]!, end!));
+        const de = Math.hypot(...sub(run.pts[run.pts.length - 1]!, end!));
+        if (Math.min(ds, de) < bestD) {
+          bestD = Math.min(ds, de);
+          best = n;
+          flip = de < ds;
+        }
+      });
+    const run = left.splice(best, 1)[0]!;
+    const pts = (flip ? [...run.pts].reverse() : run.pts).map((tip) => ({ tip, axis }));
+    if (end && bestD <= LINK_MM) out[out.length - 1]!.points.push(...pts);
+    else out.push({ points: pts });
+    end = pts[pts.length - 1]!.tip;
+  }
+  return out;
+}
+
+/** `n` + 1 values from a to b, evenly spaced at most `step` apart. */
+function spaced(a: number, b: number, step: number): number[] {
+  const n = Math.max(1, Math.ceil((b - a) / step - 1e-9));
+  return Array.from({ length: n + 1 }, (_, q) => a + ((b - a) * q) / n);
+}
+
+/**
+ * Molt passes, points every 0.5 mm, from the cuts outwards:
+ * 1. along the crest cut, CREST_SIDE_MM buccal of it, seen from above (over the crown, the
+ *    gingiva between the cut and the buccal bone, which the cheek rows do not see);
+ * 2. the buccal flap seen from the cheek, rows every 1 mm from the top of the crest and release
+ *    cuts down to hingeY, from INSIDE_MM distal of the 37's mesial contact to the flap's distal
+ *    end;
+ * 3. the lingual strip seen from above, rows every 1 mm from the crest cut out to
+ *    stripMm − INSIDE_MM lingually (across the crest alone), distal of the crest's start.
+ * Buccal points stay INSIDE_MM buccal of the reference line (mesially, of the 37's gingival
+ * margin), strip points INSIDE_MM lingual of the crest: the Molt never presses beyond the flap's
+ * edges. Each point is in the gingiva first met, against the bone or tooth (moltRows), read on
+ * the volume as it is when planned (the cuts made). Rows that start where the last one ended are
+ * swept as one (sweep).
+ */
+export function elevationPasses(vol: VoxelVolume, ref: FlapLandmarks, stripMm: number): Pass[] {
+  const h = vol.spacing;
+  const first = ref.crest[0];
+  if (!first) return [];
+  const x0 = first[0];
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const q of [...ref.crest, ...ref.release]) {
+    maxX = Math.max(maxX, q[0]);
+    maxY = Math.max(maxY, q[1]);
+  }
+  const crestOnly: FlapLandmarks = { ...ref, release: [] };
+  let cEnd = -Infinity;
+  let zHi = -Infinity;
+  let zLo = Infinity;
+  for (const q of ref.crest) {
+    cEnd = Math.max(cEnd, q[0]);
+    zHi = Math.max(zHi, q[2]);
+    zLo = Math.min(zLo, q[2]);
+  }
+  /** The column at (x, z), from above down. */
+  const fromAbove = (x: number, z: number, keep: (p: Vec3) => boolean): GumColumn => {
+    const [i, , k] = vol.worldToVoxel([x, 0, z]);
+    function* cells(): Generator<[number, number, number]> {
+      for (let j = vol.ny - 1; j >= 0; j--) yield [i, j, k];
+    }
+    return gumColumn(vol, cells(), keep);
+  };
+  const xs = spaced(x0 + h, cEnd, SOFT_POINT_MM);
+  const buccalOf = (p: Vec3) => lingualOfCrest(ref, p) <= -INSIDE_MM;
+
+  // 1. Along the crest cut, just buccal of it (over the crown, where the cheek rows do not see
+  // the gingiva between the cut and the buccal bone).
+  const crest = resample(ref.crest, SOFT_POINT_MM).filter((q) => q[0] > x0 + h);
+  const beside = crest.map((q, n) => {
+    const a = crest[Math.max(0, n - 1)]!;
+    const b = crest[Math.min(crest.length - 1, n + 1)]!;
+    const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+    // Buccal: right of the mesio-distal direction (+z for a segment heading +x).
+    const k = CREST_SIDE_MM / l;
+    const at: Vec3 = [q[0] - (b[2] - a[2]) * k, 0, q[2] + (b[0] - a[0]) * k];
+    return buccalOf(at) ? fromAbove(at[0], at[2], buccalOf) : null;
+  });
+  const crestRows = moltRows(beside, true);
+
+  // 2. The buccal flap, from the cheek inwards: mesial of the crest, buccal of the 37's gingival
+  // margin; behind it, buccal of the crest and release.
+  const cheekRows: (Vec3 | null)[][] = [];
+  for (let y = Math.floor(maxY / ROW_MM) * ROW_MM; y >= ref.hingeY + ROW_MM / 2; y -= ROW_MM)
+    cheekRows.push(
+      ...moltRows(
+        spaced(ref.mesialX + INSIDE_MM, maxX, SOFT_POINT_MM).map((x) => {
+          const [i, j] = vol.worldToVoxel([x, y, 0]);
+          const keep = (p: Vec3) => (x <= x0 ? p[2] >= crestZAt(ref, x) - INSIDE_MM : buccalOf(p));
+          function* cells(): Generator<[number, number, number]> {
+            for (let k = vol.nz - 1; k >= 0; k--) yield [i, j, k];
+          }
+          return gumColumn(vol, cells(), keep);
+        }),
+        false,
+      ),
+    );
+
+  // 3. Lingual strip: across the crest alone (not the release), z falling from the crest out.
+  const stripRows: (Vec3 | null)[][] = [];
+  for (let z = Math.floor(zHi / ROW_MM) * ROW_MM; z >= zLo - stripMm; z -= ROW_MM)
+    stripRows.push(
+      ...moltRows(
+        xs.map((x) => {
+          const l = lingualOfCrest(crestOnly, [x, 0, z]);
+          return l >= INSIDE_MM && l <= stripMm - INSIDE_MM ? fromAbove(x, z, () => true) : null;
+        }),
+        true,
+      ),
+    );
+  return [...sweep(crestRows, DOWN), ...sweep(cheekRows, BUCCAL_HOLD), ...sweep(stripRows, DOWN)];
+}
+
+/**
+ * Where the retractor goes: buccal, in the middle of the flap mesio-distally, hingeY + 1 mm up,
+ * resting on the bone or tooth under the flap (the first of them met from the cheek, gingiva
+ * passed through), upright (as the App draws it once placed).
+ */
+export function retractorPoint(vol: VoxelVolume, ref: FlapLandmarks): PathPoint {
+  let maxX = -Infinity;
+  for (const q of [...ref.crest, ...ref.release]) maxX = Math.max(maxX, q[0]);
+  const x = (ref.mesialX + maxX) / 2;
+  const y = ref.hingeY + 1;
+  const [i, j] = vol.worldToVoxel([x, y, 0]);
+  let z = crestZAt(ref, x);
+  for (let k = vol.nz - 1; k >= 0; k--) {
+    if (!vol.inBounds(i, j, k)) continue;
+    const n = vol.index(i, j, k);
+    if (HARD.has(vol.labels[n] as number) && (vol.density[n] as number) > SOLID) {
+      z = vol.origin[2] + (k + 1) * vol.spacing;
+      break;
+    }
+  }
+  return { tip: [x, y, z], axis: DOWN };
 }

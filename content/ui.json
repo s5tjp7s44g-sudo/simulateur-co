@@ -32,6 +32,7 @@
     "crownWayNone": "Aucun chemin de sortie de la couronne ne passe sans toucher la 37 : rien n'est fraisé à cette étape.",
     "whyExitBlocked": "la couronne reste bloquée : l'os de son chemin de sortie n'a pas pu être entièrement fraisé",
     "whyRootExitBlocked": "la racine reste bloquée : l'os de son chemin de sortie n'a pas pu être entièrement fraisé",
+    "whyFlapNotHeld": "le lambeau n'est pas tenu écarté : l'écarteur n'est pas posé côté vestibulaire",
     "whyRootBlocked": "la racine reste bloquée : pas de sortie libre de la 37, ou l'os de son chemin n'a pas pu être fraisé"
   },
   "joypad": {

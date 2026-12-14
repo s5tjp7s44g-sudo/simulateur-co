@@ -17,8 +17,14 @@ import { buildWatchMask, crownOnly, WATCH_LINGUAL_TOOTH_FACE } from '../../src/s
 import { applyDrill, speedTable, type DrillParams } from '../../src/sim/drilling';
 import type { BurShape } from '../../src/sim/bur';
 import { components, toothBox, toothMask, tryFracture } from '../../src/sim/fragments';
+import { SoftTissue, type SoftTissueParams } from '../../src/app/softTissue';
+import { incisionGoesLingual, lingualOfCrest } from '../../src/sim/incision';
+import { inLingualNerve } from '../../src/sim/softTissueChecks';
 import {
   crownFrame,
+  elevationPasses,
+  incisionPasses,
+  retractorPoint,
   lingualRemainderMm,
   sectionBridge,
   sectionPasses,
@@ -32,12 +38,18 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 let info: CaseInfo;
 let base: VoxelVolume;
+let baseData: ReturnType<typeof generateProceduralCase>['volume'];
 const fresh = () => {
   const g = generateProceduralCase(params as unknown as ProceduralParams, { spacingMm: 0.25 });
   return new VoxelVolume(g.volume);
 };
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const add3 = (a: Vec3, b: Vec3, k: number): Vec3 => [
+  a[0] + b[0] * k,
+  a[1] + b[1] * k,
+  a[2] + b[2] * k,
+];
 const norm = (a: Vec3): Vec3 => {
   const l = Math.hypot(...a);
   return [a[0] / l, a[1] / l, a[2] / l];
@@ -54,7 +66,12 @@ const centres = (passes: Pass[]) =>
 beforeAll(() => {
   const g = generateProceduralCase(params as unknown as ProceduralParams, { spacingMm: 0.25 });
   info = g.info;
-  base = new VoxelVolume(g.volume);
+  baseData = g.volume;
+  base = new VoxelVolume({
+    ...g.volume,
+    labels: g.volume.labels.slice(),
+    density: g.volume.density.slice(),
+  });
 });
 
 /** Carve the passes as a bur would sweep them (test helper: not the demo's way of cutting). */
@@ -527,5 +544,124 @@ describe('instrument points', () => {
     expect(dot(sub(c, f.centre), f.buccal)).toBeGreaterThan(3);
     expect(dot(sub(c, f.centre), f.axis)).toBeCloseTo(2, 5);
     expect(p!.axis).toEqual(into);
+  });
+});
+
+describe('flap passes (M3)', () => {
+  const P = (): SoftTissueParams => ({
+    cut: { halfWidthMm: 0.25, depthMm: params.softTissue.thicknessMm.value + 1 },
+    reachMm: 4,
+    stripMm: params.flap.distalLingualStripMm.value,
+    envelopeTolMm: tuning.flap.envelopeTolMm.value,
+    incisionTolMm: tuning.flap.incisionTolMm.value,
+    coverFraction: tuning.flap.segmentCoverFraction.value,
+    lingualMarginMm: params.flap.lingualIncisionMarginMm.value,
+  });
+  const copy = () =>
+    new VoxelVolume({
+      ...baseData,
+      labels: baseData.labels.slice(),
+      density: baseData.density.slice(),
+    });
+  /**
+   * The hand along each pass as the demo holds it (≤ 0.25 mm per simulation step), pressed from
+   * its first point to its last, lifted in between: `at(from, to, axis)` at every step.
+   */
+  const sweepPasses = (
+    passes: Pass[],
+    at: (a: Vec3, b: Vec3, axis: Vec3) => void,
+    lift = () => {},
+  ) => {
+    for (const pass of passes) {
+      const pts = pass.points;
+      at(pts[0]!.tip, pts[0]!.tip, pts[0]!.axis);
+      for (let n = 1; n < pts.length; n++) {
+        const a = pts[n - 1]!.tip;
+        const b = pts[n]!.tip;
+        const m = Math.max(1, Math.ceil(Math.hypot(...sub(b, a)) / 0.25));
+        for (let s = 1; s <= m; s++) {
+          const p0 = [0, 1, 2].map((q) => a[q]! + ((b[q]! - a[q]!) * (s - 1)) / m) as Vec3;
+          const p1 = [0, 1, 2].map((q) => a[q]! + ((b[q]! - a[q]!) * s) / m) as Vec3;
+          at(p0, p1, pts[n]!.axis);
+        }
+      }
+      lift();
+    }
+  };
+  const ref = () => info.landmarks.flap!;
+  const incised = () => {
+    const vol = copy();
+    const soft = new SoftTissue(vol, ref(), P());
+    let lingual = false;
+    sweepPasses(incisionPasses(ref()), (a, b, axis) => {
+      lingual = soft.cut(vol, a, b, axis).lingual || lingual;
+    });
+    return { vol, soft, lingual };
+  };
+
+  it('incision: along each reference line, points every 0.5 mm, the blade straight down', () => {
+    const r = ref();
+    const passes = incisionPasses(r);
+    expect(passes).toHaveLength(3);
+    [r.intrasulcular, r.crest, r.release].forEach((line, n) => {
+      const pts = passes[n]!.points;
+      expect(pts[0]!.tip).toEqual(line[0]);
+      expect(pts.at(-1)!.tip).toEqual(line.at(-1));
+      for (let k = 1; k < pts.length; k++)
+        expect(Math.hypot(...sub(pts[k]!.tip, pts[k - 1]!.tip))).toBeLessThanOrEqual(0.5 + 1e-9);
+      // Every point of the reference line is on the pass.
+      for (const q of line)
+        expect(Math.min(...pts.map((p) => Math.hypot(...sub(p.tip, q))))).toBeLessThan(1e-9);
+      for (const p of pts) expect(p.axis).toEqual([0, -1, 0]);
+    });
+  });
+
+  it('incision: cut as the demo sweeps it, all three segments ok, never lingual', () => {
+    const { vol, soft, lingual } = incised();
+    expect(soft.incision(vol)).toEqual({ intrasulcular: 'ok', crest: 'ok', release: 'ok' });
+    expect(lingual).toBe(false);
+    const pts = incisionPasses(ref()).flatMap((p) => p.points.map((q) => q.tip));
+    expect(incisionGoesLingual(pts, ref(), params.flap.lingualIncisionMarginMm.value)).toBe(false);
+  });
+
+  it('elevation: rows over the flap then the strip lift it without a tear, off the lingual nerve', () => {
+    const { vol, soft } = incised();
+    const passes = elevationPasses(vol, ref(), params.flap.distalLingualStripMm.value);
+    expect(passes.length).toBeGreaterThan(1);
+    const tips = passes.flatMap((p) => p.points.map((q) => q.tip));
+    // Rows 1 mm apart, over the buccal flap down to the hinge, then lingual of the crest.
+    expect(Math.min(...tips.map((t) => t[1]))).toBeLessThan(ref().hingeY + 1.5);
+    expect(tips.some((t) => lingualOfCrest(ref(), t) > 1)).toBe(true);
+    expect(inLingualNerve(info.landmarks.lingualNerve, tips)).toBe(false);
+    let torn = 0;
+    sweepPasses(
+      passes,
+      (_a, b) => (torn += soft.elevate(vol, b).torn),
+      () => soft.releaseMolt(vol),
+    );
+    expect(torn).toBe(0);
+    // Close to what the reference gesture lifts (liftReference).
+    const ref2 = copy();
+    const all = new SoftTissue(ref2, ref(), P()).liftReference(ref2);
+    expect(soft.lifted).toBeGreaterThan(0.9 * all.lifted);
+  });
+
+  it('retractor: placed buccally after the elevation, it holds the flap reflected', () => {
+    const { vol, soft } = incised();
+    const passes = elevationPasses(vol, ref(), params.flap.distalLingualStripMm.value);
+    sweepPasses(
+      passes,
+      (_a, b) => soft.elevate(vol, b),
+      () => soft.releaseMolt(vol),
+    );
+    expect(soft.flap.reflected).toBe(false);
+    const at = retractorPoint(vol, ref());
+    expect(at.tip[1]).toBeCloseTo(ref().hingeY + 1, 5);
+    // On the bone under the flap: solid matter just in front of it along its blade.
+    const [i, j, k] = vol.worldToVoxel(add3(at.tip, at.axis, 0.5));
+    expect(vol.density[vol.index(i, j, k)]!).toBeGreaterThan(127.5);
+    expect(soft.placeRetractor(vol, at.tip, at.axis).side).toBe('buccal');
+    expect(soft.flap.reflected).toBe(true);
+    expect(soft.retractor?.underLingual).toBe(false);
   });
 });

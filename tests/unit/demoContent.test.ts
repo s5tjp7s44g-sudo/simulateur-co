@@ -18,6 +18,9 @@ function toolIds(): Set<string> {
 describe('demo content', () => {
   it('lists the steps of the reference gesture in order', () => {
     expect(demo.steps.map((s) => s.id)).toEqual([
+      'flap-incision',
+      'flap-elevation',
+      'flap-retractor',
       'trough-buccal',
       'trough-distal',
       'buccal-bevel',
@@ -34,8 +37,30 @@ describe('demo content', () => {
     ]);
   });
 
+  it('starts with the flap: incision, elevation, retractor (M3)', () => {
+    const [cut, lift, hold] = demo.steps;
+    expect([cut?.kind, lift?.kind, hold?.kind]).toEqual(['incise', 'elevate', 'retract']);
+    expect([cut?.tool, lift?.tool, hold?.tool]).toEqual(['scalpel-15', 'molt', 'minnesota']);
+    for (const s of [cut, lift, hold]) {
+      // French captions: accented words, no English left in them.
+      expect(s?.caption).toMatch(/[éèàç]/);
+      expect(s?.source.trim()).not.toBe('');
+      expect(s?.irrigation).toBe(false);
+    }
+    expect(cut?.source).toContain('Kumar 2014');
+    expect(cut?.source).toContain('question 15');
+    expect(lift?.source).toContain('10/12/2026');
+    expect(lift?.source).toContain('décoller un peu en distal');
+    expect(hold?.source).toContain('Pichler 2001');
+    // The drilling starts after them, as before.
+    expect(demo.steps[3]?.id).toBe('trough-buccal');
+  });
+
   it('sources every clinical value', () => {
-    const sourced: (Sourced<unknown> | undefined)[] = [demo.stallSeconds];
+    const sourced: (Sourced<unknown> | undefined)[] = [
+      demo.stallSeconds,
+      ...Object.values(demo.animation),
+    ];
     for (const s of demo.steps) {
       expect(s.source.trim()).not.toBe('');
       expect(s.title.trim()).not.toBe('');
@@ -75,6 +100,10 @@ describe('demo content', () => {
 
   it('numbers the titles in order', () => {
     demo.steps.forEach((s, k) => expect(s.title.startsWith(`${k + 1}. `)).toBe(true));
+    // The crown's extraction names the step that cleared its way out by its number.
+    const way = demo.steps.indexOf(step('crown-way')) + 1;
+    expect(step('crown-extract').caption).toContain(`à l'étape ${way}`);
+    expect(step('crown-extract').source).toContain(`(étape ${way})`);
   });
 
   it('takes the distal root out first, then the mesial one (question 66)', () => {

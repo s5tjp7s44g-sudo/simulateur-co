@@ -450,16 +450,7 @@ export class App {
       }
       this.fragmentsDirty = true;
     };
-    this.debug.liftFlap = () => {
-      if (!this.soft || !this.vol) return null;
-      // Whatever is in hand is put down first (a Molt held, a retractor being placed).
-      this.markSoftDirty(this.soft.releaseMolt(this.vol));
-      const r = this.soft.liftReference(this.vol);
-      this.markSoftDirty(r.changed);
-      this.retractorWidthDir = this.flapWidthDir();
-      this.updateFlapDebug();
-      return { opened: r.opened, lifted: r.lifted, torn: r.torn };
-    };
+    this.debug.liftFlap = () => this.liftFlap();
     this.debug.pullDir = (dx, dy) =>
       this.pose ? this.pullDirection(this.handleOf(this.pose.axis), dx, dy) : null;
     this.debug.exitTest = (i, dir, ignoreBone = false) => {
@@ -798,6 +789,7 @@ export class App {
       tiltRadPerS: (A.tiltDegPerS.value * Math.PI) / 180,
       turnDegPerS: A.turnDegPerS.value,
       dwellS: A.dwellS.value,
+      ...(A.sweepMmPerS ? { sweepMmPerS: A.sweepMmPerS.value } : {}),
     });
     this.debug.demo = this.demo.state;
     const steps = (demoJson as DemoContent).steps;
@@ -1008,6 +1000,11 @@ export class App {
         };
       },
       errors: () => this.rules.records.length,
+      stripMm: caseJson.flap.distalLingualStripMm.value,
+      flapReady: () => this.flapReady(),
+      ensureFlapRaised: () => {
+        if (!this.flapReady()) this.liftFlap();
+      },
     };
   }
 
@@ -1285,6 +1282,27 @@ export class App {
     return [v[0] / l, v[1] / l, v[2] / l];
   }
 
+  /**
+   * The reference gesture in one go (e2e tests, and the demo skipping past the flap):
+   * incision, full elevation, retractor placed buccally. Null for a case without a flap.
+   */
+  private liftFlap(): { opened: number; lifted: number; torn: number } | null {
+    if (!this.soft || !this.vol) return null;
+    // Whatever is in hand is put down first (a Molt held, a retractor being placed).
+    this.markSoftDirty(this.soft.releaseMolt(this.vol));
+    const r = this.soft.liftReference(this.vol);
+    this.markSoftDirty(r.changed);
+    this.retractorWidthDir = this.flapWidthDir();
+    this.updateFlapDebug();
+    return { opened: r.opened, lifted: r.lifted, torn: r.torn };
+  }
+
+  /** The flap is reflected and held by the retractor placed buccally (or there is no flap). */
+  private flapReady(): boolean {
+    const soft = this.soft;
+    return !soft || (soft.flap.reflected && soft.held);
+  }
+
   /** Mesio-distal direction of the reference flap (the retractor's blade lies along it). */
   private flapWidthDir(): Vec3 | null {
     const ref = this.soft?.ref;
@@ -1332,10 +1350,9 @@ export class App {
       flapTear: false,
     };
     if (tool.role === 'incision') {
-      // Into the tissue along the line of sight: the blade cuts what is seen under it.
-      const into = this.demo
-        ? this.fromCamera(pose.tip)
-        : this.viewRay(this.pointer.x, this.pointer.y).dir;
+      // Into the tissue along the line of sight: the blade cuts what is seen under it. The demo
+      // holds the blade in the volume's frame: it cuts along the blade (incisionPasses).
+      const into = this.demo ? pose.axis : this.viewRay(this.pointer.x, this.pointer.y).dir;
       const r = soft.cut(vol, this.cutFrom ?? pose.tip, pose.tip, into);
       this.cutFrom = pose.tip;
       this.markSoftDirty(r.changed);

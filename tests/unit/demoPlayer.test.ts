@@ -49,7 +49,11 @@ const pass = (...tips: Vec3[]): Pass => ({ points: tips.map((tip) => ({ tip, axi
 /** Fake App: the drawn bur rests on the matter (z = surface) hovering, follows the hand pressed. */
 class FakeHost implements DemoHost {
   vol = null as never;
-  landmarks = { focus: [0, 0, 0], axis38: { point: [0, 0, 0], direction: [0, 0, 1] } } as never;
+  landmarks = {
+    focus: [0, 0, 0],
+    axis38: { point: [0, 0, 0], direction: [0, 0, 1] },
+    flap: { intrasulcular: [], crest: [], release: [], mesialX: 0, hingeY: 0 },
+  } as never;
   accessAxis = AX;
   pressed = false;
   hand: HandPose | null = null;
@@ -94,6 +98,16 @@ class FakeHost implements DemoHost {
     last: this.extractCount ? (this.extractResults[this.extractCount - 1] ?? 'extracted') : null,
   });
   errors = () => 0;
+  stripMm = 6;
+  /** The flap reflected and held by the retractor (the App: retractor placed buccally). */
+  ready = false;
+  /** Calls of ensureFlapRaised (the App lifts the flap at once). */
+  raised = 0;
+  flapReady = () => this.ready;
+  ensureFlapRaised = () => {
+    this.raised++;
+    this.ready = true;
+  };
   /** One simulation step of the App with what the player holds. */
   apply(i: DemoInputs, dt: number): void {
     this.hand = i.pose;
@@ -153,6 +167,95 @@ const paths = (troughs: Pass[]): DemoPaths => ({
   bridge: () => null,
   crown: () => ({ part: {} as never, vol: {} as never }),
   contact: () => [],
+  incision: () => [],
+  elevation: () => [],
+  retractor: () => ({ tip: [0, 0, 1], axis: AX }),
+});
+
+/** The demo's first steps (M3): incision, elevation, retractor; then the drilling. */
+const flapSteps = (): DemoStep[] => [
+  step({ id: 'cut', kind: 'incise', tool: 'scalpel-15', irrigation: false }),
+  step({ id: 'lift', kind: 'elevate', tool: 'molt', irrigation: false }),
+  step({ id: 'hold', kind: 'retract', tool: 'minnesota', irrigation: false }),
+  step({ id: 'a' }),
+  step({ id: 'b' }),
+  step({ id: 'c' }),
+];
+
+describe('demo player: the flap first (M3)', () => {
+  it('skipTo(5) calls ensureFlapRaised', () => {
+    const host = new FakeHost();
+    const p = new DemoPlayer(host, content(flapSteps()), T, paths([]));
+    p.skipTo(5);
+    expect(host.raised).toBe(1);
+  });
+
+  it('skipTo(1) does not', () => {
+    const host = new FakeHost();
+    const p = new DemoPlayer(host, content(flapSteps()), T, paths([]));
+    p.skipTo(1);
+    p.skipTo(2);
+    expect(host.raised).toBe(0);
+  });
+
+  it('retract stops with a why when flapReady stays false', () => {
+    const host = new FakeHost();
+    const p = new DemoPlayer(host, content([flapSteps()[2]!]), T, paths([]));
+    run(host, p, 10, 1 / 60);
+    expect(p.state.status).toBe('stalled');
+    expect(p.state.why).toMatch(/écarteur/);
+  });
+
+  it('retract: one press at the retractor point, done once the flap is held', () => {
+    const host = new FakeHost();
+    const presses: Vec3[] = [];
+    const apply = host.apply.bind(host);
+    host.apply = (i, dt) => {
+      if (i.action && !host.pressed && i.pose) {
+        presses.push(i.pose.tip);
+        host.ready = true;
+      }
+      apply(i, dt);
+    };
+    const ps = { ...paths([]), retractor: () => ({ tip: [4, 0, 1] as Vec3, axis: AX }) };
+    const p = new DemoPlayer(host, content([flapSteps()[2]!]), T, ps);
+    run(host, p, 10, 1 / 60);
+    expect(p.state.status).toBe('done');
+    expect(presses).toEqual([[4, 0, 1]]);
+    expect(host.tools).toEqual(['minnesota']);
+  });
+
+  it('incise and elevate: the blade sweeps each pass pressed, at the sweep speed', () => {
+    const host = new FakeHost();
+    const pts: Vec3[] = Array.from({ length: 21 }, (_, k) => [k * 0.5, 0, 1]);
+    let planned: number | null = null;
+    const ps = {
+      ...paths([]),
+      incision: () => [{ points: pts.map((tip) => ({ tip, axis: AX })) }],
+      elevation: (_v: never, _r: never, strip: number) => {
+        planned = strip;
+        return [{ points: pts.map((tip) => ({ tip, axis: AX })) }];
+      },
+    } as unknown as DemoPaths;
+    const p = new DemoPlayer(host, content(flapSteps().slice(0, 2)), { ...T, sweepMmPerS: 5 }, ps);
+    let prev: Vec3 | null = null;
+    let fastest = 0;
+    let pressedS = 0;
+    for (let t = 0; t < 30 && p.state.status === 'playing'; t += 1 / 60) {
+      const i = p.update(1 / 60);
+      host.apply(i, 1 / 60);
+      if (i.action && i.pose && prev)
+        fastest = Math.max(fastest, Math.hypot(...i.pose.tip.map((v, q) => v - prev![q]!)));
+      if (i.action) pressedS += 1 / 60;
+      prev = i.action && i.pose ? i.pose.tip : null;
+    }
+    expect(p.state.status).toBe('done');
+    expect(host.tools).toEqual(['scalpel-15', 'molt']);
+    expect(planned).toBe(6);
+    // 10 mm at 5 mm/s, twice: the hand never jumps along the pass.
+    expect(fastest).toBeLessThanOrEqual(5 / 60 + 1e-9);
+    expect(pressedS).toBeGreaterThan(3.9);
+  });
 });
 
 describe('demo player', () => {

@@ -711,7 +711,8 @@ test('démo : bouton, légende, commandes', async ({ page, isMobile }) => {
   await demoReady(page);
   const bar = page.locator('#demo-bar');
   await expect(bar).toBeVisible();
-  await expect(page.locator('#demo-title')).toContainText('Gouttière vestibulaire');
+  // The demo starts with the flap (M3): incision, elevation, retractor, then the drilling.
+  await expect(page.locator('#demo-title')).toContainText('Incision');
   await expect(page.locator('#demo-source')).not.toBeEmpty();
   // The demo holds the instrument itself (played as an animation): no joysticks.
   await expect(page.locator('#joypad')).toBeHidden();
@@ -726,9 +727,9 @@ test('démo : bouton, légende, commandes', async ({ page, isMobile }) => {
     .toBe('paused');
   await page.locator('#demo-speed').click();
   await expect(page.locator('#demo-speed')).toHaveAttribute('aria-pressed', 'true');
-  // Last step (0-based 11): « Étape suivante » is disabled, at once (before the replay ends).
+  // Last step (0-based 15): « Étape suivante » is disabled, at once (before the replay ends).
   test.setTimeout(240_000);
-  await page.goto('/?demo=1&step=12');
+  await page.goto('/?demo=1&step=15');
   await expect(page.locator('#demo-next')).toBeDisabled({ timeout: 180_000 });
   await expect(page.locator('#demo-prev')).toBeEnabled();
 });
@@ -783,6 +784,7 @@ type SimRun = {
   removedMm3?: number;
   fragments?: unknown;
   extracted?: number;
+  flap?: { reflected: boolean; retractor: string | null; incision: Record<string, string> };
 };
 const runDemo = async (page: import('@playwright/test').Page, from = 0) => {
   await page.goto(from ? `/?demo=1&step=${from}` : '/?demo=1');
@@ -815,11 +817,15 @@ const runDemo = async (page: import('@playwright/test').Page, from = 0) => {
 test('démo complète : geste de référence sans erreur', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'the demo is checked on the phone, where Binya tests');
   test.setTimeout(300_000);
-  // Steps 1–12 run without drawing (the same simulation, faster), the last one is played.
-  const { d, steps } = await runDemo(page, 12);
+  // Steps 1–15 run without drawing (the same simulation, faster), the last one is played. The
+  // first three raise the flap with the scalpel, the Molt and the retractor (M3).
+  const { d, steps } = await runDemo(page, 15);
   expect(d.demo?.why ?? '').toBe('');
   expect(d.demo?.status).toBe('done');
-  expect(steps.at(-1)).toBe(12);
+  expect(steps.at(-1)).toBe(15);
+  expect(d.flap?.reflected).toBe(true);
+  expect(d.flap?.retractor).toBe('buccal');
+  expect(d.flap?.incision).toEqual({ intrasulcular: 'ok', crest: 'ok', release: 'ok' });
   expect(d.errors).toEqual([]);
   // The crown, then the distal and the mesial roots.
   expect(d.extracted).toBe(3);
@@ -865,6 +871,11 @@ test('démo : clavier et volet des instruments ne changent pas l’instrument de
       return { tool: t.toolId, irrigation: t.irrigation, handpiece: t.handpieceId };
     });
   await expect.poll(async () => (await read()).tool).not.toBeNull();
+  // The demo is held still: its first step (the incision) is short, and the next one changes the
+  // instrument by itself.
+  await page.evaluate(() =>
+    (window as unknown as { simDebug: SimRun }).simDebug.demoControl.speed(0),
+  );
   const before = await read();
   for (const k of ['0', 'i', '2', 'a']) await page.keyboard.press(k);
   await page.locator('#tray [data-tool="none"]').click({ force: true });
