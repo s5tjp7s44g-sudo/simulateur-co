@@ -1081,7 +1081,7 @@ test('M3 : écarteur posé côté lingual → LINGUAL_RETRACTOR', async ({ page,
   expect(s.errors).toEqual(['LINGUAL_RETRACTOR']);
 });
 
-test('M3 : la Zekrya qui coupe la couronne n’est pas bloquée par la gencive linguale le long de sa tige', async ({
+test('M3 : après le décollement, la Zekrya coupe la couronne exposée, sans rappel du lambeau ni erreur', async ({
   page,
   isMobile,
 }) => {
@@ -1230,6 +1230,8 @@ test('M3 : à la souris, le décolleur balayé du collet de la 37 vers le distal
       if (z !== null && (await reaches([x, yTop - dy, z]))) rows.push([x, yTop - dy, z]);
     }
   expect(rows.length).toBeGreaterThan(20);
+  // Over the 37 too (mesial of the crest's start): the envelope up to the 37's buccal face (C2).
+  expect(rows.filter((p) => p[0] < ref.crest[0]![0]).length).toBeGreaterThan(0);
   await drag(page, rows, 60);
   const s = await flapState(page);
   expect(s.lifted).toBeGreaterThan(0);

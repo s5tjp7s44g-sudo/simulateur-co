@@ -88,6 +88,19 @@ describe('gingivaAtTip', () => {
     expect(idx).toBeGreaterThanOrEqual(0);
     expect(vol.labels[idx]).toBe(Label.SoftTissue);
   });
+  it('only the tip counts: gingiva along the shank does not stop the bur', () => {
+    // A bur stood upright with its tip in the bone, 1.5 mm under the gingiva layer: its shank
+    // crosses the gingiva (y 5 to 6.5), its tip's ball (1.15 mm) does not reach it.
+    const vol = makeVolume();
+    const tip: Vec3 = [5, 3.5, 8];
+    for (const u of [1.75, 2.25, 2.75]) {
+      const [i, j, k] = vol.worldToVoxel([tip[0], tip[1] + u, tip[2]]);
+      expect(vol.labels[vol.index(i, j, k)]).toBe(Label.SoftTissue);
+    }
+    expect(gingivaAtTip(vol, tip, 1.15)).toBe(-1);
+    // The same bur with its tip in the gingiva is stopped.
+    expect(gingivaAtTip(vol, [5, 5.75, 8], 1.15)).toBeGreaterThanOrEqual(0);
+  });
   it('returns -1 over bone uncovered by the flap', () => {
     const vol = makeVolume();
     for (let n = 0; n < vol.labels.length; n++)
