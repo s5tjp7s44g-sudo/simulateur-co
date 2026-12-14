@@ -104,7 +104,7 @@ describe('SoftTissue on case A', () => {
     return (p[0] - c[0]) * u[0] + (p[1] - c[1]) * u[1] + (p[2] - c[2]) * u[2] >= 0;
   };
 
-  it("liftReference uncovers the whole 38 crown (crest to its distal, strip to its lingual)", () => {
+  it('liftReference uncovers the whole 38 crown (crest to its distal, strip to its lingual)', () => {
     // Controller ruling, 11/12/2026: no column whose top solid voxel is gingiva over the 38's
     // crown, anywhere on the crown. Binya: « On peut décoller un peu en lingual aussi ».
     const { vol, soft } = fresh();
@@ -122,6 +122,50 @@ describe('SoftTissue on case A', () => {
           }
       }
     expect(covered.length, JSON.stringify(covered.slice(0, 5))).toBe(0);
+  });
+
+  it('after the lift, a line of sight to the exposed crown stops on it, not on cuts in mid-air', () => {
+    // The cut mask keeps the cuts made in gingiva since lifted: those voxels float above the
+    // crown with nothing solid next to them and are not an incision to rest on any more.
+    const { vol, soft } = fresh();
+    soft.liftReference(vol);
+    const firstSolid = (o: Vec3, d: Vec3, max: number): number => {
+      for (let t = 0; t <= max; t += vol.spacing / 2) {
+        const [i, j, k] = vol.worldToVoxel([o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t]);
+        if (vol.inBounds(i, j, k) && vol.density[vol.index(i, j, k)]! > 127.5) return t;
+      }
+      return Infinity;
+    };
+    const early: string[] = [];
+    let aimed = 0;
+    for (const raw of [
+      [0, -1, 0],
+      [-0.3, -0.8, 0.5],
+    ] as Vec3[]) {
+      const n = Math.hypot(...raw);
+      const d: Vec3 = [raw[0] / n, raw[1] / n, raw[2] / n];
+      for (let x = 15.5; x <= 25; x += 0.5)
+        for (let z = 12; z <= 24; z += 0.5) {
+          // Top solid voxel of the column, if it is the 38's crown.
+          const [i, , k] = vol.worldToVoxel([x, 0, z]);
+          let j = vol.ny - 1;
+          while (j >= 0 && vol.density[vol.index(i, j, k)]! <= 127.5) j--;
+          if (j < 0 || !crown38(vol, i, j, k)) continue;
+          const top = vol.voxelToWorld(i, j, k);
+          const o: Vec3 = [top[0] - d[0] * 20, top[1] - d[1] * 20, top[2] - d[2] * 20];
+          const hit = firstSolid(o, d, 25);
+          if (hit === Infinity) continue;
+          aimed++;
+          const onCut = soft.incisionOnRay(vol, o, d, hit);
+          if (!onCut) continue;
+          const t = (onCut[0] - o[0]) * d[0] + (onCut[1] - o[1]) * d[1] + (onCut[2] - o[2]) * d[2];
+          // A cut against a solid surface may stop the ray a voxel short along an oblique ray.
+          if (hit - t > 1)
+            early.push(`${onCut.map((v) => v.toFixed(2))} (${(hit - t).toFixed(1)})`);
+        }
+    }
+    expect(aimed).toBeGreaterThan(100);
+    expect(early, `${early.length} rays stopped early`).toEqual([]);
   });
 
   it('the lingual strip lies along the crest only, not lingual of the release', () => {

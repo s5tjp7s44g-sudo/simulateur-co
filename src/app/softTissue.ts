@@ -18,6 +18,15 @@ import {
 } from '../sim/incision';
 import { gingivaAtTip, retractorIsLingual } from '../sim/softTissueChecks';
 
+const N6 = [
+  [1, 0, 0],
+  [-1, 0, 0],
+  [0, 1, 0],
+  [0, -1, 0],
+  [0, 0, 1],
+  [0, 0, -1],
+] as const;
+
 const SOLID = 127.5;
 const DOWN: Vec3 = [0, -1, 0];
 /** How far the retractor's edge is pressed into the tissue it rests on (non-clinical). */
@@ -77,14 +86,24 @@ export class SoftTissue {
   /**
    * Where a line of sight (origin, unit dir) first meets an incision, up to maxDist, or null.
    * An incision is a closed line in the tissue, not a gap: an instrument on the gingiva stays
-   * on it rather than dropping to the bottom of the slit the cut left in the volume.
+   * on it rather than dropping to the bottom of the slit the cut left in the volume. Only a cut
+   * voxel with solid tissue 6-adjacent to it counts: the cuts in gingiva since lifted float in
+   * mid-air (above the exposed crown) and are no longer a slit in anything.
    */
   incisionOnRay(vol: VoxelVolume, origin: Vec3, dir: Vec3, maxDist: number): Vec3 | null {
     const step = vol.spacing * 0.5;
+    const solidNext = (i: number, j: number, k: number): boolean => {
+      for (const [di, dj, dk] of N6) {
+        const [a, b, c] = [i + di, j + dj, k + dk];
+        if (vol.inBounds(a, b, c) && vol.density[vol.index(a, b, c)]! > SOLID) return true;
+      }
+      return false;
+    };
     for (let t = 0; t <= maxDist; t += step) {
       const p: Vec3 = [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t];
       const [i, j, k] = vol.worldToVoxel(p);
-      if (vol.inBounds(i, j, k) && this.flap.cut[vol.index(i, j, k)]) return p;
+      if (vol.inBounds(i, j, k) && this.flap.cut[vol.index(i, j, k)] && solidNext(i, j, k))
+        return p;
     }
     return null;
   }
