@@ -408,6 +408,10 @@
       "value": 6,
       "source": "Binya, 11/12/2026 : « On peut décoller un peu en lingual aussi » ; largeur jusqu'au contour lingual de la couronne de la 38 — à valider (mesurée sur le cas A en travers de la ligne de crête, qui va jusqu'en distal de la 38 : 5,3 mm, + 0,5 mm de tolérance, arrondie au 0,5 mm supérieur ; le cas B, de réserve, n'est pas utilisé). La bandelette longe la crête seulement, pas la décharge"
     },
+    "ridgeTraitPast38Mm": {
+      "value": 8,
+      "source": "Binya 14/12/2026 : lambeau prolongé en distal le long de la ligne oblique externe jusqu'au bout de la zone fraisée ; mesuré sur le cas procédural (+0,5 mm) ; longueur totale à valider. Distance en x au-delà du contour distal de la 38 : 7,5 mm mesurés (le plus court trait pour lequel, après le geste de référence, aucun point des passes de gouttière, d'abaissement de la corticale et de section de la couronne ne touche de gencive), + 0,5 mm. Cas A seulement ; le cas B garde la décharge le long de la branche montante"
+    },
     "hingeBandMm": {
       "value": 1,
       "source": "non clinique"

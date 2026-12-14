@@ -21,6 +21,12 @@ import { TOOTH38_LABELS } from './fragments';
 
 export const WATCH_LINGUAL_CORTEX = 1;
 export const WATCH_LINGUAL_TOOTH_FACE = 2;
+/**
+ * Bone lingual of the 38's bucco-lingual middle (z below `lingualOfZ`, the z of its long axis):
+ * the drilling does not touch it (Binya, 14/12/2026: « On n'est même pas censé toucher l'os
+ * lingual lors du fraisage »). Counted by the demo, not a rule of free play.
+ */
+export const WATCH_LINGUAL_BONE = 4;
 
 const SOLID = 127.5;
 const isExterior = (l: number) => l === Label.Air || l === Label.SoftTissue;
@@ -37,15 +43,25 @@ export function crownOnly(l: CaseLandmarks): (p: Vec3) => boolean {
   return (p) => ((p[0] - c[0]) * a[0] + (p[1] - c[1]) * a[1] + (p[2] - c[2]) * a[2]) / n >= -0.5;
 }
 
-/** `toothFaceWhere`: where the lingual face of the 38 is watched (default: everywhere). */
+/**
+ * `toothFaceWhere`: where the lingual face of the 38 is watched (default: everywhere).
+ * `lingualOfZ`: bone with z below it gets WATCH_LINGUAL_BONE (none without it).
+ */
 export function buildWatchMask(
   vol: VoxelVolume,
   maxAngleDeg = 60,
   toothFaceWhere?: (p: Vec3) => boolean,
+  lingualOfZ?: number,
 ): Uint8Array {
   const watch = new Uint8Array(vol.labels.length);
   const { nx, ny, nz } = vol;
   const stride = nx * ny;
+  if (lingualOfZ !== undefined)
+    for (let k = 0; k < nz && vol.origin[2] + k * vol.spacing < lingualOfZ; k++)
+      for (let n = k * stride; n < (k + 1) * stride; n++) {
+        const l = vol.labels[n];
+        if (l === Label.Cortical || l === Label.Cancellous) watch[n] = WATCH_LINGUAL_BONE;
+      }
   // Entry depth (k) of each column: -1 = nothing to watch there.
   const cortexK = new Int32Array(nx * ny).fill(-1);
   const toothK = new Int32Array(nx * ny).fill(-1);

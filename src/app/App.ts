@@ -57,7 +57,7 @@ import {
   type SimEvents,
 } from '../sim/events';
 import { fragments, toothBox, tryFracture } from '../sim/fragments';
-import { buildWatchMask, crownOnly } from '../sim/lingualMasks';
+import { buildWatchMask, crownOnly, WATCH_LINGUAL_BONE } from '../sim/lingualMasks';
 import { luxate, type LuxatedPart } from '../sim/luxation';
 import {
   exitPath,
@@ -97,6 +97,11 @@ export interface AppDebug {
   removedMm3?: number;
   /** Of it, bone and tooth 38 (mm³; demo diagnosis). */
   removedBoneMm3?: number;
+  /**
+   * Drill steps that took matter from bone lingual of the 38's middle (WATCH_LINGUAL_BONE): the
+   * demo touches none (Binya, 14/12/2026). A count for the tests, not a rule of free play.
+   */
+  lingualBoneSteps?: number;
   removedToothMm3?: number;
   errors?: ErrorRecord[];
   reminders?: ReminderEvent[];
@@ -713,7 +718,13 @@ export class App {
       this.debug.camera = this.cam;
 
       // Lingual watch masks and the 38's box, from the intact case (M2a).
-      this.drillParams.watch = buildWatchMask(vol, 60, crownOnly(info.landmarks));
+      this.drillParams.watch = buildWatchMask(
+        vol,
+        60,
+        crownOnly(info.landmarks),
+        info.landmarks.axis38.point[2],
+      );
+      this.debug.lingualBoneSteps = 0;
       this.tooth = toothBox(vol);
       this.minFragmentVoxels = Math.max(
         1,
@@ -1959,6 +1970,8 @@ export class App {
     this.removedBone += bone;
     this.removedTooth += tooth;
     this.debug.removedBoneMm3 = this.removedBone;
+    if (r.watchHits & WATCH_LINGUAL_BONE)
+      this.debug.lingualBoneSteps = (this.debug.lingualBoneSteps ?? 0) + 1;
     this.debug.removedToothMm3 = this.removedTooth;
     this.cutting = total > 0;
     if (this.joyOn) this.joypad.setCutting(this.cutting);

@@ -225,8 +225,23 @@ describe('procedural mandible (approach A)', () => {
           }
       return false;
     };
+    // Case A's distal trait (Binya, 14/12/2026) crosses the top of the ramus, which the volume
+    // cuts off bare: there it lies on the bone, at the top of the volume.
+    const bareTop = (p: Vec3): boolean => {
+      const [i, j, k] = volA.worldToVoxel([
+        p[0],
+        volA.origin[1] + (volA.ny - 1) * volA.spacing,
+        p[2],
+      ]);
+      const l = volA.labelAt(i, j, k);
+      return (
+        p[1] >= volA.origin[1] + (volA.ny - 1.5) * volA.spacing &&
+        (l === Label.Cortical || l === Label.Cancellous)
+      );
+    };
     for (const line of [f.intrasulcular, f.crest, f.release])
-      for (const p of line) expect(near(p), `point ${p}`).toBe(true);
+      for (const p of line)
+        expect(near(p) || (line === f.release && bareTop(p)), `point ${p}`).toBe(true);
     const flapP = P as unknown as { flap: Record<string, { value: number }> };
     expect(f.hingeY).toBeCloseTo(
       value('mandible', 'crestY') -

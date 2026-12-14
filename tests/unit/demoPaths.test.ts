@@ -297,7 +297,7 @@ describe('trough', () => {
     expect(Math.min(...heights)).toBeLessThan(0.5);
   });
 
-  it('ends distally at the middle of the distal face', () => {
+  it('ends distally just buccal of the middle of the distal face, never past it', () => {
     const l = info.landmarks;
     const f = crownFrame(l);
     const passes = troughPasses(base, l, {
@@ -310,7 +310,10 @@ describe('trough', () => {
       const last = p.points[p.points.length - 1]!;
       const c = sub(sub(last.tip, last.axis.map((v) => v * BALL_R) as Vec3), f.centre);
       const ang = Math.atan2(dot(c, f.buccal), dot(c, f.distal));
-      expect(Math.abs(ang)).toBeLessThan((10 * Math.PI) / 180);
+      // At the middle of the distal face, the ball never past it: it stops where it would reach
+      // the lingual side (Binya, 14/12/2026: no lingual bone touched), just buccal of the middle.
+      expect(ang).toBeGreaterThan(0);
+      expect(ang).toBeLessThan((15 * Math.PI) / 180);
     }
   });
 });

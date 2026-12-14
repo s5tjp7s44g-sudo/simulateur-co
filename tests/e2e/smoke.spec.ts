@@ -785,6 +785,8 @@ type SimRun = {
   fragments?: unknown;
   extracted?: number;
   flap?: { reflected: boolean; retractor: string | null; incision: Record<string, string> };
+  lingualBoneSteps?: number;
+  reminders?: { id: string }[];
 };
 const runDemo = async (page: import('@playwright/test').Page, from = 0) => {
   await page.goto(from ? `/?demo=1&step=${from}` : '/?demo=1');
@@ -827,6 +829,13 @@ test('démo complète : geste de référence sans erreur', async ({ page, isMobi
   expect(d.flap?.retractor).toBe('buccal');
   expect(d.flap?.incision).toEqual({ intrasulcular: 'ok', crest: 'ok', release: 'ok' });
   expect(d.errors).toEqual([]);
+  // No bone lingual of the 38's middle touched (Binya, 14/12/2026).
+  expect(d.lingualBoneSteps).toBe(0);
+  // The reflected flap uncovers all the bone drilled: no bur stopped on the gingiva.
+  const gum = (d.reminders ?? [])
+    .map((r) => r.id)
+    .filter((id) => id === 'LIFT_FLAP_FIRST' || id === 'PLACE_RETRACTOR');
+  expect(gum).toEqual([]);
   // The crown, then the distal and the mesial roots.
   expect(d.extracted).toBe(3);
   expect(d.fragments).toBe(0);
@@ -1143,11 +1152,30 @@ const pointerFor = (page: import('@playwright/test').Page, p: Xyz) =>
     (p) => (window as unknown as { simDebug: SimPointer }).simDebug.pointerForTip(p),
     p,
   );
-/** Pressed at the first point, dragged through the others (the mouse's own gesture), released. */
-const drag = async (page: import('@playwright/test').Page, pts: Xyz[], pauseMs = 40) => {
+/**
+ * Pressed at the first point, dragged through the others (the mouse's own gesture), released.
+ * With `maxOffMm`, an aim the instrument cannot be brought to from this view (it would rest more
+ * than that away, on what is seen in front of or beside it) is passed over, as a hand would.
+ */
+const drag = async (
+  page: import('@playwright/test').Page,
+  pts: Xyz[],
+  pauseMs = 40,
+  maxOffMm = Infinity,
+) => {
   let first = true;
   for (const p of pts) {
     const [x, y] = await pointerFor(page, p);
+    if (Number.isFinite(maxOffMm)) {
+      const h = await page.evaluate(
+        ([x, y]) =>
+          (
+            window as unknown as { simDebug: { hoverAt: (x: number, y: number) => Xyz | null } }
+          ).simDebug.hoverAt(x!, y!),
+        [x, y],
+      );
+      if (!h || Math.hypot(h[0] - p[0], h[1] - p[1], h[2] - p[2]) > maxOffMm) continue;
+    }
     await page.mouse.move(x, y, { steps: 2 });
     if (first) {
       await page.waitForTimeout(150);
@@ -1159,10 +1187,16 @@ const drag = async (page: import('@playwright/test').Page, pts: Xyz[], pauseMs =
   await page.mouse.up();
   await page.waitForTimeout(150);
 };
-/** The scalpel (shortcut B) drawn by the mouse along the three reference polylines. */
+/**
+ * The scalpel (shortcut B) drawn by the mouse along the three reference polylines. On case A the
+ * distal trait leaves the crest's end up the steep lingual-facing slope of the ramus top (z 19 to
+ * 20) to reach the oblique ridge: the default view does not show that slope, the blade would rest
+ * on the lingual slope beyond it or on the ridge's top in front; those aims (over 1.5 mm off) are
+ * passed over.
+ */
 const traceReference = async (page: import('@playwright/test').Page, ref: FlapRef) => {
   await page.keyboard.press('b');
-  for (const poly of [ref.intrasulcular, ref.crest, ref.release]) await drag(page, poly);
+  for (const poly of [ref.intrasulcular, ref.crest, ref.release]) await drag(page, poly, 40, 1.5);
 };
 
 test('M3 : à la souris, l’incision tracée le long des lignes de référence est juste et complète', async ({
@@ -1170,7 +1204,8 @@ test('M3 : à la souris, l’incision tracée le long des lignes de référence 
   isMobile,
 }) => {
   test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
-  test.setTimeout(120_000);
+  // About 120 aims along the three lines (the distal trait runs 8 mm past the 38): 2-3 min.
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
@@ -1192,8 +1227,9 @@ test('M3 : à la souris, le décolleur balayé du collet de la 37 vers le distal
   isMobile,
 }) => {
   test.skip(isMobile, 'Le geste est vérifié à la souris sur ordinateur.');
-  // The crest runs to the 38's distal (x 25 on case A): about 3.5 min of sweeping.
-  test.setTimeout(300_000);
+  // The incision traced (2-3 min), then the crest swept to the 38's distal (x 25 on case A):
+  // about 3.5 min of sweeping.
+  test.setTimeout(420_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');

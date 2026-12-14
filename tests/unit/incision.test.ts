@@ -140,6 +140,27 @@ describe('evaluateIncision', () => {
     expect(evaluateIncision(vol, cut, ref, 0.5, 0.8).release).toBe('ok');
   });
 
+  it('does not grade a sample with no gingiva within the tolerance: nothing to cut there', () => {
+    // Case A (Binya, 14/12/2026): the distal trait crosses the top of the ramus, which the
+    // volume cuts off bare. Here the release's distal half runs over bare bone.
+    const vol = makeVolume();
+    const [i0, , k0] = vol.worldToVoxel([17, 0, 10]);
+    for (let k = k0; k < NZ; k++)
+      for (let j = Math.round(BONE_TOP / H); j < NY; j++)
+        for (let i = i0 - 4; i <= i0 + 4; i++) {
+          const n = vol.index(i, j, k);
+          if (vol.labels[n] === Label.SoftTissue) vol.labels[n] = Label.Cortical;
+        }
+    const cut: CutMask = new Uint8Array(vol.density.length);
+    stroke(vol, cut, ref.intrasulcular);
+    stroke(vol, cut, ref.crest);
+    stroke(vol, cut, ref.release);
+    expect(evaluateIncision(vol, cut, ref, 0.5, 0.8).release).toBe('ok');
+    // Uncut, the gingiva that is there still counts: missing.
+    const cut2: CutMask = new Uint8Array(vol.density.length);
+    expect(evaluateIncision(vol, cut2, ref, 0.5, 0.8).release).toBe('missing');
+  });
+
   it('cuts in several strokes and in any order give the same evaluation', () => {
     const volA = makeVolume();
     const volB = makeVolume();

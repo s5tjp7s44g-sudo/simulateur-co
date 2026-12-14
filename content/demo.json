@@ -31,8 +31,8 @@
       "id": "flap-incision",
       "kind": "incise",
       "title": "1. Incision",
-      "caption": "Bistouri lame 15, trois traits jusqu'à l'os : intrasulculaire au collet vestibulaire de la 37, sur la crête jusqu'en distal de la 38, puis décharge le long de la branche montante, côté vestibulaire. Jamais vers le lingual.",
-      "source": "Binya 10/12/2026 (question 15) : intrasulculaire vestibulaire, crête derrière la 37, décharge le long de la branche montante ; jamais vers le lingual : Kumar 2014 (doi:10.4103/0976-237X.132308) ; crête jusqu'en distal de la 38 : à valider par Binya",
+      "caption": "Bistouri lame 15, trois traits jusqu'à l'os : intrasulculaire au collet vestibulaire de la 37, sur la crête jusqu'en distal de la 38, puis en distal le long de la ligne oblique externe, côté vestibulaire. Jamais vers le lingual.",
+      "source": "Binya 10/12/2026 (question 15) : intrasulculaire vestibulaire, crête derrière la 37 ; jamais vers le lingual : Kumar 2014 (doi:10.4103/0976-237X.132308) ; Binya 14/12/2026 : en distal le long de la ligne oblique externe, longueur à valider",
       "tool": "scalpel-15",
       "irrigation": false,
       "view": "access"

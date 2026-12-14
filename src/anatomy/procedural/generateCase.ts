@@ -788,6 +788,8 @@ export function generateProceduralCase(
     hingeBandMm: num(FL, 'hingeBandMm'),
     softThicknessMm: softT,
     distalIncisionMm: (([lo, hi]) => (lo + hi) / 2)(arr<[number, number]>(FL, 'distalIncisionMm')),
+    // Case A only (Binya, 14/12/2026); case B (atlas, reserve) keeps the release up the ramus.
+    ...(useAtlas ? {} : { ridgeTraitPast38Mm: num(FL, 'ridgeTraitPast38Mm') }),
   });
 
   const info: CaseInfo = {

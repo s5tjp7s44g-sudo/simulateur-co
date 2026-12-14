@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import params from '../../content/case-procedural.json';
 import {
   generateProceduralCase,
@@ -9,6 +9,10 @@ import { VoxelVolume } from '../../src/anatomy/VoxelVolume';
 import { Label } from '../../src/anatomy/labels';
 import { SoftTissue, type SoftTissueParams } from '../../src/app/softTissue';
 import { crestZAt, lingualOfCrest } from '../../src/sim/incision';
+
+// The reference gesture cuts and lifts the whole flap (distal trait along the oblique ridge,
+// Binya 14/12/2026): 2-3 s alone, more beside the other suites.
+vi.setConfig({ testTimeout: 30_000 });
 
 // Case A (procedural mandible) at the app's resolution: on a 0.5 mm grid the 0.25 mm-wide blade
 // misses the gingiva beside the steep wall of the operculum.

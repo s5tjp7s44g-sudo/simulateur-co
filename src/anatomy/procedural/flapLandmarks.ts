@@ -33,6 +33,12 @@ export interface FlapContext {
    * Not a clamp: the crest goes to the 38's distal (controller ruling, 11/12/2026).
    */
   distalIncisionMm: number;
+  /**
+   * Case A (Binya, 14/12/2026, « lambeau plus distal »): the distal trait follows the external
+   * oblique ridge distally, to this far past the 38's distal contour (x, mm), instead of the
+   * release up the ramus. Absent: the release up the ramus (case B).
+   */
+  ridgeTraitPast38Mm?: number;
 }
 
 const STEP = 0.25;
@@ -56,6 +62,13 @@ const CLIMB_SLOPE = 1;
 const CLIMB_BASE_MM = 1;
 /** Sideways drift of the release towards the oblique ridge (mm of z per mm of x). */
 const RELEASE_DRIFT = 1;
+/**
+ * Ridge trait (case A): it first goes on along the crest this far past the crest's end (mm; non
+ * clinique), over the gingiva just distal of the 38's crown, then turns buccally.
+ */
+const SHOULDER_MM = 1.5;
+/** Ridge trait: buccal drift from the crest's line to the ridge (mm of z per mm of x; non clinique). */
+const RIDGE_DRIFT = 3;
 
 /**
  * Reference flap (Binya, question 15; Kumar 2014): polylines on the outer gingiva surface,
@@ -292,6 +305,21 @@ export function computeFlapLandmarks(c: FlapContext): FlapLandmarks {
   smoothY(line, SMOOTH_PASSES);
   // Points every RESAMPLE_MM along the line (3D), so that no step is a stair-step.
   const crest = resample(line.slice(0, end + 1), Infinity);
+  if (c.ridgeTraitPast38Mm !== undefined) {
+    const trait = ridgeTrait(
+      c,
+      crest[crest.length - 1] as Vec3,
+      c.distalX38 + c.ridgeTraitPast38Mm,
+    );
+    smoothY(trait, SMOOTH_PASSES);
+    return {
+      intrasulcular,
+      crest,
+      release: resample(trait, Infinity),
+      mesialX: c.mesialX37,
+      hingeY: c.crestY - c.extentBelowCrestMm + c.hingeBandMm,
+    };
+  }
   const crestLen = length(crest);
   const wanted = Math.max(MIN_RELEASE_MM, c.distalIncisionMm - crestLen) + 1e-3;
   let release = resample(line.slice(end), wanted);
@@ -311,4 +339,68 @@ export function computeFlapLandmarks(c: FlapContext): FlapLandmarks {
     mesialX: c.mesialX37,
     hingeY: c.crestY - c.extentBelowCrestMm + c.hingeBandMm,
   };
+}
+
+/**
+ * Case A's distal trait (Binya, 14/12/2026: « lambeau plus distal », along the external oblique
+ * ridge to the end of the drilled field), from the crest's end to x = `xEnd`:
+ * - on along the crest's line (its z) for SHOULDER_MM, over the gingiva just distal of the crown;
+ * - then buccally (RIDGE_DRIFT) to the ridge's line, and distally along it.
+ * The flap is what lies buccal of the line seen from above (FlapState), and the buccal face of
+ * the ramus is near vertical, bulging at the oblique ridge: the ridge's line is the most lingual
+ * point of the buccal bone surface above the hinge, one voxel out, so that the whole buccal face
+ * (over the ridge and below it, down to the hinge) is flap. It is on the top of the ramus, which
+ * the volume cuts off: where there is no gingiva there, nothing is cut. Never lingual of the
+ * crest's end (z never decreases).
+ * y: the top of the matter (gingiva or bone) at (x, z), at most the top of the volume.
+ */
+function ridgeTrait(c: FlapContext, start: Vec3, xEnd: number): Vec3[] {
+  const [nx, ny, nz] = c.dims;
+  const h = c.spacing;
+  const at = (i: number, j: number, k: number): number => i + nx * (j + ny * k);
+  const ii = (x: number): number => Math.round((x - c.origin[0]) / h);
+  const kk = (z: number): number => Math.round((z - c.origin[2]) / h);
+  const hingeJ = Math.ceil((c.crestY - c.extentBelowCrestMm + c.hingeBandMm - c.origin[1]) / h);
+  const solid = (n: number): boolean => (c.density[n] as number) > 127.5;
+  const isBone = (n: number): boolean =>
+    (c.labels[n] === Label.Cortical || c.labels[n] === Label.Cancellous) && solid(n);
+  /** Most lingual z of the buccal bone surface above the hinge at x, one voxel out (mm). */
+  const ridgeZ = (x: number): number => {
+    const i = Math.min(nx - 1, Math.max(0, ii(x)));
+    let m = Infinity;
+    for (let j = Math.max(0, hingeJ); j < ny; j++)
+      for (let k = nz - 1; k >= 0; k--) {
+        const n = at(i, j, k);
+        if (c.labels[n] === Label.Air) continue;
+        if (isBone(n)) {
+          m = Math.min(m, k + 1);
+          break;
+        }
+      }
+    return Number.isFinite(m) ? c.origin[2] + m * h : NaN;
+  };
+  /** Top of the matter at (x, z), half a voxel up (at most the volume's top). */
+  const topY = (x: number, z: number): number => {
+    const i = Math.min(nx - 1, Math.max(0, ii(x)));
+    const k = Math.min(nz - 1, Math.max(0, kk(z)));
+    for (let j = ny - 1; j >= 0; j--) {
+      const n = at(i, j, k);
+      if (c.labels[n] !== Label.Air && solid(n)) return c.origin[1] + (j + 0.5) * h;
+    }
+    return NaN;
+  };
+  const out: Vec3[] = [start];
+  let z = start[2];
+  for (let x = start[0] + STEP; x <= xEnd + 1e-6; x += STEP) {
+    if (x - start[0] > SHOULDER_MM + 1e-6) {
+      const zr = ridgeZ(x);
+      if (!Number.isNaN(zr)) z = Math.max(z, Math.min(zr, z + RIDGE_DRIFT * STEP));
+    }
+    const y = topY(x, z);
+    if (Number.isNaN(y)) break;
+    out.push([x, y, z]);
+  }
+  if (out.length < 2)
+    throw new Error('Lambeau de référence introuvable : trait le long de la ligne oblique vide');
+  return out;
 }

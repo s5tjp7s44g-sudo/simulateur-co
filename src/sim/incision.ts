@@ -164,7 +164,32 @@ export function covered(vol: VoxelVolume, cut: CutMask, p: Vec3, tolMm: number):
   return false;
 }
 
-/** Samples each reference polyline every 0.5 mm; a sample is covered when a cut voxel lies within tolMm. */
+/** Gingiva (cut, lifted or in place) lies within tolMm of p: there is something to cut there. */
+function gingivaNear(vol: VoxelVolume, p: Vec3, tolMm: number): boolean {
+  const s = vol.spacing;
+  const o = vol.origin;
+  const r = Math.ceil(tolMm / s);
+  const ci = Math.round((p[0] - o[0]) / s);
+  const cj = Math.round((p[1] - o[1]) / s);
+  const ck = Math.round((p[2] - o[2]) / s);
+  const tol2 = tolMm * tolMm;
+  for (let k = Math.max(0, ck - r); k <= Math.min(vol.nz - 1, ck + r); k++)
+    for (let j = Math.max(0, cj - r); j <= Math.min(vol.ny - 1, cj + r); j++)
+      for (let i = Math.max(0, ci - r); i <= Math.min(vol.nx - 1, ci + r); i++) {
+        if (vol.labels[vol.index(i, j, k)] !== Label.SoftTissue) continue;
+        const dx = o[0] + i * s - p[0];
+        const dy = o[1] + j * s - p[1];
+        const dz = o[2] + k * s - p[2];
+        if (dx * dx + dy * dy + dz * dz <= tol2) return true;
+      }
+  return false;
+}
+
+/**
+ * Samples each reference polyline every 0.5 mm; a sample is covered when a cut voxel lies within
+ * tolMm. A sample with no gingiva within tolMm is not graded: there is nothing to cut (case A's
+ * distal trait crosses the top of the ramus, which the volume cuts off bare; Binya, 14/12/2026).
+ */
 export function evaluateIncision(
   vol: VoxelVolume,
   cut: CutMask,
@@ -173,8 +198,10 @@ export function evaluateIncision(
   coverFraction: number,
 ): Record<SegmentId, SegmentStatus> {
   const grade = (poly: Vec3[]): SegmentStatus => {
-    const samples = resample(poly, SAMPLE_STEP_MM);
-    if (samples.length === 0) return 'missing';
+    const all = resample(poly, SAMPLE_STEP_MM);
+    if (all.length === 0) return 'missing';
+    const samples = all.filter((p) => gingivaNear(vol, p, tolMm));
+    if (samples.length === 0) return 'ok';
     let n = 0;
     for (const p of samples) if (covered(vol, cut, p, tolMm)) n++;
     const f = n / samples.length;

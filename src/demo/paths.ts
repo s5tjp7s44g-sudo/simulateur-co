@@ -101,6 +101,47 @@ function isTooth38(vol: VoxelVolume, p: Vec3): boolean {
   );
 }
 
+/**
+ * The bur at `pose` would cut bone, or reach soft tissue, lingual of the 38's bucco-lingual middle
+ * (z below `zMid`): the drilling does not touch the lingual side (Binya, 14/12/2026: « On n'est
+ * même pas censé toucher l'os lingual lors du fraisage »; 7/12/2026: the trough stops at the
+ * middle of the distal face, the lingual nerve passes lingually). The tooth itself does not count.
+ */
+export function reachesLingual(
+  vol: VoxelVolume,
+  shape: BurShape,
+  pose: BurPose,
+  zMid: number,
+): boolean {
+  const h = vol.spacing;
+  const [ox, oy, oz] = vol.origin;
+  // Soft tissue as the App stops the bur on it: within its radius of the tip, too.
+  const r2 = shape.radius * shape.radius;
+  const b = burBounds(shape, pose, shape.radius + h);
+  if (b.min[2] >= zMid) return false;
+  const i0 = Math.max(0, Math.floor((b.min[0] - ox) / h));
+  const j0 = Math.max(0, Math.floor((b.min[1] - oy) / h));
+  const k0 = Math.max(0, Math.floor((b.min[2] - oz) / h));
+  const i1 = Math.min(vol.nx - 1, Math.ceil((b.max[0] - ox) / h));
+  const j1 = Math.min(vol.ny - 1, Math.ceil((b.max[1] - oy) / h));
+  const k1 = Math.min(vol.nz - 1, Math.ceil((zMid - oz) / h) - 1, Math.ceil((b.max[2] - oz) / h));
+  for (let k = k0; k <= k1; k++)
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const n = vol.index(i, j, k);
+        const l = vol.labels[n];
+        if (l !== Label.Cortical && l !== Label.Cancellous && l !== Label.SoftTissue) continue;
+        if ((vol.density[n] as number) <= SOLID) continue;
+        const x = ox + i * h;
+        const y = oy + j * h;
+        const z = oz + k * h;
+        if (sdBur(shape, pose, x, y, z) <= 0) return true;
+        const d2 = (x - pose.tip[0]) ** 2 + (y - pose.tip[1]) ** 2 + (z - pose.tip[2]) ** 2;
+        if (l === Label.SoftTissue && d2 <= r2) return true;
+      }
+  return false;
+}
+
 /** Smallest signed distance from the bur surface to solid voxels with one of `labels`. */
 export function clearance(
   vol: VoxelVolume,
@@ -317,6 +358,7 @@ export function troughPasses(
       if (clearance(vol, ball, back, [Label.Tooth37], CLEAR_37) < CLEAR_37 + 0.25) return null;
     }
     if (o.reachable && !o.reachable(pose)) return null;
+    if (reachesLingual(vol, ball, pose, l.axis38.point[2])) return null;
     return pose;
   };
   // A ball kept deep down needs the gutter above it for its shank: bottom-up, a direction in the
@@ -433,6 +475,13 @@ export function sectionPasses(
           if (sp) end = Math.min(end, sp[1] - o.lingualMarginMm);
         }
       const pose = (t: number): BurPose => ({ tip: add(from, along, t), axis: along });
+      // Never the lingual side's bone or soft tissue (the tooth is cut through, not them).
+      if (o.plane === 'crown')
+        for (let t = entry; t <= end; t += STEP)
+          if (reachesLingual(vol, shape, pose(t), l.axis38.point[2])) {
+            end = t - STEP;
+            break;
+          }
       while (
         end > entry &&
         clearance(vol, shape, pose(end), [Label.Canal], CLEAR_CANAL) < CLEAR_CANAL

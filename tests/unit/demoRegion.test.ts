@@ -25,6 +25,13 @@ import {
   regionPasses,
 } from '../../src/demo/region';
 import { headStop } from '../../src/tools/instrumentPose';
+import { SoftTissue } from '../../src/app/softTissue';
+import {
+  buildWatchMask,
+  crownOnly,
+  WATCH_LINGUAL_BONE,
+  WATCH_LINGUAL_CORTEX,
+} from '../../src/sim/lingualMasks';
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 
@@ -161,6 +168,92 @@ describe('lowering the buccal cortex for the head of the contra-angle', () => {
     });
     expect(short).toBeLessThanOrEqual(0.5);
     expect(count(vol, Label.Tooth37)).toBe(t37);
+  });
+});
+
+// Controller ruling, 14/12/2026: the reflected flap uncovers the bone the demo drills; the release
+// is lengthened for it (content/case-procedural.json `flap.distalReleaseMm`), not the drilling.
+describe('the reference flap uncovers the bone the demo drills (M3)', () => {
+  it('after the reference gesture, no point of the trough, bevel or crown section plans meets gingiva, and no lingual bone is cut', () => {
+    const vol = fresh();
+    const l = info.landmarks;
+    // Lingual bone (Binya, 14/12/2026: « On n'est même pas censé toucher l'os lingual lors du
+    // fraisage »): lingual of the 38's bucco-lingual middle, or the lingual cortex the app watches.
+    const watch = buildWatchMask(vol, 60, crownOnly(l), l.axis38.point[2]);
+    const lingual = (n: number) => (watch[n]! & (WATCH_LINGUAL_BONE | WATCH_LINGUAL_CORTEX)) !== 0;
+    const solidLingual = () => {
+      let n = 0;
+      for (let i = 0; i < vol.labels.length; i++)
+        if (lingual(i) && (vol.density[i] as number) > 127.5) n++;
+      return n;
+    };
+    const lingual0 = solidLingual();
+    expect(lingual0).toBeGreaterThan(1000);
+    const soft = new SoftTissue(vol, l.flap!, {
+      cut: { halfWidthMm: 0.25, depthMm: params.softTissue.thicknessMm.value + 1 },
+      reachMm: 4,
+      stripMm: params.flap.distalLingualStripMm.value,
+      envelopeTolMm: tuning.flap.envelopeTolMm.value,
+      incisionTolMm: tuning.flap.incisionTolMm.value,
+      coverFraction: tuning.flap.segmentCoverFraction.value,
+      lingualMarginMm: params.flap.lingualIncisionMarginMm.value,
+    });
+    expect(soft.liftReference(vol).torn).toBe(0);
+    expect(soft.incision(vol)).toEqual({ intrasulcular: 'ok', crest: 'ok', release: 'ok' });
+    const blocked: string[] = [];
+    // The app's own check: gingiva at the bur's tip, within its radius.
+    const check = (passes: Pass[], radiusMm: number, what: string) => {
+      for (const p of passes)
+        for (const q of p.points)
+          if (soft.blockedAt(vol, q.tip, radiusMm))
+            blocked.push(`${what} ${q.tip.map((v) => v.toFixed(2)).join(', ')}`);
+    };
+    // As the demo goes: the trough (buccal, then distal), the bevel for the head of the
+    // contra-angle, then the crown section, each planned on the bone the one before left.
+    for (const arc of ['buccal', 'distal'] as const) {
+      const passes = troughPasses(vol, l, {
+        arc,
+        ballRadiusMm: BALL_R,
+        passDepthMm: 1,
+        accessAxis: into,
+        reachable: reach(vol, ballGeo),
+      });
+      check(passes, BALL_R, `trough-${arc}`);
+      carve(vol, passes, BALL);
+    }
+    const sect = {
+      plane: 'crown' as const,
+      burRadiusMm: 0.8,
+      accessAxis: into,
+      lingualMarginMm: 1,
+    };
+    const full = sectionPasses(vol, l, sect);
+    const ends = full[full.length - 1]!.points;
+    const along = ends[0]!.axis;
+    const region = headRegion(vol, ends, {
+      reachMm: 11,
+      radiusMm: 5.25,
+      backMm: BACK,
+      frontMm: 1.5,
+    });
+    const bevel = regionPasses(
+      vol,
+      bevelForBall(vol, region, {
+        ballRadiusMm: BALL_R,
+        passDepthMm: 1,
+        axis: along,
+        head: { reachMm: 10, radiusMm: 5, backMm: BACK, frontMm: 1 },
+      }),
+      { ballRadiusMm: BALL_R, passDepthMm: 1, axis: along },
+    );
+    expect(bevel.length).toBeGreaterThan(0);
+    check(bevel, BALL_R, 'bevel');
+    carve(vol, bevel, BALL);
+    const section = sectionPasses(vol, l, { ...sect, reachable: reach(vol, zekrya) });
+    check(section, 0.8, 'section');
+    carve(vol, section, { kind: 'fissure', radius: 0.8, length: 6 });
+    expect(blocked.slice(0, 10)).toEqual([]);
+    expect(lingual0 - solidLingual()).toBe(0);
   });
 });
 
