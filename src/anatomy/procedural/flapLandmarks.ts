@@ -365,7 +365,7 @@ function ridgeTrait(c: FlapContext, start: Vec3, xEnd: number): Vec3[] {
   const isBone = (n: number): boolean =>
     (c.labels[n] === Label.Cortical || c.labels[n] === Label.Cancellous) && solid(n);
   /** Most lingual z of the buccal bone surface above the hinge at x, one voxel out (mm). */
-  const ridgeZ = (x: number): number => {
+  const buccalFaceZ = (x: number): number => {
     const i = Math.min(nx - 1, Math.max(0, ii(x)));
     let m = Infinity;
     for (let j = Math.max(0, hingeJ); j < ny; j++)
@@ -393,7 +393,7 @@ function ridgeTrait(c: FlapContext, start: Vec3, xEnd: number): Vec3[] {
   let z = start[2];
   for (let x = start[0] + STEP; x <= xEnd + 1e-6; x += STEP) {
     if (x - start[0] > SHOULDER_MM + 1e-6) {
-      const zr = ridgeZ(x);
+      const zr = buccalFaceZ(x);
       if (!Number.isNaN(zr)) z = Math.max(z, Math.min(zr, z + RIDGE_DRIFT * STEP));
     }
     const y = topY(x, z);

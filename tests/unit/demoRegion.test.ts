@@ -171,8 +171,9 @@ describe('lowering the buccal cortex for the head of the contra-angle', () => {
   });
 });
 
-// Controller ruling, 14/12/2026: the reflected flap uncovers the bone the demo drills; the release
-// is lengthened for it (content/case-procedural.json `flap.distalReleaseMm`), not the drilling.
+// Binya, 14/12/2026: the reflected flap uncovers the bone the demo drills; the distal trait runs
+// on along the buccal side (content/case-procedural.json `flap.ridgeTraitPast38Mm`), and the
+// drilling never cuts lingual bone.
 describe('the reference flap uncovers the bone the demo drills (M3)', () => {
   it('after the reference gesture, no point of the trough, bevel or crown section plans meets gingiva, and no lingual bone is cut', () => {
     const vol = fresh();

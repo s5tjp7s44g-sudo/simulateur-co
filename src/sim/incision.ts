@@ -188,7 +188,8 @@ function gingivaNear(vol: VoxelVolume, p: Vec3, tolMm: number): boolean {
 /**
  * Samples each reference polyline every 0.5 mm; a sample is covered when a cut voxel lies within
  * tolMm. A sample with no gingiva within tolMm is not graded: there is nothing to cut (case A's
- * distal trait crosses the top of the ramus, which the volume cuts off bare; Binya, 14/12/2026).
+ * distal trait crosses the top of the ramus, which the volume cuts off bare). This is a
+ * simulator choice (controller ruling, 14/12/2026), not a clinical one.
  */
 export function evaluateIncision(
   vol: VoxelVolume,

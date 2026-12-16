@@ -203,6 +203,22 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 - **Question principale : l'approche B est-elle plus réaliste que l'approche A ?** On garde l'une ou l'autre comme cas par défaut ; l'autre reste disponible.
 - **Réponse de Binya (10/12/2026)** : « On part sur A ». L'approche A reste le cas par défaut ; les valeurs à valider ci-dessus ne concernent que l'essai B, qui reste dans le code (cas `atlas`) sans être utilisé.
 
+## Lambeau et incision (M3, partie 1) : à valider (14/12/2026)
+
+77\. **Longueur de l'incision** : sur le cas A, après ta décision du 14/12 (« lambeau plus distal »), l'incision fait 36,3 mm : intrasulculaire de la 37, puis 21,6 mm sur la crête jusqu'en distal de la 38, puis 14,7 mm côté vestibulaire jusqu'à 8 mm au-delà de la 38. Kumar 2014 donne 15 à 19 mm pour l'incision distale. Les 5,5 derniers millimètres passent sur le sommet de la branche montante, coupé à nu par le volume. Ce lambeau te paraît-il réaliste pour une 38 mésio-angulée, ou faut-il fraiser moins en distal ?
+
+78\. **Incision qui part en lingual** : le simulateur signale l'erreur quand le trait s'écarte de plus de **2 mm** en lingual de la ligne de crête et de la décharge. Ce seuil te convient-il, ou préfères-tu un angle (spécification §6) ?
+
+79\. **Bande linguale** : 6 mm en lingual de la crête, jusqu'au contour lingual de la couronne de la 38 (mesuré sur le cas A). Largeur à valider.
+
+80\. **Os lingual en pratique libre** : la démo ne touche plus l'os lingual. En pratique libre, seule la perforation de la corticale linguale est une erreur. Faut-il aussi signaler tout contact de la fraise avec l'os lingual (en lingual du milieu de la 38) ? Avec quelle gravité ?
+
+81\. **Trait oublié** : si on oublie un trait et qu'on décolle en restant dans le lambeau, le simulateur ne déchire rien ; il affiche le rappel « incision incomplète ». La déchirure (erreur mineure) n'arrive que si la pointe appuie au-delà d'un bord non incisé. Est-ce la bonne conduite ?
+
+82\. **Dimensions des instruments à valider** (`content/tools.json`) : largeur de coupe du bistouri lame 15 (0,5 mm, ordre de grandeur de la spécification) ; hauteur de la lame de l'écarteur de Minnesota (25 mm, non trouvée au catalogue).
+
+83\. **Coude du trait distal** : sur le cas A, après la crête, le trait va d'abord 1,5 mm droit vers le distal avant de partir côté vestibulaire (réglage du simulateur, dans le code). Ce coude te paraît-il correct ?
+
 ## Reste de la liste §14 (pas encore utilisé)
 
 14. Convention angulaire de Winter (§4.2).
