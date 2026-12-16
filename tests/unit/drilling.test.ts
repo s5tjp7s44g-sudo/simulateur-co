@@ -4,6 +4,7 @@ import { Label } from '../../src/anatomy/labels';
 import {
   applyDrill,
   chunksAffected,
+  drillToward,
   extractBox,
   speedTable,
   type DrillParams,
@@ -142,5 +143,65 @@ describe('raycastVolume', () => {
   it('ignores soft tissue', () => {
     const vol = slab(40, 0.25, 6, Label.SoftTissue);
     expect(raycastVolume(vol, [5, 50, 5], [0, -1, 0])).toBeNull();
+  });
+});
+
+describe('drilling towards the hand (smooth moves while cutting)', () => {
+  const surface: Vec3 = [5, 5, 5];
+  const pushed: Vec3 = [5, 4.5, 5]; // the hand is 0.5 mm into the matter
+  const total = (r: { removedMm3: Float64Array }) => r.removedMm3.reduce((a, b) => a + b, 0);
+
+  it('cuts the matter the hand pushes the bur into faster than the bur at rest', () => {
+    const a = slab(40, 0.25, 5, Label.Cancellous);
+    const b = slab(40, 0.25, 5, Label.Cancellous);
+    let rest = 0;
+    let toward = 0;
+    for (let i = 0; i < 6; i++) {
+      rest += total(applyDrill(a, ball, { tip: surface, axis: down }, 1 / 60, 1, params));
+      toward += total(
+        drillToward(
+          b,
+          ball,
+          { tip: surface, axis: down },
+          { tip: pushed, axis: down },
+          0.25,
+          1 / 60,
+          1,
+          params,
+        ),
+      );
+    }
+    expect(toward).toBeGreaterThan(1.5 * rest);
+  });
+
+  it('is the plain drill when the hand is where the bur is', () => {
+    const a = slab(40, 0.25, 5, Label.Cancellous);
+    const b = slab(40, 0.25, 5, Label.Cancellous);
+    const pose = { tip: surface, axis: down };
+    const r1 = applyDrill(a, ball, pose, 1 / 60, 1, params);
+    const r2 = drillToward(b, ball, pose, pose, 0.25, 1 / 60, 1, params);
+    expect(total(r2)).toBeCloseTo(total(r1), 9);
+    expect(r2.minDist37).toBe(r1.minDist37);
+  });
+
+  it('never cuts the 37 or the canal more because the hand pushes', () => {
+    for (const label of [Label.Tooth37, Label.Canal]) {
+      const a = slab(40, 0.25, 5, label);
+      const b = slab(40, 0.25, 5, label);
+      const r1 = applyDrill(a, ball, { tip: surface, axis: down }, 1 / 60, 1, params);
+      const r2 = drillToward(
+        b,
+        ball,
+        { tip: surface, axis: down },
+        { tip: pushed, axis: down },
+        0.25,
+        1 / 60,
+        1,
+        params,
+      );
+      expect(total(r2)).toBeCloseTo(total(r1), 9);
+      expect(r2.minDist37).toBe(r1.minDist37);
+      expect(r2.minDistCanal).toBe(r1.minDistCanal);
+    }
   });
 });

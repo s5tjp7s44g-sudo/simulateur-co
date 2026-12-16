@@ -26,7 +26,8 @@ export const RenderGroup = {
 export type RenderGroupId = (typeof RenderGroup)[keyof typeof RenderGroup];
 
 export const RENDER_GROUP_LABELS: Record<RenderGroupId, readonly number[]> = {
-  [RenderGroup.Bone]: [Label.Cortical, Label.Cancellous],
+  // The periodontal ligament layer is drawn with the bone: no visible gap around the roots.
+  [RenderGroup.Bone]: [Label.Cortical, Label.Cancellous, Label.Pdl38],
   [RenderGroup.Tooth38]: [Label.Enamel38, Label.Dentin38, Label.Pulp38],
   [RenderGroup.Tooth37]: [Label.Tooth37],
   [RenderGroup.Canal]: [Label.Canal],

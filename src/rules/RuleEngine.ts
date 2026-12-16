@@ -1,11 +1,15 @@
 /**
- * Error rules (Spec §9). M1 covers IAN_CONTACT, ADJACENT_TOOTH, NO_IRRIGATION.
+ * Error rules (Spec §9). M1 covers IAN_CONTACT, ADJACENT_TOOTH, NO_IRRIGATION; M2a adds
+ * LINGUAL_PLATE_PERFORATION and LINGUAL_SECTION_THROUGH (lingual watch masks).
+ * (IAN_COMPRESSION is not checked: removed by Binya.)
  * (AIR_TURBINE is not checked: the air turbine is not offered, Binya's choice.)
  * Texts and severities come from content/errors.json; thresholds from content/tuning.json.
  * An error is recorded once per "episode": the condition must be absent for `cooldown`
  * seconds before the same error can be recorded again.
  */
-import type { DrillStepEvent, ErrorRecord } from '../sim/events';
+import type { ContactStepEvent, DrillStepEvent, ErrorRecord } from '../sim/events';
+import type { Vec3 } from '../anatomy/caseFormat';
+import { WATCH_LINGUAL_CORTEX, WATCH_LINGUAL_TOOTH_FACE } from '../sim/lingualMasks';
 
 export interface ErrorDef {
   id: string;
@@ -53,6 +57,16 @@ export class RuleEngine {
       this.lastDryT = e.t;
     }
     this.check('NO_IRRIGATION', dry && this.dryDrillingSeconds >= this.p.noIrrigationSeconds, e);
+    this.check('LINGUAL_PLATE_PERFORATION', (e.watchHits & WATCH_LINGUAL_CORTEX) !== 0, e);
+    this.check('LINGUAL_SECTION_THROUGH', (e.watchHits & WATCH_LINGUAL_TOOTH_FACE) !== 0, e);
+  }
+
+  /** Soft-tissue contact of a flap tool (M3). */
+  onContactStep(e: ContactStepEvent): void {
+    this.check('LINGUAL_NERVE', e.lingualNerve, e);
+    this.check('LINGUAL_INCISION', e.lingualIncision, e);
+    this.check('LINGUAL_RETRACTOR', e.lingualRetractor, e);
+    this.check('FLAP_TEAR', e.flapTear, e);
   }
 
   /** Time passes without drilling: lets episodes end. */
@@ -62,7 +76,7 @@ export class RuleEngine {
     }
   }
 
-  private check(id: string, condition: boolean, e: DrillStepEvent): void {
+  private check(id: string, condition: boolean, e: { t: number; position: Vec3 }): void {
     const def = this.defs.get(id);
     if (!def || !def.active) return;
     if (!condition) {

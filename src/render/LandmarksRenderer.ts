@@ -4,7 +4,7 @@ import { LINGUAL_NERVE_COLOR } from './palette';
 
 const v3 = (p: Vec3) => new THREE.Vector3(p[0], p[1], p[2]);
 
-/** Debug/teaching landmarks: lingual nerve spline, tooth axes, occlusal plane. */
+/** Teaching landmarks: lingual nerve, tooth axes, lingual crest, proposed section planes. */
 export function buildLandmarks(l: CaseLandmarks): THREE.Group {
   const g = new THREE.Group();
   g.name = 'landmarks';
@@ -41,5 +41,49 @@ export function buildLandmarks(l: CaseLandmarks): THREE.Group {
   );
   crest.renderOrder = 5;
   g.add(crest);
+
+  // Proposed section plane (M2a, to be validated by Binya): through the cervical line of the 38,
+  // perpendicular to its long axis (crown above, roots below).
+  const plane = new THREE.Mesh(
+    new THREE.CircleGeometry(6.5, 48),
+    new THREE.MeshBasicMaterial({
+      color: 0xd070ff,
+      transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  plane.name = 'section-plane';
+  plane.position.copy(v3(l.axis38.point));
+  plane.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v3(l.axis38.direction));
+  plane.renderOrder = 5;
+  g.add(plane);
+
+  // Proposed plane between the roots (Binya, question 50: crown first, then the roots are
+  // separated from each other): along the roots, bucco-lingual.
+  const rs = l.rootSectionPlane;
+  if (rs) {
+    const split = new THREE.Mesh(
+      new THREE.PlaneGeometry(rs.sizeMm[0], rs.sizeMm[1]),
+      new THREE.MeshBasicMaterial({
+        color: 0xff9f40,
+        transparent: true,
+        opacity: 0.35,
+        side: THREE.DoubleSide,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    split.name = 'root-section-plane';
+    const n = v3(rs.normal).normalize();
+    const across = new THREE.Vector3(0, 0, 1); // bucco-lingual
+    const along = new THREE.Vector3().crossVectors(across, n).normalize();
+    split.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, across, n));
+    split.position.copy(v3(rs.point));
+    split.renderOrder = 5;
+    g.add(split);
+  }
   return g;
 }

@@ -68,6 +68,11 @@ export class ConstrainedCamera {
     this.distance = this.home.distance;
   }
 
+  /** Look at the target from the direction `dir` (camera side), as far as the access cone allows. */
+  look(dir: Vec3): void {
+    this.dir = clampToCone(norm(dir), this.limits.accessAxis, this.limits.accessConeRad);
+  }
+
   position(): Vec3 {
     return [
       this.target[0] + this.dir[0] * this.distance,
@@ -121,6 +126,13 @@ export class ConstrainedCamera {
       Math.max(h[1] - L, Math.min(h[1] + L, t[1])),
       Math.max(h[2] - L, Math.min(h[2] + L, t[2])),
     ];
+  }
+
+  /** Centre the view on `p`, as far as the pan limit allows. */
+  centre(p: Vec3): void {
+    const h = this.home.target;
+    const L = this.limits.panLimit;
+    this.target = [0, 1, 2].map((q) => Math.max(h[q]! - L, Math.min(h[q]! + L, p[q]!))) as Vec3;
   }
 
   zoom(factor: number): void {

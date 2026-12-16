@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:e2e": "playwright test --trace off"
+    "test:e2e": "playwright test --trace off",
+    "build:standalone": "VITE_CASE_IN_BROWSER=1 vite build --base ./ --outDir dist-standalone"
   },
   "dependencies": {
     "three": "^0.187.0"

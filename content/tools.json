@@ -13,6 +13,10 @@
       "tissue": {
         "value": "os",
         "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent. Une fraise inadaptée donne un rappel, pas une erreur."
+      },
+      "exposedLengthMm": {
+        "value": 10,
+        "source": "validé par Binya le 6/12/2026 (question 39) — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
       }
     },
     {
@@ -27,24 +31,32 @@
       "tissue": {
         "value": "os",
         "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent. Une fraise inadaptée donne un rappel, pas une erreur."
+      },
+      "exposedLengthMm": {
+        "value": 10,
+        "source": "validé par Binya le 6/12/2026 (question 39) — demande de Binya le 6/12/2026 : la fraise n'agit que sur la longueur « fraise + mandrin » sortant de la tête, puis la tête de la pièce à main bute. Valeur proposée par Claude (fraise chirurgicale pour contre-angle), à confirmer"
       }
     },
     {
       "id": "fissure",
-      "name": "Fraise fissure (Lindemann) Ø 1,6 mm",
+      "name": "Fraise Zekrya Ø 1,6 mm",
       "kind": "fissure",
       "diameterMm": {
         "value": 1.6,
-        "source": "validé par Binya le 5/12/2026 (Spec §8.2)"
+        "source": "validé par Binya le 5/12/2026 (Spec §8.2) ; confirmé le 8/12/2026 par la fiche technique de la fraise chirurgicale Zekrya CHIR-151L-Z-PRIMA-10 transmise par Binya (diamètre de la tête 016, soit 1,6 mm)"
       },
       "lengthMm": {
-        "value": 6,
-        "source": "validé par Binya le 5/12/2026 (longueur de la partie travaillante)"
+        "value": 11,
+        "source": "fiche technique de la fraise chirurgicale Zekrya CHIR-151L-Z-PRIMA-10 transmise par Binya le 8/12/2026 : longueur de la tête (partie travaillante) 11 mm ; longueur totale 28 mm"
       },
       "shortcut": "3",
       "tissue": {
         "value": "dent",
         "source": "validé par Binya le 5/12/2026 : fraise boule pour l'os, fraise fissure pour la dent. Une fraise inadaptée donne un rappel, pas une erreur."
+      },
+      "exposedLengthMm": {
+        "value": 11,
+        "source": "PROVISOIRE (question 65) : au moins la partie travaillante de 11 mm (fiche Zekrya CHIR-151L-Z-PRIMA-10, longueur totale 28 mm, transmise par Binya le 8/12/2026) ; la longueur qui dépasse réellement de la tête du contre-angle reste à mesurer. Remplace les 10 mm validés le 6/12/2026 (question 39), plus courts que la partie travaillante"
       }
     }
   ],
@@ -52,13 +64,309 @@
     {
       "id": "contra-angle",
       "name": "Contre-angle électrique",
-      "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2)."
+      "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2).",
+      "maxTiltDeg": {
+        "value": 90,
+        "source": "validé par Binya le 6/12/2026 (question 33) : tête coudée, la fraise peut être presque perpendiculaire à l'axe du regard (angles d'attaque différents, remarque de Binya)"
+      },
+      "handle": "perpendicular",
+      "headRadiusMm": {
+        "value": 5,
+        "source": "validé par Binya le 6/12/2026 (question 40) — rayon de la tête du contre-angle (butée de profondeur), proposition de Claude"
+      },
+      "headLengthMm": {
+        "value": 9,
+        "source": "dessin de la tête (non clinique)"
+      },
+      "gripMm": {
+        "value": 10,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche à cette distance de la tête (demande de Binya le 6/12/2026)"
+      },
+      "handleRiseDeg": {
+        "value": 30,
+        "source": "ergonomie (non clinique), réglable : le manche sort de la bouche vers l'opérateur"
+      },
+      "defaultTiltDeg": {
+        "value": 0,
+        "source": "ergonomie (non clinique), réglable"
+      }
     },
     {
       "id": "straight",
       "name": "Pièce à main droite électrique",
-      "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2)."
+      "note": "Autorisé, au choix de l'étudiant (validé par Binya le 5/12/2026). Angle d'attaque différent (géométrie de la pièce à main, jalon M2).",
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "validé par Binya le 6/12/2026 (question 33) : fraise dans l'axe du manche ; Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      },
+      "handle": "axial",
+      "headRadiusMm": {
+        "value": 4,
+        "source": "validé par Binya le 6/12/2026 (question 40) — rayon du nez de la pièce à main droite (butée de profondeur), proposition de Claude"
+      },
+      "headLengthMm": {
+        "value": 14,
+        "source": "dessin du nez (non clinique)"
+      },
+      "gripMm": {
+        "value": 15,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche à cette distance du nez (demande de Binya le 6/12/2026)"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : inclinée par défaut, pour que la fraise ne soit pas sous le pointeur"
+      }
     }
   ],
-  "defaultHandpiece": "contra-angle"
+  "defaultHandpiece": "contra-angle",
+  "elevators": [
+    {
+      "id": "syndesmotome-straight",
+      "name": "Syndesmotome droit",
+      "shortcut": "4",
+      "role": "section",
+      "bladeWidthMm": {
+        "value": 2.5,
+        "source": "validé par Binya le 6/12/2026 (question 41) — largeur de la lame, proposition de Claude"
+      },
+      "bladeThicknessMm": {
+        "value": 0.4,
+        "source": "validé par Binya le 6/12/2026 (question 41) — épaisseur de la lame, proposition de Claude"
+      },
+      "bladeLengthMm": {
+        "value": 8,
+        "source": "dessin de la lame (non clinique)"
+      },
+      "shaftLengthMm": {
+        "value": 12,
+        "source": "dessin (non clinique)"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche (demande de Binya le 6/12/2026)"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : incliné par défaut, pour que la lame ne soit pas sous le pointeur"
+      },
+      "use": "Séparation de la dent : inséré dans le trait de section entre les deux moitiés, puis tourné, il fracture le pont de dent lingual (Binya le 6/12/2026 ; remplace l'élévateur droit pour cette étape).",
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      }
+    },
+    {
+      "id": "elevator-straight",
+      "name": "Élévateur droit",
+      "shortcut": "5",
+      "role": "luxation",
+      "bladeWidthMm": {
+        "value": 3.0,
+        "source": "validé par Binya le 6/12/2026 (question 36) ; dessin de la lame, sans effet sur la simulation en M2a"
+      },
+      "bladeThicknessMm": {
+        "value": 0.5,
+        "source": "dessin de la lame (non clinique)"
+      },
+      "bladeLengthMm": {
+        "value": 6,
+        "source": "dessin de la lame (non clinique)"
+      },
+      "shaftLengthMm": {
+        "value": 12,
+        "source": "dessin (non clinique)"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche (demande de Binya le 6/12/2026)"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : incliné par défaut, pour que la lame ne soit pas sous le pointeur"
+      },
+      "use": "Luxation : inséré entre l'os et un fragment, entre deux fragments, ou entre la 37 et le fragment mésial de la 38, puis tourné (Binya le 6/12/2026).",
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      }
+    }
+  ],
+  "forceps": [
+    {
+      "id": "forceps-third-molar",
+      "name": "Davier pour dent de sagesse mandibulaire",
+      "shortcut": "6",
+      "for": {
+        "value": "dent entière",
+        "source": "réponse de Binya le 5/12/2026 (question 15) : davier pour dent de sagesse mandibulaire, ou davier à racines si la couronne a été fracturée. Un davier inadapté donne un rappel, pas une erreur (comme pour les fraises)."
+      },
+      "beakLengthMm": {
+        "value": 10,
+        "source": "illustration (non clinique) : longueur des mors dessinés"
+      },
+      "beakWidthMm": {
+        "value": 3,
+        "source": "illustration (non clinique) : largeur des mors dessinés"
+      },
+      "beakGapMm": {
+        "value": 6,
+        "source": "illustration (non clinique) : écart des mors dessinés"
+      },
+      "shaftLengthMm": { "value": 14, "source": "illustration (non clinique)" },
+      "jointMm": {
+        "value": 2,
+        "source": "illustration (non clinique) : de la base des mors au centre de l'articulation"
+      },
+      "handleRiseDeg": {
+        "value": 30,
+        "source": "Binya le 9/12/2026 (question 70) : davier mandibulaire, mors à angle droit du manche. Le manche sort de la bouche vers l'opérateur, relevé comme celui du contra-angle (non clinique)"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique) : prise sur le manche, comme l'élévateur"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "comme les instruments droits (question 43, validée le 6/12/2026)"
+      },
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "comme les instruments droits (question 33, validée le 6/12/2026)"
+      }
+    },
+    {
+      "id": "forceps-roots",
+      "name": "Davier à racines mandibulaires",
+      "shortcut": "7",
+      "for": {
+        "value": "fragments",
+        "source": "réponse de Binya le 5/12/2026 (question 15) : davier à racines mandibulaires si la couronne a été fracturée."
+      },
+      "beakLengthMm": {
+        "value": 10,
+        "source": "illustration (non clinique) : longueur des mors dessinés"
+      },
+      "beakWidthMm": {
+        "value": 2,
+        "source": "illustration (non clinique) : largeur des mors dessinés"
+      },
+      "beakGapMm": {
+        "value": 4,
+        "source": "illustration (non clinique) : écart des mors dessinés"
+      },
+      "shaftLengthMm": { "value": 14, "source": "illustration (non clinique)" },
+      "jointMm": {
+        "value": 2,
+        "source": "illustration (non clinique) : de la base des mors au centre de l'articulation"
+      },
+      "handleRiseDeg": {
+        "value": 30,
+        "source": "Binya le 9/12/2026 (question 70) : davier mandibulaire, mors à angle droit du manche. Le manche sort de la bouche vers l'opérateur, relevé comme celui du contra-angle (non clinique)"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique) : prise sur le manche, comme l'élévateur"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "comme les instruments droits (question 43, validée le 6/12/2026)"
+      },
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "comme les instruments droits (question 33, validée le 6/12/2026)"
+      }
+    }
+  ],
+  "softTissue": [
+    {
+      "id": "scalpel-15",
+      "name": "Bistouri lame 15",
+      "shortcut": "b",
+      "role": "incision",
+      "workingWidthMm": {
+        "value": 0.5,
+        "source": "à valider (spec M3 : de l'ordre de 0,5 mm) ; largeur de coupe, aucune valeur de catalogue trouvée (la lame n° 15 de Swann-Morton, https://swann-morton.com/product/26.php, est décrite comme une petite lame à tranchant courbe, sans dimensions)"
+      },
+      "bladeLengthMm": {
+        "value": 8,
+        "source": "dessin (non clinique) : lame n° 15, longueur de la lame non trouvée au catalogue"
+      },
+      "shaftLengthMm": {
+        "value": 30,
+        "source": "dessin (non clinique) : manche de bistouri"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : incliné par défaut, pour que la lame ne soit pas sous le pointeur"
+      },
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      }
+    },
+    {
+      "id": "molt",
+      "name": "Décolleur de Molt",
+      "shortcut": "d",
+      "role": "elevation",
+      "workingWidthMm": {
+        "value": 8,
+        "source": "catalogue Covetrus, « Periosteal Elevator, Molt, double ended, #9 » (https://products.covetrus.com/vet-dentistry/dental-instruments/periosteal-elevator-molt-double-ended-9) : longueur 171 mm ; Power Dental Group, « Periosteal Elevator Molt #9 » (https://powerdentalgroup.com/products/periosteal-elevator-molt-9) : extrémité arrondie de 8 mm, extrémité pointue de 4 mm (extrémité arrondie, utilisée pour décoller le lambeau)"
+      },
+      "bladeLengthMm": {
+        "value": 8,
+        "source": "dessin (non clinique) : longueur de l'extrémité travaillante"
+      },
+      "shaftLengthMm": {
+        "value": 30,
+        "source": "dessin (non clinique) : longueur totale 171 mm au catalogue Covetrus (https://products.covetrus.com/vet-dentistry/dental-instruments/periosteal-elevator-molt-double-ended-9), raccourcie pour le dessin"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : incliné par défaut, pour que la lame ne soit pas sous le pointeur"
+      },
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      }
+    },
+    {
+      "id": "minnesota",
+      "name": "Écarteur de Minnesota",
+      "shortcut": "e",
+      "role": "retraction",
+      "workingWidthMm": {
+        "value": 20,
+        "source": "catalogue Power Dental Group, « University of Minnesota Retractor 14,5 cm » (https://powerdentalgroup.com/products/university-of-minnesota-retractor-14-5cm) : longueur 14,5 cm, lame arrondie de 20 mm ; Hufriedy Group, « University Minnesota Retractor » (https://www.hufriedygroup.com/en/cheek-lip-retractors/university-minnesota-retractor) : 5,5 pouces, lame de 20,5 mm"
+      },
+      "bladeLengthMm": {
+        "value": 25,
+        "source": "dessin (non clinique) : hauteur de la lame ; non trouvée au catalogue (Power Dental : 14,5 cm au total) — à valider (proposition de Claude)"
+      },
+      "shaftLengthMm": {
+        "value": 30,
+        "source": "dessin (non clinique) : longueur totale 14,5 cm au catalogue Power Dental, raccourcie pour le dessin"
+      },
+      "gripMm": {
+        "value": 9,
+        "source": "ergonomie (non clinique), réglable : le pointeur tient le manche"
+      },
+      "defaultTiltDeg": {
+        "value": 20,
+        "source": "ergonomie (non clinique), réglable : incliné par défaut, pour que la lame ne soit pas sous le pointeur"
+      },
+      "maxTiltDeg": {
+        "value": 30,
+        "source": "Spec §7 : inclinaison de ± 30° autour de l'axe du regard"
+      }
+    }
+  ]
 }

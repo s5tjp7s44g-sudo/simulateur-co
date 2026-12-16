@@ -6,12 +6,31 @@
  */
 export type Vec3 = [number, number, number];
 
+/** Reference flap (Binya, question 15; Kumar 2014). Polylines on the outer gingiva surface. */
+export interface FlapLandmarks {
+  /** Buccal gingival margin of the 37, mesial → distal. */
+  intrasulcular: Vec3[];
+  /** Along the crest, from the distal of the 37 to over the distal of the 38 crown. */
+  crest: Vec3[];
+  /** Buccal, from the crest's end along the external oblique line. */
+  release: Vec3[];
+  /** Mesial contact of the 37 (x, mm): the flap stops there, without a tear. */
+  mesialX: number;
+  /** Vestibule fold (y, mm): gingiva below it does not lift (the flap's hinge). */
+  hingeY: number;
+}
+
 export interface CaseLandmarks {
   /** Point on the occlusal plane of the 37 and its normal. */
   occlusalPlane: { point: Vec3; normal: Vec3 };
   /** Long axes (point at CEJ centre, unit direction towards the occlusal surface). */
   axis37: { point: Vec3; direction: Vec3 };
   axis38: { point: Vec3; direction: Vec3 };
+  /**
+   * Proposed plane separating the roots of the 38 (after the crown), with its size along the
+   * roots and bucco-lingually. Absent in cases without it.
+   */
+  rootSectionPlane?: { point: Vec3; normal: Vec3; sizeMm: [number, number] };
   /** Apices of the 38 roots. */
   apices38: Vec3[];
   canalCenterline: Vec3[];
@@ -20,6 +39,8 @@ export interface CaseLandmarks {
   lingualCrest: Vec3[];
   /** Suggested camera target (centre of the 38 crown). */
   focus: Vec3;
+  /** Reference flap; absent in cases without it. */
+  flap?: FlapLandmarks;
 }
 
 export interface CaseInfo {

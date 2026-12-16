@@ -18,6 +18,17 @@ export interface DrillStepEvent {
   burTissue: 'os' | 'dent';
   minDist37: number;
   minDistCanal: number;
+  /** OR of the lingual watch flags (lingualMasks.ts) of the voxels cut during this step. */
+  watchHits: number;
+}
+
+/** Result of turning the elevator in the section groove (M2a). */
+export interface FractureEvent {
+  t: number;
+  position: Vec3;
+  status: 'fractured' | 'too-thick' | 'no-tooth';
+  /** Fragments of the 38 after the attempt. */
+  fragments: number;
 }
 
 export interface ErrorRecord {
@@ -34,12 +45,50 @@ export interface ReminderEvent {
   id: string;
   t: number;
   position: Vec3;
+  /** Fills the reminder's placeholder, if it has one (e.g. the segments of an incision). */
+  detail?: string;
+}
+
+/** Luxation with the straight elevator (M2b; no error detected). */
+export interface LuxationEvent {
+  t: number;
+  status: 'luxated' | 'not-inserted' | 'no-tooth';
+  /** Parts of the 38 luxated by this turn of the elevator. */
+  fragments: number;
+}
+
+/** Pull with the forceps (M2c; no error detected, a wrong forceps gives a reminder). */
+export interface ExtractionEvent {
+  t: number;
+  status: 'extracted' | 'blocked' | 'not-luxated' | 'nothing';
+  /** What stopped the part, when blocked. */
+  by?: 'bone' | 'tooth37' | 'tooth38';
+  forcepsId: string;
+  /** Direction of the pull (world, unit), when a part was held. */
+  dir?: Vec3;
+  /** All of the 38 is out after this pull. */
+  complete: boolean;
+}
+
+/** One step of soft-tissue contact with a flap tool (M3); the flags come from softTissueChecks. */
+export interface ContactStepEvent {
+  t: number;
+  position: Vec3;
+  toolId: string;
+  lingualNerve: boolean;
+  lingualIncision: boolean;
+  lingualRetractor: boolean;
+  flapTear: boolean;
 }
 
 export interface SimEvents {
   drillStep: DrillStepEvent;
+  contactStep: ContactStepEvent;
   error: ErrorRecord;
   reminder: ReminderEvent;
+  fracture: FractureEvent;
+  luxation: LuxationEvent;
+  extraction: ExtractionEvent;
 }
 
 type Handler<T> = (e: T) => void;

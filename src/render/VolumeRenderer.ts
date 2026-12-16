@@ -69,6 +69,24 @@ export class VolumeRenderer {
     (this.groups[RenderGroup.Canal] as THREE.Group).renderOrder = on ? 3 : 0;
   }
 
+  /** A mesh with the colours and material of `group`, not managed here (e.g. a luxated part). */
+  buildMesh(data: Omit<ChunkResult, 'chunk' | 'group'>, group: number): THREE.Mesh {
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+    geom.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+    const colors = new Float32Array(data.positions.length);
+    const fallback = new THREE.Color(0xff00ff);
+    for (let v = 0; v < data.vertexLabels.length; v++) {
+      const c = this.colorLut.get(data.vertexLabels[v] as number) ?? fallback;
+      colors[v * 3] = c.r;
+      colors[v * 3 + 1] = c.g;
+      colors[v * 3 + 2] = c.b;
+    }
+    geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geom.computeBoundingSphere();
+    return new THREE.Mesh(geom, this.materials[group]);
+  }
+
   setChunk(chunk: number, group: number, data: ChunkResult | null): void {
     const key = chunk * RENDER_GROUP_COUNT + group;
     const existing = this.meshes.get(key);

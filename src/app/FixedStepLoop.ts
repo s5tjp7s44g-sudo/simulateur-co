@@ -13,10 +13,13 @@ export class FixedStepLoop {
     private readonly maxStepsPerFrame = 8,
   ) {}
 
-  /** Feed wall-clock time (seconds); runs as many fixed steps as needed. Returns steps run. */
-  advance(nowSec: number): number {
+  /**
+   * Feed wall-clock time (seconds); runs as many fixed steps as needed (`speed` times faster than
+   * real time). Returns steps run.
+   */
+  advance(nowSec: number, speed = 1): number {
     if (this.last < 0) this.last = nowSec;
-    this.acc += Math.min(0.25, nowSec - this.last);
+    this.acc += Math.min(0.25, nowSec - this.last) * speed;
     this.last = nowSec;
     let n = 0;
     while (this.acc >= this.dt && n < this.maxStepsPerFrame) {

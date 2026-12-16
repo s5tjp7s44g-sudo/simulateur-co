@@ -8,6 +8,17 @@ export interface BurShape {
   length: number;
 }
 
+/** Radius of the drawn shank (mm, drawing only). */
+export const SHANK_RADIUS_MM = 0.8;
+
+/**
+ * Radius of the neck and shank behind the working part: never wider than the working part, so
+ * the bur fits in the channel it cuts (the neck of a small round bur is thinner than its head).
+ */
+export function shankRadius(shape: BurShape): number {
+  return Math.min(SHANK_RADIUS_MM, shape.radius);
+}
+
 /** `tip` is the deepest point of the bur; `axis` is the unit direction of advance (into tissue). */
 export interface BurPose {
   tip: Vec3;
