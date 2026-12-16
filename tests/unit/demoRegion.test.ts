@@ -198,6 +198,7 @@ describe('the reference flap uncovers the bone the demo drills (M3)', () => {
       incisionTolMm: tuning.flap.incisionTolMm.value,
       coverFraction: tuning.flap.segmentCoverFraction.value,
       lingualMarginMm: params.flap.lingualIncisionMarginMm.value,
+      maxStrokeStepMm: tuning.flap.maxStrokeStepMm.value,
     });
     expect(soft.liftReference(vol).torn).toBe(0);
     expect(soft.incision(vol)).toEqual({ intrasulcular: 'ok', crest: 'ok', release: 'ok' });

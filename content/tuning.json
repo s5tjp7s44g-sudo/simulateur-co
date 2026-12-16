@@ -277,6 +277,11 @@
     "remeshMs": {
       "value": 100,
       "source": "non clinique"
+    },
+    "maxStrokeStepMm": {
+      "value": 1.5,
+      "source": "non clinique",
+      "note": "Un saut du pointeur, pas de la main : au-delà, le trait (ou le décollement) est interrompu et reprend à la nouvelle position."
     }
   }
 }

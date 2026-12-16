@@ -559,6 +559,7 @@ describe('flap passes (M3)', () => {
     incisionTolMm: tuning.flap.incisionTolMm.value,
     coverFraction: tuning.flap.segmentCoverFraction.value,
     lingualMarginMm: params.flap.lingualIncisionMarginMm.value,
+    maxStrokeStepMm: tuning.flap.maxStrokeStepMm.value,
   });
   const copy = () =>
     new VoxelVolume({

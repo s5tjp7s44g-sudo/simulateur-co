@@ -44,6 +44,8 @@ export interface SoftTissueParams {
   coverFraction: number;
   /** lingualIncisionMarginMm. */
   lingualMarginMm: number;
+  /** flap.maxStrokeStepMm: a tip farther than this from the stroke's previous tip is a jump. */
+  maxStrokeStepMm: number;
 }
 
 export type RetractorSide = 'buccal' | 'lingual';
@@ -149,6 +151,34 @@ export class SoftTissue {
       changed: r.changed,
       lingual: r.opened.length > 0 && incisionGoesLingual(course, this.ref, this.p.lingualMarginMm),
     };
+  }
+
+  /**
+   * A scalpel sample of a stroke: `prev` is the stroke's previous tip (null on a new press). A
+   * jump of the pointer (farther than maxStrokeStepMm) cuts nothing: the stroke restarts at
+   * `tip`, as if the pen were lifted and put down again.
+   */
+  strokeCut(
+    vol: VoxelVolume,
+    prev: Vec3 | null,
+    tip: Vec3,
+    axis: Vec3,
+  ): { changed: VoxelBox | null; lingual: boolean } {
+    if (this.jumped(prev, tip)) return { changed: null, lingual: false };
+    return this.cut(vol, prev ?? tip, tip, axis);
+  }
+
+  /** A Molt sample of a stroke: after a jump of the pointer, lifts and tears nothing. */
+  strokeElevate(vol: VoxelVolume, prev: Vec3 | null, tip: Vec3): ElevateResult {
+    if (this.jumped(prev, tip)) return { lifted: 0, torn: 0, tornAt: null, changed: null };
+    return this.elevate(vol, tip);
+  }
+
+  private jumped(prev: Vec3 | null, tip: Vec3): boolean {
+    return (
+      !!prev &&
+      Math.hypot(tip[0] - prev[0], tip[1] - prev[1], tip[2] - prev[2]) > this.p.maxStrokeStepMm
+    );
   }
 
   /** One step of the Molt pressed at `tip`: elevates, and the flap is reflected while held. */

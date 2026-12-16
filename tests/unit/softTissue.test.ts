@@ -28,6 +28,7 @@ const P: SoftTissueParams = {
   incisionTolMm: 1,
   coverFraction: 0.8,
   lingualMarginMm: params.flap.lingualIncisionMarginMm.value,
+  maxStrokeStepMm: 1.5,
 };
 const fresh = (reachMm = P.reachMm) => {
   const vol = new VoxelVolume({
@@ -354,5 +355,94 @@ describe('SoftTissue on case A', () => {
     const r = soft.elevate(vol, tip);
     expect(r.torn).toBe(0);
     expect(r.lifted).toBeGreaterThan(0);
+  });
+
+  describe('a jump of the pointer ends the stroke', () => {
+    const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const openCount = (soft: SoftTissue) => soft.flap.cut.reduce((n, c) => n + (c ? 1 : 0), 0);
+    const CREST: Vec3 = [23.1, 34.1, 19];
+    /** A walk of 0.5 mm steps a -> b. */
+    const walk = (a: Vec3, b: Vec3): Vec3[] => {
+      const n = Math.max(1, Math.ceil(dist(a, b) / 0.5));
+      return Array.from({ length: n + 1 }, (_, s) => [
+        a[0] + ((b[0] - a[0]) * s) / n,
+        a[1] + ((b[1] - a[1]) * s) / n,
+        a[2] + ((b[2] - a[2]) * s) / n,
+      ]);
+    };
+    /** The press's samples through strokeCut; returns whether any was lingual. */
+    const stroke = (vol: VoxelVolume, soft: SoftTissue, tips: Vec3[]): boolean => {
+      let prev: Vec3 | null = null;
+      let lingual = false;
+      for (const t of tips) {
+        lingual = soft.strokeCut(vol, prev, t, DOWN).lingual || lingual;
+        prev = t;
+      }
+      return lingual;
+    };
+
+    it('a single jump from the crest onto lingual gingiva is not LINGUAL_INCISION', () => {
+      // Lingual gingiva (solid, lingual of the crest line) at about 5, 6.8 and 8.2 mm.
+      for (const want of [5, 6.8, 8.2]) {
+        const { vol, soft } = fresh();
+        let far: Vec3 | null = null;
+        for (let dx = -8; dx <= 8; dx += 0.5)
+          for (let dy = -8; dy <= 8; dy += 0.5) {
+            let g: Vec3;
+            try {
+              g = gumAt(vol, CREST[0] + dx, CREST[1] + dy, -1);
+            } catch {
+              continue;
+            }
+            if (g[2] > CREST[2] - 2) continue;
+            if (!far || Math.abs(dist(CREST, g) - want) < Math.abs(dist(CREST, far) - want))
+              far = g;
+          }
+        if (!far) throw new Error('no lingual gingiva in range');
+        expect(Math.abs(dist(CREST, far) - want)).toBeLessThan(0.5);
+        const before = walk([CREST[0] - 2, CREST[1], CREST[2]], CREST);
+        const after = walk(far, [far[0] + 1, far[1], far[2]]);
+        // The jump alone would be lingual (the guard is what stops it).
+        expect(soft.cut(fresh().vol, CREST, far, DOWN).lingual).toBe(true);
+        stroke(vol, soft, before);
+        const opened = openCount(soft);
+        expect(opened).toBeGreaterThan(0);
+        expect(stroke(vol, soft, [CREST, far])).toBe(false);
+        // Nothing opened along the jumped segment (only the restart point's neighbours, none yet).
+        expect(openCount(soft)).toBe(opened);
+        // Cuts normally again on the far side, from the new tip.
+        stroke(vol, soft, after);
+        expect(openCount(soft)).toBeGreaterThan(opened);
+      }
+    });
+
+    it('a 0.5 mm-step stroke along the reference crest is unchanged', () => {
+      const { vol, soft } = fresh();
+      for (const poly of [ref.intrasulcular, ref.crest, ref.release]) {
+        const tips = poly.flatMap((p, n) => (n ? walk(poly[n - 1]!, p) : []));
+        expect(stroke(vol, soft, tips)).toBe(false);
+      }
+      const st = soft.incision(vol);
+      expect(st).toEqual({ intrasulcular: 'ok', crest: 'ok', release: 'ok' });
+    });
+
+    it('the Molt: a jump beyond the strip tears nothing and lifts nothing', () => {
+      const { vol, soft } = fresh();
+      cutReference(vol, soft);
+      const a = gumAt(vol, 10, 27, 1);
+      const far = gumAt(vol, 26, 33, -1);
+      // Pressed there on its own, the Molt tears the flap (lingual, beyond the strip).
+      const alone = fresh();
+      cutReference(alone.vol, alone.soft);
+      expect(alone.soft.elevate(alone.vol, far).torn).toBeGreaterThan(0);
+      expect(soft.strokeElevate(vol, null, a).lifted).toBeGreaterThan(0);
+      const lifted = soft.lifted;
+      const r = soft.strokeElevate(vol, a, far);
+      expect(r.lifted).toBe(0);
+      expect(r.torn).toBe(0);
+      expect(soft.lifted).toBe(lifted);
+      // The stroke restarted at the far tip: the next step from there is a normal one.
+      expect(dist(a, far)).toBeGreaterThan(1.5);
+    });
   });
 });

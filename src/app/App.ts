@@ -749,6 +749,7 @@ export class App {
           incisionTolMm: F.incisionTolMm.value,
           coverFraction: F.segmentCoverFraction.value,
           lingualMarginMm: caseJson.flap.lingualIncisionMarginMm.value,
+          maxStrokeStepMm: F.maxStrokeStepMm.value,
         });
         this.updateFlapDebug();
       }
@@ -1364,12 +1365,13 @@ export class App {
       // Into the tissue along the line of sight: the blade cuts what is seen under it. The demo
       // holds the blade in the volume's frame: it cuts along the blade (incisionPasses).
       const into = this.demo ? pose.axis : this.viewRay(this.pointer.x, this.pointer.y).dir;
-      const r = soft.cut(vol, this.cutFrom ?? pose.tip, pose.tip, into);
+      const r = soft.strokeCut(vol, this.cutFrom, pose.tip, into);
       this.cutFrom = pose.tip;
       this.markSoftDirty(r.changed);
       ev.lingualIncision = r.lingual;
     } else if (tool.role === 'elevation') {
-      const r = soft.elevate(vol, pose.tip);
+      const r = soft.strokeElevate(vol, this.cutFrom, pose.tip);
+      this.cutFrom = pose.tip;
       this.markSoftDirty(r.changed);
       ev.flapTear = r.torn > 0;
       if (r.lifted > 0 || r.torn > 0 || start) this.updateFlapDebug(false);
