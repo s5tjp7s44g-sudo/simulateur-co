@@ -205,7 +205,7 @@ Chaque point est utilisé avec la valeur proposée en attendant ta réponse. Les
 
 ## Lambeau et incision (M3, partie 1) : à valider (14/12/2026)
 
-77\. **Longueur de l'incision** : sur le cas A, après ta décision du 14/12 (« lambeau plus distal »), l'incision fait 36,3 mm : intrasulculaire de la 37, puis 21,6 mm sur la crête jusqu'en distal de la 38, puis 14,7 mm côté vestibulaire jusqu'à 8 mm au-delà de la 38. Kumar 2014 donne 15 à 19 mm pour l'incision distale. Les 5,5 derniers millimètres passent sur le sommet de la branche montante, coupé à nu par le volume. Ce lambeau te paraît-il réaliste pour une 38 mésio-angulée, ou faut-il fraiser moins en distal ?
+77\. **Longueur de l'incision** : sur le cas A, après ta décision du 14/12 (« lambeau plus distal »), l'incision distale fait 36,3 mm : 21,6 mm sur la crête jusqu'en distal de la 38, puis 14,7 mm côté vestibulaire jusqu'à 8 mm au-delà de la 38 (plus l'intrasulculaire de la 37, 11,1 mm). Kumar 2014 donne 15 à 19 mm pour l'incision distale. 8,8 mm du trait distal passent sur le sommet de la branche montante, coupé à nu par le volume ; sur 7,8 mm, il n'y a pas de gencive à inciser. Ce lambeau te paraît-il réaliste pour une 38 mésio-angulée, ou faut-il fraiser moins en distal ?
 
 78\. **Incision qui part en lingual** : le simulateur signale l'erreur quand le trait s'écarte de plus de **2 mm** en lingual de la ligne de crête et de la décharge. Ce seuil te convient-il, ou préfères-tu un angle (spécification §6) ?
 
